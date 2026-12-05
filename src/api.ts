@@ -43,7 +43,10 @@ export async function chooseRawFile(): Promise<string | null> {
     title: t("empty.open"),
     multiple: false,
     directory: false,
-    filters: [{ name: t("empty.open"), extensions: ["raw", "bin"] }],
+    filters: [
+      { name: t("empty.open"), extensions: ["raw", "bin"] },
+      { name: t("file.allFiles"), extensions: ["*"] },
+    ],
   });
   return typeof result === "string" ? result : null;
 }

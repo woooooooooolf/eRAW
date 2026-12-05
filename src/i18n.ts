@@ -236,6 +236,7 @@ const CATALOG = {
   "empty.title": message("See the sensor’s true output", "查看传感器的真实输出", "檢視感測器的真實輸出", "センサーの実出力を表示", "Vea la salida real del sensor", "Observez la sortie réelle du capteur", "Die tatsächliche Sensorausgabe anzeigen"),
   "empty.description": message("Open a RAW file and configure dimensions, packing, CFA and alignment", "打开 RAW 文件，配置尺寸、packing、CFA 和对齐参数", "開啟 RAW 檔案並設定尺寸、packing、CFA 與對齊參數", "RAW ファイルを開き、サイズ、packing、CFA、アラインメントを設定", "Abra un archivo RAW y configure dimensiones, packing, CFA y alineación", "Ouvrez un fichier RAW et configurez les dimensions, le packing, le CFA et l’alignement", "RAW-Datei öffnen und Abmessungen, packing, CFA und Ausrichtung konfigurieren"),
   "empty.open": message("Open RAW image", "打开 RAW 图像", "開啟 RAW 影像", "RAW 画像を開く", "Abrir imagen RAW", "Ouvrir une image RAW", "RAW-Bild öffnen"),
+  "file.allFiles": message("All files", "所有文件", "所有檔案", "すべてのファイル", "Todos los archivos", "Tous les fichiers", "Alle Dateien"),
   "empty.controls": message("Wheel to zoom · Left-drag to pan · Double-click to toggle fit/100%", "滚轮缩放 · 左键拖动 · 双击切换适应窗口/100%", "滾輪縮放 · 左鍵拖曳 · 雙擊切換符合視窗/100%", "ホイールでズーム · 左ドラッグで移動 · ダブルクリックでフィット/100%切替", "Rueda para zoom · Arrastre izquierdo para desplazar · Doble clic para ajustar/100%", "Molette pour zoomer · Glisser à gauche pour déplacer · Double-clic pour adapter/100 %", "Mausrad zum Zoomen · Linke Maustaste zum Verschieben · Doppelklick für Anpassen/100 %"),
 
   "diagnostics.title": message("Diagnostics", "诊断信息", "診斷資訊", "診断", "Diagnóstico", "Diagnostic", "Diagnose"),
