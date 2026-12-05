@@ -86,7 +86,7 @@ eRAW 目前以 Windows 為主要目標平台，並以 Tauri 2 建置：
 
 ## 從原始碼執行
 
-需要 Node.js、Rust stable（最低 1.90）、Windows WebView2 和 Tauri 2 的系統建置相依項目。
+需要 Node.js、Rust stable（最低 1.94）、Windows WebView2 和 Tauri 2 的系統建置相依項目。
 
 ```powershell
 npm.cmd install

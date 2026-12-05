@@ -86,7 +86,7 @@ eRAW se dirige actualmente primero a Windows y está construido con Tauri 2:
 
 ## Ejecutar desde el código fuente
 
-Se necesitan Node.js, Rust estable (mínimo 1.90), Windows WebView2 y las dependencias del sistema requeridas por Tauri 2.
+Se necesitan Node.js, Rust estable (mínimo 1.94), Windows WebView2 y las dependencias del sistema requeridas por Tauri 2.
 
 ```powershell
 npm.cmd install

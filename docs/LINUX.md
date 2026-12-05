@@ -39,7 +39,7 @@ AppImage 不等于所有 Linux 通用：本轮仍以 Ubuntu 24.04 x64 为基线�
 
 ## 从源码构建
 
-使用 Node.js 22、稳定 Rust（至少 1.90）和 Ubuntu 24.04 系统依赖，在 Linux 文件系统中的独立源码目录执行，避免与 Windows 共用 `node_modules` 或 `target`：
+使用 Node.js 22、稳定 Rust（至少 1.94）和 Ubuntu 24.04 系统依赖，在 Linux 文件系统中的独立源码目录执行，避免与 Windows 共用 `node_modules` 或 `target`：
 
 ```sh
 bash scripts/setup-linux.sh deps

@@ -14,7 +14,7 @@
 ### 依赖安全修复记录
 
 - 公开前 RustSec 审计发现 `plist 1.8.0` 引入的 `quick-xml 0.38.4` 受到高危告警 `RUSTSEC-2026-0194` 和 `RUSTSEC-2026-0195` 影响。锁文件已将 `plist` 更新到 `1.10.0`，并统一使用已修复的 `quick-xml 0.41.0`；后续依赖更新不得重新引入 `quick-xml 0.38.x`。
-- `glib 0.18.5` 的 `GHSA-wrw7-89jp-8q8g` 已通过仓库内源码回移上游最小补丁修复，依赖链由 Cargo patch 统一接入，并由 Linux Debug/Release 回归和源码完整性校验持续验证。来源、验证方式和维护规则见 [第三方依赖补丁](DEPENDENCY_PATCHES.md)。此项不再列为待解决告警或 Linux 发布阻碍；不改变后续依赖安全审计要求。
+- `GHSA-wrw7-89jp-8q8g` 最初通过 `glib 0.18.5` 本地回移修复；当前主线已升级到官方 `glib 0.22.11`，核对上游修复并通过 Linux Debug/Release 回归后退役旧补丁。历史来源、验证方式和维护规则见 [第三方依赖补丁记录](DEPENDENCY_PATCHES.md)。此项不再列为待解决告警或 Linux 发布阻碍；不改变后续依赖安全审计要求。
 
 ## 切换为公开后立即执行
 

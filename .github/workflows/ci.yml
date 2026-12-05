@@ -105,7 +105,7 @@ jobs:
       - name: Install Linux build dependencies
         run: bash scripts/setup-linux.sh deps
 
-      - name: Verify vendored source and build frontend
+      - name: Verify repository and build frontend
         run: |
           npm ci
           node --test --test-timeout=30000 tests/repository-publication.test.mjs
