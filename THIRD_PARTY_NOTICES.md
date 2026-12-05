@@ -6,31 +6,27 @@ It records the complete locked dependency inventory and each package's declared 
 
 eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain with their respective owners.
 
-## npm dependencies (71)
+## npm dependencies (63)
 
 | Package | Version | Scope | Declared license |
 | --- | --- | --- | --- |
-| @emnapi/core | 2.0.0-beta.2 | development | MIT |
-| @emnapi/runtime | 2.0.0-beta.2 | development | MIT |
-| @emnapi/wasi-threads | 2.2.0 | development | MIT |
-| @napi-rs/wasm-runtime | 1.2.6 | development | MIT |
-| @oxc-project/types | 0.156.0 | development | MIT |
-| @rolldown/binding-android-arm-eabi | 1.2.19 | development | MIT |
-| @rolldown/binding-android-arm64 | 1.2.19 | development | MIT |
-| @rolldown/binding-darwin-arm64 | 1.2.19 | development | MIT |
-| @rolldown/binding-darwin-x64 | 1.2.19 | development | MIT |
-| @rolldown/binding-freebsd-x64 | 1.2.19 | development | MIT |
-| @rolldown/binding-linux-arm-gnueabihf | 1.2.19 | development | MIT |
-| @rolldown/binding-linux-arm64-gnu | 1.2.19 | development | MIT |
-| @rolldown/binding-linux-arm64-musl | 1.2.19 | development | MIT |
-| @rolldown/binding-linux-ppc64-gnu | 1.2.19 | development | MIT |
-| @rolldown/binding-linux-s390x-gnu | 1.2.19 | development | MIT |
-| @rolldown/binding-linux-x64-gnu | 1.2.19 | development | MIT |
-| @rolldown/binding-linux-x64-musl | 1.2.19 | development | MIT |
-| @rolldown/binding-openharmony-arm64 | 1.2.19 | development | MIT |
-| @rolldown/binding-wasm32-wasi | 1.2.19 | development | MIT |
-| @rolldown/binding-win32-arm64-msvc | 1.2.19 | development | MIT |
-| @rolldown/binding-win32-x64-msvc | 1.2.19 | development | MIT |
+| @oxc-project/types | 0.160.0 | development | MIT |
+| @rolldown/binding-android-arm-eabi | 1.3.4 | development | MIT |
+| @rolldown/binding-android-arm64 | 1.3.4 | development | MIT |
+| @rolldown/binding-darwin-arm64 | 1.3.4 | development | MIT |
+| @rolldown/binding-darwin-x64 | 1.3.4 | development | MIT |
+| @rolldown/binding-freebsd-x64 | 1.3.4 | development | MIT |
+| @rolldown/binding-linux-arm-gnueabihf | 1.3.4 | development | MIT |
+| @rolldown/binding-linux-arm64-gnu | 1.3.4 | development | MIT |
+| @rolldown/binding-linux-arm64-musl | 1.3.4 | development | MIT |
+| @rolldown/binding-linux-ppc64-gnu | 1.3.4 | development | MIT |
+| @rolldown/binding-linux-s390x-gnu | 1.3.4 | development | MIT |
+| @rolldown/binding-linux-x64-gnu | 1.3.4 | development | MIT |
+| @rolldown/binding-linux-x64-musl | 1.3.4 | development | MIT |
+| @rolldown/binding-openharmony-arm64 | 1.3.4 | development | MIT |
+| @rolldown/binding-wasm32-wasi | 1.3.4 | development | MIT |
+| @rolldown/binding-win32-arm64-msvc | 1.3.4 | development | MIT |
+| @rolldown/binding-win32-x64-msvc | 1.3.4 | development | MIT |
 | @rolldown/pluginutils | 1.1.1 | development | MIT |
 | @tauri-apps/api | 2.12.5 | runtime | Apache-2.0 OR MIT |
 | @tauri-apps/cli | 2.12.6 | development | Apache-2.0 OR MIT |
@@ -47,7 +43,6 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | @tauri-apps/cli-win32-x64-msvc | 2.12.6 | development | Apache-2.0 OR MIT |
 | @tauri-apps/plugin-clipboard-manager | 2.5.0 | runtime | MIT OR Apache-2.0 |
 | @tauri-apps/plugin-dialog | 2.8.4 | runtime | MIT OR Apache-2.0 |
-| @tybys/wasm-util | 0.10.5 | development | MIT |
 | commander | 15.0.0 | runtime | MIT |
 | detect-libc | 2.1.2 | development | Apache-2.0 |
 | echarts | 6.1.0 | runtime | Apache-2.0 |
@@ -67,19 +62,16 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | lightningcss-win32-arm64-msvc | 1.33.0 | development | MPL-2.0 |
 | lightningcss-win32-x64-msvc | 1.33.0 | development | MPL-2.0 |
 | nanoid | 3.3.20 | development | MIT |
+| napi-windows-process-start-time | 0.1.0 | development | MIT |
 | picocolors | 1.1.1 | development | ISC |
 | picomatch | 4.0.7 | development | MIT |
-| postcss | 8.5.32 | development | MIT |
-| rolldown | 1.2.19 | development | MIT |
-| source-map-js | 1.2.2 | development | BSD-3-Clause |
+| postcss | 8.5.33 | development | MIT |
+| rolldown | 1.3.4 | development | MIT |
+| source-map-js | 1.2.4 | development | BSD-3-Clause |
 | tinyglobby | 0.2.17 | development | MIT |
 | tslib | 2.3.0 | runtime | 0BSD |
-| tslib | 2.9.1 | development | 0BSD |
-| tslib | 2.9.1 | development | 0BSD |
-| tslib | 2.9.1 | development | 0BSD |
-| tslib | 2.9.1 | development | 0BSD |
 | typescript | 6.0.3 | development | Apache-2.0 |
-| vite | 8.3.8 | development | MIT |
+| vite | 8.4.0 | development | MIT |
 | zrender | 6.1.0 | runtime | BSD-3-Clause |
 
 ## Cargo dependencies (526)
@@ -144,7 +136,7 @@ Local source dependencies include reviewed repository patches; see [dependency p
 | combine | 4.6.7 | MIT |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
 | const-oid | 0.10.3 | Apache-2.0 OR MIT |
-| cookie | 0.18.1 | MIT OR Apache-2.0 |
+| cookie | 0.18.3 | MIT OR Apache-2.0 |
 | core-foundation | 0.10.1 | MIT OR Apache-2.0 |
 | core-foundation | 0.9.4 | MIT OR Apache-2.0 |
 | core-foundation-sys | 0.8.7 | MIT OR Apache-2.0 |
