@@ -29,6 +29,7 @@ Future Releases provide a standalone Windows EXE and its `.exe.sha256`; Linux pr
 
 ## Highlights
 
+- A dockable file list supports multiple inputs, dropped-file append, sorting and Ctrl/Shift selection.
 - Reads RAW8, RAW9–RAW16 in 16-bit containers, and MIPI RAW10/12/14.
 - Supports Mono, four Bayer patterns, and four Quad CFA patterns.
 - Configurable active size, file-header offset, row/frame stride and alignment, with multi-frame navigation.
@@ -59,6 +60,8 @@ The viewer path tolerates truncated or incomplete input where possible and repor
 ## Command line and AI callers
 
 A terminal, script, or AI tool can supply the RAW file, dimensions, storage format, bit depth, CFA, and initial view. Each invocation opens an independent viewer. Replace the EXE filename and input path below with the actual distributed files.
+
+Pass multiple file paths with one shared option set to initialize a list and open its first file. `--check` checks every input in order.
 
 ```powershell
 & '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic

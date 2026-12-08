@@ -38,17 +38,17 @@ export function openUpdateTarget(target: "download" | "release" | "latest"): Pro
   return invoke("open_update_target", { target });
 }
 
-export async function chooseRawFile(): Promise<string | null> {
+export async function chooseRawFiles(): Promise<string[] | null> {
   const result = await open({
     title: t("empty.open"),
-    multiple: false,
+    multiple: true,
     directory: false,
     filters: [
       { name: t("empty.open"), extensions: ["raw", "bin"] },
       { name: t("file.allFiles"), extensions: ["*"] },
     ],
   });
-  return typeof result === "string" ? result : null;
+  return Array.isArray(result) ? result : null;
 }
 
 export async function chooseExportFile(defaultPath: string): Promise<string | null> {
@@ -142,4 +142,8 @@ export function cancelRawExport(exportRevision: number): Promise<void> {
 
 export function savePng(path: string, png: Uint8Array): Promise<void> {
   return invoke("save_png", { path, png });
+}
+
+export function getFileListMetadata(paths: string[]): Promise<import("./file-list-state").FileListMetadata[]> {
+  return invoke("get_file_list_metadata", { paths });
 }

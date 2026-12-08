@@ -29,6 +29,7 @@ Die veröffentlichten EXE-Dateien sind nicht mit Authenticode signiert, daher ka
 
 ## Hauptfunktionen
 
+- Die andockbare Dateiliste unterstützt mehrere Eingaben, Anhängen per Ablegen, Sortieren und Strg/Umschalt-Auswahl.
 - Liest RAW8, RAW9–RAW16 in 16-Bit-Containern sowie MIPI RAW10/12/14.
 - Unterstützt Mono, vier Bayer-Muster und vier Quad-CFA-Muster.
 - Konfigurierbare aktive Größe, Datei-Header-Offset, Zeilen-/Frame-Stride und Ausrichtung mit Navigation durch mehrere Frames.
@@ -59,6 +60,8 @@ Die Anzeige toleriert nach Möglichkeit abgeschnittene oder unvollständige Eing
 ## Befehlszeile und KI-Aufrufe
 
 Terminal, Skript oder KI-Werkzeug können RAW-Datei, Maße, Format, Bittiefe, CFA und erste Ansicht vorgeben. Jeder Aufruf öffnet ein unabhängiges Fenster. Ersetzen Sie EXE-Namen und Eingabepfad durch die tatsächlich verteilten Dateien.
+
+Mehrere Dateipfade mit gemeinsamen Parametern erstellen eine Liste und öffnen die erste Datei. `--check` prüft alle Eingaben der Reihe nach.
 
 ```powershell
 & '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic

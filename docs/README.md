@@ -7,6 +7,7 @@
 | [PRODUCT.md](PRODUCT.md) | 产品定位、交互原则、能力边界与阶段规划 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 系统分层、模块职责、状态与并发模型 |
 | [RAW_FORMAT.md](RAW_FORMAT.md) | RAW 描述符、存储、CFA、容错与导出语义 |
+| [FILE_LIST.md](FILE_LIST.md) | 文件列表、选择/排序、拖入、停靠和共享查看状态 |
 | [CLI.md](CLI.md) | 命令行参数、英文预检反馈、退出码和多实例保存契约 |
 | [SKILL.md](../skill/eraw-viewer/SKILL.md) | 随 EXE 内嵌、可用 `--skill` 打印的英文 AI 调用说明 |
 | [RENDERING.md](RENDERING.md) | 瓦片、LOD、WebGL、像素检查与区域选择 |

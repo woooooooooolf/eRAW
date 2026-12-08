@@ -1,3 +1,4 @@
+import type { FileListDockLocation } from "./file-list-state";
 import type { ChannelRenderingMode } from "./channel-rendering";
 import { isLanguagePreference, type LanguagePreference } from "./i18n";
 import {
@@ -30,6 +31,8 @@ export interface AppSettings {
   language: LanguagePreference;
   sidebarWidth: number;
   sidebarPosition: SidebarPosition;
+  fileListDock: FileListDockLocation;
+  fileListHeight: number;
   pixelValuesEnabled: boolean;
   pixelGridColor: string;
   demosaicPixelValues: DemosaicPixelValueMode;
@@ -53,6 +56,8 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   language: "system",
   sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
   sidebarPosition: "left",
+  fileListDock: "statistics",
+  fileListHeight: 190,
   pixelValuesEnabled: true,
   pixelGridColor: DEFAULT_PIXEL_GRID_COLOR,
   demosaicPixelValues: "rgb",
@@ -105,6 +110,9 @@ export function parseAppSettings(value: unknown): AppSettings {
       ? candidate.language
       : DEFAULT_SETTINGS.language,
     sidebarWidth,
+    fileListDock: oneOf(candidate.fileListDock, ["parameters", "statistics", "bottom"], DEFAULT_SETTINGS.fileListDock),
+    fileListHeight: typeof candidate.fileListHeight === "number" && Number.isFinite(candidate.fileListHeight)
+      ? Math.max(96, Math.min(500, Math.round(candidate.fileListHeight))) : DEFAULT_SETTINGS.fileListHeight,
     sidebarPosition: oneOf(
       candidate.sidebarPosition,
       ["left", "right"],

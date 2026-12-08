@@ -29,6 +29,7 @@ Release EXE は Authenticode 署名されていないため、Windows が SmartS
 
 ## 主な機能
 
+- ファイル一覧は複数入力、ドロップ追加、並べ替え、Ctrl/Shift 選択に対応し、パラメーター側・統計側・下部に配置できます。
 - RAW8、16-bit コンテナの RAW9–RAW16、および MIPI RAW10/12/14 に対応。
 - Mono、4 種類の Bayer 配列、4 種類の Quad CFA 配列に対応。
 - 有効サイズ、ファイルヘッダーオフセット、行/フレームのストライドとアラインメントを設定でき、複数フレームを閲覧可能。
@@ -59,6 +60,8 @@ Release EXE は Authenticode 署名されていないため、Windows が SmartS
 ## コマンドラインと AI 連携
 
 端末、スクリプト、AI から RAW ファイル、寸法、格納形式、ビット深度、CFA、初期表示を指定できます。呼び出しごとに独立ウィンドウを開きます。以下の EXE 名と入力パスは実際の配布ファイルに置き換えてください。
+
+複数のファイルパスと共通パラメーターを指定すると一覧を作成し、先頭を開きます。`--check` は順番に全件を検査します。
 
 ```powershell
 & '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic

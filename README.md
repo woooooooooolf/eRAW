@@ -29,6 +29,7 @@
 
 ## 核心特性
 
+- 文件列表支持多选、拖入追加、排序与 Ctrl/Shift 选择，可停靠在参数区、统计区或窗口底部。
 - 支持 RAW8、16-bit 容器 RAW9–RAW16，以及 MIPI RAW10/12/14。
 - 支持 Mono、四种 Bayer 排列与四种 Quad CFA 排列。
 - 可配置有效尺寸、文件头偏移、行/帧步长与对齐，并浏览多帧文件。
@@ -59,6 +60,8 @@
 ## 命令行与 AI 调用
 
 可由终端、脚本或 AI 指定 RAW 文件、尺寸、存储方式、位深、CFA 和初始视图，每次调用打开独立窗口。以下示例中的 EXE 文件名和输入路径需要按实际分发文件替换。
+
+命令行也可传入多个文件路径，共用一套参数，并按参数顺序自动打开第一个文件；`--check` 会逐个检查全部文件。
 
 ```powershell
 & '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic

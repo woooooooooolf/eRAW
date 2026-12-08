@@ -12,6 +12,8 @@ const output = resolve(process.env.ERAW_TEST_OUTPUT ?? "artifacts/linux-smoke");
 await mkdir(output, { recursive: true });
 const raw = join(profile, "图像 smoke.raw");
 await writeFile(raw, Uint8Array.from({ length: 64 * 32 * 2 }, (_, i) => i % 256));
+const secondRaw = join(profile, "第二个无后缀");
+await writeFile(secondRaw, Uint8Array.from({ length: 64 * 32 * 2 }, (_, i) => 255 - i % 256));
 const port = Number(process.env.ERAW_WEBDRIVER_PORT ?? 4444);
 const base = `http://127.0.0.1:${port}`;
 let session;
@@ -42,17 +44,73 @@ async function waitFor(predicate, label) {
   }
   throw new Error(`Timed out: ${label}`);
 }
+async function dragFileListTo(location) {
+  const origin = await request("POST", `/session/${session}/element`, { using: "css selector", value: ".file-list-drag-handle" });
+  const point = await execute('return arguments[0] === "parameters" ? {x:60,y:140} : arguments[0] === "statistics" ? {x:innerWidth-60,y:140} : {x:innerWidth/2,y:innerHeight-80}', [location]);
+  await request("POST", `/session/${session}/actions`, { actions: [{ type: "pointer", id: "file-list-drag", parameters: {pointerType:"mouse"}, actions: [
+    {type:"pointerMove",duration:0,origin,x:0,y:0}, {type:"pointerDown",button:0},
+    {type:"pointerMove",duration:200,origin:"viewport",x:Math.round(point.x),y:Math.round(point.y)}, {type:"pointerUp",button:0},
+  ]}] });
+  await waitFor(() => execute('const panel=document.querySelector("#file-list-panel"); return arguments[0] === "parameters" ? Boolean(panel.closest(".sidebar")) : arguments[0] === "statistics" ? Boolean(panel.closest("#statistics-dock")) : Boolean(panel.closest("#file-list-bottom"))', [location]), `pointer docking ${location}`);
+}
+
 try {
   await waitFor(async () => {
     try { await request("GET", "/status"); return true; } catch { return false; }
   }, "driver startup");
   const created = await request("POST", "/session", { capabilities: { alwaysMatch: {
-    browserName: "wry", "tauri:options": { application: binary, args: [raw, "--width", "64", "--height", "32", "--packing", "unpacked8", "--cfa", "MONO"] },
+    browserName: "wry", "tauri:options": { application: binary, args: [raw, secondRaw, "--width", "64", "--height", "32", "--packing", "unpacked8", "--cfa", "MONO"] },
   } } });
   session = created.sessionId;
   await waitFor(() => execute('return /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status")?.textContent ?? "")'), "first RAW frame rendering");
   assert.equal(await execute('return document.querySelector("#frame-total").textContent'), "2");
   assert.equal(await execute('return document.documentElement.lang'), "en");
+  await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "CLI file list initialization");
+  assert.equal(await execute('return document.querySelector("#file-status").textContent'), raw);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), false);
+  assert.equal(await execute('const row = document.querySelector(".file-list-row"); row.click(); return row.isConnected && document.querySelector(".file-list-row") === row'), true);
+  await execute('const rows = document.querySelectorAll(".file-list-row"); rows[1].dispatchEvent(new MouseEvent("click", {bubbles:true, shiftKey:true}));');
+  assert.equal(await execute('return document.querySelectorAll(".file-list-row[aria-selected=true]").length'), 2);
+  await execute('window.dispatchEvent(new KeyboardEvent("keydown", {key:"1",ctrlKey:true,bubbles:true}))');
+  await execute('for(const [id,value] of [["presentation-display-exposure","1.5"],["presentation-display-black-point","17"],["presentation-display-white-point","222"]]) { const field=document.getElementById(id);field.value=value;field.dispatchEvent(new Event("change",{bubbles:true})); } document.querySelector("#next-frame").click(); window.dispatchEvent(new KeyboardEvent("keydown",{key:"R",shiftKey:true,bubbles:true}));');
+  assert.equal(await execute('return document.querySelector("#roi-coordinate-dialog").open'), true);
+  await execute('for(const [id,value] of [["roi-x-start","0"],["roi-x-end","9"],["roi-y-start","0"],["roi-y-end","7"]]) document.getElementById(id).value=value; document.querySelector("#roi-coordinate-form").requestSubmit();');
+  await waitFor(() => execute('return !document.querySelector("#roi-coordinate-dialog").open && document.querySelector(".image-selection-overlay").classList.contains("visible")'), "ROI setup");
+  const zoomBefore = await execute('return document.querySelector("#zoom-status").textContent');
+  await execute('document.querySelectorAll(".file-list-row")[1].dispatchEvent(new MouseEvent("dblclick", {bubbles:true}));');
+  await waitFor(() => execute('return document.querySelector("#file-status").textContent === arguments[0] && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)', [secondRaw]), "double-click second input");
+  assert.equal(await execute('return document.querySelector("#zoom-status").textContent'), zoomBefore);
+  assert.equal(await execute('return document.querySelector("#presentation-display-exposure").value'), "1.5");
+  assert.equal(await execute('return document.querySelector("#presentation-display-black-point").value'), "17");
+  assert.equal(await execute('return document.querySelector("#presentation-display-white-point").value'), "222");
+  await waitFor(() => execute('return document.querySelector(".image-selection-overlay").classList.contains("visible")'), "restored ROI after first preview");
+  assert.equal(await execute('return document.querySelector("#frame-input").value'), "1");
+
+  for (const dock of ["parameters", "bottom", "statistics"]) {
+    await execute('document.querySelector("#settings-button").click(); document.querySelector("#setting-file-list-dock").value=arguments[0]; document.querySelector("#confirm-settings").click();', [dock]);
+    const host = await execute('return document.querySelector("#file-list-panel").parentElement.className');
+    assert.ok(dock === "bottom" ? host.includes("file-list-bottom") : host.includes("file-list-mount"));
+    assert.equal(await execute('return document.querySelectorAll("#file-list-panel").length'), 1);
+  }
+  for (const dock of ["parameters", "bottom", "statistics"]) await dragFileListTo(dock);
+  await execute('document.querySelector(".file-list-heading button").click()');
+  assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
+  assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);
+  // Exercise the native Tauri event route with controlled paths/physical coordinates.
+  // This is not a real OS file-manager drag acceptance test.
+  await execute('const rect=document.querySelector("#file-list-panel").getBoundingClientRect(); return window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event:"tauri://drag-drop",payload:{paths:arguments[0],position:{x:Math.round((rect.left+20)*devicePixelRatio),y:Math.round((rect.top+50)*devicePixelRatio)}}});', [[raw, secondRaw]]);
+  await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "native file-drop append route");
+  assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);
+  await execute('const rows=document.querySelectorAll(".file-list-row"); rows[0].click(); rows[1].dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true})); rows[1].dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:500,clientY:180})); document.querySelector(".file-list-menu button").click();');
+  assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
+  assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);
+  await execute('const rect=document.querySelector("#file-list-panel").getBoundingClientRect(); return window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event:"tauri://drag-drop",payload:{paths:arguments[0],position:{x:Math.round((rect.left+20)*devicePixelRatio),y:Math.round((rect.top+50)*devicePixelRatio)}}});', [[raw, secondRaw]]);
+  await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "restore list for viewport smoke");
+  await execute('document.querySelector(".file-list-row").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));');
+  await waitFor(() => execute('return document.querySelector("#file-status").textContent === arguments[0] && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)', [raw]), "return to first list input");
+  assert.equal(await execute('return document.querySelector("#frame-input").value'), "2");
+  await execute('document.querySelector("#first-frame").click()');
+  console.log("File list: ordered CLI startup, click/double-click, Ctrl/Shift, settings and real pointer docking, shared EV/window/ROI/zoom/frame, clear/remove independence and controlled append route passed");
   const mainWindow = await request("GET", `/session/${session}/window`);
   await request("POST", `/session/${session}/window/rect`, { width: 960, height: 640 });
   for (const language of ["en", "de"]) {
@@ -72,7 +130,7 @@ try {
   await execute('document.querySelector("#back-from-license").click(); document.querySelector("#about-done").click()');
   await waitFor(() => execute('return !document.querySelector("#about-dialog").open'), "about close");
   await execute('document.querySelector("#next-frame").click()');
-  await waitFor(() => execute('return document.querySelector("#frame-input").value === "2" && /0 loading/.test(document.querySelector("#render-status").textContent)'), "second RAW frame");
+  await waitFor(() => execute('return document.querySelector("#frame-input").value === "2" && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)'), "second RAW frame");
   await execute('window.dispatchEvent(new KeyboardEvent("keydown", {key:"F1", bubbles:true}))');
   let handles;
   await waitFor(async () => { handles = await request("GET", `/session/${session}/window/handles`); return handles.length >= 2; }, "help window");

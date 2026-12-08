@@ -29,6 +29,7 @@ Los EXE publicados no están firmados con Authenticode, por lo que Windows puede
 
 ## Funciones principales
 
+- La lista acoplable admite varios archivos, añadir por arrastre, ordenar y seleccionar con Ctrl/Shift.
 - Lee RAW8, RAW9–RAW16 en contenedores de 16 bits y MIPI RAW10/12/14.
 - Admite Mono, cuatro patrones Bayer y cuatro patrones Quad CFA.
 - Permite configurar el tamaño activo, el desplazamiento de cabecera y el stride y la alineación de filas y fotogramas, con navegación entre varios fotogramas.
@@ -59,6 +60,8 @@ La visualización tolera, cuando es posible, entradas truncadas o incompletas y 
 ## Línea de comandos y llamadas de IA
 
 Un terminal, script o herramienta de IA puede indicar archivo RAW, dimensiones, formato, profundidad, CFA y vista inicial. Cada llamada abre un visor independiente. Sustituya el nombre del EXE y la ruta de entrada por los archivos distribuidos reales.
+
+Indique varias rutas con parámetros compartidos para crear una lista y abrir el primer archivo. `--check` revisa todos en orden.
 
 ```powershell
 & '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic

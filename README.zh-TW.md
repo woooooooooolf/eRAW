@@ -29,6 +29,7 @@ Release EXE 目前未使用 Authenticode 簽章，Windows 可能顯示 SmartScre
 
 ## 核心特色
 
+- 檔案清單支援多選、拖入附加、排序與 Ctrl/Shift 選取，可停靠於參數區、統計區或視窗底部。
 - 支援 RAW8、16-bit 容器 RAW9–RAW16，以及 MIPI RAW10/12/14。
 - 支援 Mono、四種 Bayer 排列與四種 Quad CFA 排列。
 - 可設定有效尺寸、檔案標頭偏移、列/影格步幅與對齊，並瀏覽多影格檔案。
@@ -59,6 +60,8 @@ Release EXE 目前未使用 Authenticode 簽章，Windows 可能顯示 SmartScre
 ## 命令列與 AI 呼叫
 
 可由終端、指令碼或 AI 指定 RAW 檔案、尺寸、存儲格式、位深、CFA 與初始檢視，每次呼叫開啟獨立視窗。請依實際分發檔案替換以下 EXE 名稱與輸入路徑。
+
+命令列也可傳入多個檔案路徑，共用一組參數，並依序自動開啟第一個檔案；`--check` 會逐一檢查全部檔案。
 
 ```powershell
 & '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic

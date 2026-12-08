@@ -1,0 +1,123 @@
+import assert from "node:assert/strict";
+import { readFile } from "node:fs/promises";
+import test from "node:test";
+import ts from "typescript";
+
+const source = await readFile(new URL("../src/file-list-state.ts", import.meta.url), "utf8");
+const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
+const { FileListModel, filePathKey } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const names = model => model.entries.map(entry => entry.name);
+const selected = model => model.entries.filter(entry => model.selected.has(entry.id)).map(entry => entry.name);
+
+test("append accepts arbitrary suffixes and suffixless paths, preserving append order", () => {
+  const model = new FileListModel();
+  model.append(["/a/frame10.raw", "/a/无后缀", "/a/frame2.dat"]);
+  model.sort("name");
+  model.append(["/b/frame1.bin"]);
+  assert.deepEqual(names(model), ["frame2.dat", "frame10.raw", "无后缀", "frame1.bin"]);
+});
+
+test("duplicate paths are ignored while equal names in different directories remain", () => {
+  const model = new FileListModel();
+  model.append(["C:\\data\\frame.raw", "c:/data/frame.raw", "D:\\data\\frame.raw"]);
+  assert.equal(model.entries.length, 2);
+  assert.equal(filePathKey("C:\\data\\frame.raw"), "c:/data/frame.raw");
+});
+
+test("ordinary, ctrl and shift selection use a stable anchor", () => {
+  const model = new FileListModel();
+  const rows = model.append(["/1", "/2", "/3", "/4", "/5"]);
+  model.select(rows[1].id);
+  model.select(rows[3].id, { shift: true });
+  assert.deepEqual(selected(model), ["2", "3", "4"]);
+  model.select(rows[0].id, { ctrl: true });
+  assert.deepEqual(selected(model), ["1", "2", "3", "4"]);
+  model.select(rows[2].id, { ctrl: true });
+  assert.deepEqual(selected(model), ["1", "2", "4"]);
+});
+
+test("ctrl-shift extends a range and sorting preserves selected identities", () => {
+  const model = new FileListModel();
+  const rows = model.append(["/frame10", "/frame2", "/frame1", "/frame20"]);
+  model.select(rows[0].id);
+  model.sort("name");
+  model.select(rows[3].id, { ctrl: true, shift: true });
+  assert.deepEqual(selected(model), ["frame10", "frame20"]);
+  model.sort("name", true);
+  assert.deepEqual(selected(model), ["frame20", "frame10"]);
+  model.select(rows[2].id, { shift: true });
+  assert.deepEqual(selected(model), ["frame10", "frame2", "frame1"]);
+});
+
+test("removing selected rows changes only the list and repairs focus", () => {
+  const model = new FileListModel();
+  const rows = model.append(["/a", "/b", "/c"]);
+  model.select(rows[1].id);
+  model.remove(new Set(model.selected));
+  assert.deepEqual(names(model), ["a", "c"]);
+  assert.equal(model.focused, rows[2].id);
+  assert.equal(model.anchor, null);
+  assert.equal(model.selected.size, 0);
+});
+
+test("late metadata cannot resurrect a cleared or replaced item", () => {
+  const model = new FileListModel();
+  const old = model.append(["/same"]);
+  model.replace(["/same"]);
+  assert.notEqual(model.entries[0].id, old[0].id);
+  model.applyMetadata(old, [{ path: "/same", isFile: true, size: 42, modified: 10 }]);
+  assert.equal(model.entries[0].size, undefined);
+  model.clear();
+  model.applyMetadata(old, [{ path: "/same", isFile: true, size: 42, modified: 10 }]);
+  assert.equal(model.entries.length, 0);
+});
+
+test("metadata rejects directories but retains missing files for explicit retry", () => {
+  const model = new FileListModel();
+  const rows = model.append(["/folder", "/file", "/missing"]);
+  model.applyMetadata(rows, [
+    { path: "/folder", isFile: false, size: 0, modified: 1 },
+    { path: "/file", isFile: true, size: 3, modified: 2 },
+    { path: "/missing", isFile: null, size: null, modified: null },
+  ]);
+  assert.deepEqual(names(model), ["file", "missing"]);
+  assert.equal(model.entries[1].error, true);
+});
+
+test("metadata sorts are numeric and unknown values remain last in either direction", () => {
+  const model = new FileListModel();
+  const rows = model.append(["/large", "/missing", "/small"]);
+  model.applyMetadata(rows, [
+    { path: "/large", isFile: true, size: 100, modified: 1 },
+    { path: "/missing", isFile: null, size: null, modified: null },
+    { path: "/small", isFile: true, size: 2, modified: 20 },
+  ]);
+  model.sort("size");
+  assert.deepEqual(names(model), ["small", "large", "missing"]);
+  model.sort("size", true);
+  assert.deepEqual(names(model), ["large", "small", "missing"]);
+  model.sort("modified");
+  assert.deepEqual(names(model), ["large", "small", "missing"]);
+});
+
+test("extension and added-order sorts remain stable for equal keys", () => {
+  const model = new FileListModel();
+  model.append(["/z/b.raw", "/a/a.raw", "/b/file.bin", "/a/no-suffix"]);
+  model.sort("extension");
+  assert.deepEqual(names(model), ["no-suffix", "file.bin", "b.raw", "a.raw"]);
+  model.sort("added");
+  assert.deepEqual(names(model), ["b.raw", "a.raw", "file.bin", "no-suffix"]);
+});
+
+test("selection and sorting remain correct for a large list without opening file data", () => {
+  const model = new FileListModel();
+  model.append(Array.from({ length: 5000 }, (_, index) => `/frames/frame${5000 - index}`));
+  model.sort("name");
+  assert.equal(model.entries[0].name, "frame1");
+  assert.equal(model.entries.at(-1).name, "frame5000");
+  model.select(model.entries[0].id);
+  model.select(model.entries.at(-1).id, { shift: true });
+  assert.equal(model.selected.size, 5000);
+  model.clear();
+  assert.equal(model.entries.length, 0);
+});

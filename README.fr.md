@@ -29,6 +29,7 @@ Les EXE publiés ne sont pas signés avec Authenticode ; Windows peut donc affic
 
 ## Fonctionnalités principales
 
+- La liste ancrable accepte plusieurs fichiers, l’ajout par dépôt, le tri et la sélection Ctrl/Maj.
 - Lecture de RAW8, de RAW9–RAW16 dans des conteneurs 16 bits et de MIPI RAW10/12/14.
 - Prise en charge de Mono, de quatre motifs Bayer et de quatre motifs Quad CFA.
 - Taille active, décalage d’en-tête, stride et alignement des lignes/trames configurables, avec navigation multiframe.
@@ -59,6 +60,8 @@ L’affichage tolère autant que possible les données tronquées ou incomplète
 ## Ligne de commande et appels IA
 
 Un terminal, script ou outil IA peut fournir fichier RAW, dimensions, format, profondeur, CFA et vue initiale. Chaque appel ouvre une fenêtre indépendante. Remplacez le nom de l’EXE et le chemin d’entrée par les fichiers réellement distribués.
+
+Indiquez plusieurs chemins avec des paramètres communs pour créer une liste et ouvrir le premier fichier. `--check` les vérifie tous dans l’ordre.
 
 ```powershell
 & '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic

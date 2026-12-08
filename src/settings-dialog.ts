@@ -5,6 +5,7 @@ export function settingsDialogTemplate(): string {
       <section class="settings-group"><div class="settings-heading"><h3>外观</h3><p>调整界面文字与动态效果，不改变 RAW 图像的显示比例。</p></div>
         <label class="settings-row"><div><strong>界面字号</strong><span>高分辨率显示器推荐使用“大”或“特大”</span></div><select id="setting-font-size"><option value="standard">标准</option><option value="large">大</option><option value="extraLarge">特大</option></select></label>
         <label class="settings-row"><div><strong>参数栏位置</strong><span>将图像格式和布局参数放在窗口左侧或右侧</span></div><select id="setting-sidebar-position"><option value="left">左侧</option><option value="right">右侧</option></select></label>
+        <label class="settings-row"><div><strong data-i18n="fileList.dockLabel"></strong><span data-i18n="fileList.dockHint"></span></div><select id="setting-file-list-dock"><option value="parameters" data-i18n="fileList.dockParameters"></option><option value="statistics" data-i18n="fileList.dockStatistics"></option><option value="bottom" data-i18n="fileList.dockBottom"></option></select></label>
         <label class="settings-row toggle-row"><div><strong>减少动态效果</strong><span>关闭面板、弹窗和提示的过渡动画</span></div><input id="setting-reduce-motion" type="checkbox"/></label>
       </section>
       <section class="settings-group"><div class="settings-heading"><h3>操作</h3><p>控制打开文件和画布交互的默认行为。</p></div>

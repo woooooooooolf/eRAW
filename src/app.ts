@@ -9,13 +9,18 @@ import type { CaptureJob } from "./image-capture-session";
 import { ManualUpdateChecker } from "./update-check";
 import { aboutDialogTemplate, renderUpdateCheck } from "./about-dialog";
 import { settingsDialogTemplate } from "./settings-dialog";
+import { FileListPanel } from "./file-list-panel";
+import { FileListDock } from "./file-list-dock";
+import type { FileListDockLocation } from "./file-list-state";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   analyzeRawImage,
   calculateRawDisplayRange,
   cancelRawAnalysis,
   cancelRawDisplayRange,
   choosePngFile,
-  chooseRawFile,
+  chooseRawFiles,
+  getFileListMetadata,
   closeDocument,
   openDocument,
   openProjectRepository,
@@ -91,7 +96,7 @@ import {
   themeMessageKey,
   type AppTheme,
 } from "./theme-catalog";
-import { RawViewport, type ImagePoint, type TileTimingStats } from "./viewport";
+import { RawViewport, type RawViewportState, type ImagePoint, type TileTimingStats } from "./viewport";
 import {
   StatisticsPanel,
   type StatisticsPanelAction,
@@ -145,6 +150,14 @@ interface StatisticsPresentationSettings {
   dock: StatisticsDockPlacement;
   bottomHeight: number;
   sideWidth: number;
+}
+
+interface SharedFileView {
+  bitDepth: number;
+  exposure: number;
+  window: DisplayWindow;
+  viewport: RawViewportState | null;
+  roiSource: "mouse" | "coordinates" | null;
 }
 
 interface RuntimeDiagnostic {
@@ -282,6 +295,11 @@ export class ErawApp {
   private readonly viewport: RawViewport;
   private readonly exportDialog: ExportDialog;
   private readonly statisticsPanel: StatisticsPanel;
+  private readonly fileList: FileListPanel;
+  private readonly fileListDock: FileListDock;
+  private readonly fileFrames = new Map<string, number>();
+  private sharedFileView: SharedFileView | null = null;
+  private fileListWasAttachedToStatistics = false;
   private settings = loadSettings();
   private savedSettings = { ...this.settings };
   private descriptor = loadDescriptor(this.settings.rememberDescriptor);
@@ -375,6 +393,17 @@ export class ErawApp {
       onChartRecovery: () => this.clearRuntimeDiagnostic("statistics-chart"),
     });
     this.statisticsPanel.setActive(false);
+    this.fileList = new FileListPanel({
+      onOpen: path => this.openPath(path),
+      onClose: () => this.fileListDock.hide(),
+      metadata: getFileListMetadata,
+    });
+    this.fileListDock = new FileListDock(this.root.querySelector<HTMLElement>(".app-shell")!, this.fileList, {
+      onChange: () => this.onFileListDockChange(),
+      onLocationChange: location => { this.settings.fileListDock = location; this.persistSettings(); },
+      onStatistics: () => { void this.openStatistics(); },
+      onHeightChange: height => { this.settings.fileListHeight = height; this.persistSettings(); },
+    });
     this.get<HTMLInputElement>("processing-same-color-reconstruction").checked =
       this.processing.remosaic.sameColorReconstruction;
     this.applySettings();
@@ -383,11 +412,18 @@ export class ErawApp {
     if (isTauri()) {
       void this.bindStatisticsWindowEvents();
       void this.bindHelpWindowEvents();
+      void this.bindNativeFileDrop();
     }
     this.updateCfaDependentUi(false);
     this.updateDisplay();
     this.updateDocumentUi();
-    if (startup) this.applyOpenedDocument(startup.document, startup.frame, startup.view);
+    if (startup) {
+      const paths = startup.paths?.length ? startup.paths : [startup.document.path];
+      this.fileList.replace(paths);
+      if (paths.length > 1) this.fileListDock.show();
+      this.viewport.refreshLayout();
+      this.applyOpenedDocument(startup.document, startup.frame, startup.view);
+    }
   }
 
   private get<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -402,6 +438,7 @@ export class ErawApp {
         <header class="topbar">
           <div class="toolbar primary-actions">
             <button id="open-button" class="tool-button accent"><i class="file-action-icon file-action-open">${icons.open}</i><i class="file-action-icon file-action-close">${icons.closeFile}</i><span>打开</span><kbd>Ctrl O</kbd></button>
+            <button id="file-list-button" class="icon-button" data-i18n-title="fileList.title" data-i18n-aria-label="fileList.title" aria-controls="file-list-panel" aria-pressed="false">${icon("M4 3h16v18H4V3Zm2 2v14h12V5H6Zm2 2h2v2H8V7Zm4 0h4v2h-4V7Zm-4 4h2v2H8v-2Zm4 0h4v2h-4v-2Zm-4 4h2v2H8v-2Zm4 0h4v2h-4v-2Z")}</button>
             <div id="export-control" class="export-control">
               <button id="export-button" class="tool-button" disabled aria-haspopup="menu" aria-expanded="false">${icons.export}<span>导出</span><kbd>Ctrl E</kbd></button>
               <div id="export-popover" class="export-popover" role="menu" aria-label="选择导出内容" hidden>
@@ -1063,6 +1100,7 @@ export class ErawApp {
   }
 
   private bindEvents(): void {
+    this.get("file-list-button").addEventListener("click", () => this.fileListDock.toggle());
     this.get("open-button").addEventListener("click", () => void this.toggleFile());
     this.get("empty-open-button").addEventListener("click", () => void this.openFile());
     this.get<HTMLButtonElement>("export-button").addEventListener("click", (event) => {
@@ -1461,23 +1499,84 @@ export class ErawApp {
     if (this.fileOperationInProgress) return;
     this.fileOperationInProgress = true;
     this.updateDocumentUi();
+    let paths: string[] | null = null;
     try {
       await this.flushDescriptor();
-      const path = await chooseRawFile();
-      if (!path) return;
-      this.clearRuntimeDiagnostics(["webgl"]);
-      this.showToast(t("runtime.opening"), "busy");
-      const info = await openDocument(path, this.readDescriptor());
-      this.applyOpenedDocument(info);
+      paths = await chooseRawFiles();
     } catch (error) {
       this.reportRuntimeError(error, undefined, 5000, "open");
     } finally {
       this.fileOperationInProgress = false;
       this.updateDocumentUi();
     }
+    if (!paths?.length) return;
+    this.fileList.replace(paths);
+    if (paths.length > 1) this.fileListDock.show();
+    await this.openPath(paths[0]);
   }
 
-  private applyOpenedDocument(info: DocumentInfo, frame = 0, view = this.settings.openView): void {
+  private async openPath(path: string): Promise<boolean> {
+    if (this.fileOperationInProgress) return false;
+    if (this.exportDialog.isOpen) {
+      this.showToast(t("runtime.closeBlockedByExport"), "error");
+      return false;
+    }
+    this.fileOperationInProgress = true;
+    this.fileList.setOpeningPath(path);
+    this.updateDocumentUi();
+    try {
+      await this.flushDescriptor();
+      if (!await this.closeFile({ internal: true, quiet: true })) return false;
+      this.clearRuntimeDiagnostics(["webgl"]);
+      this.showToast(t("runtime.opening"), "busy");
+      const shared = this.sharedFileView?.bitDepth === this.descriptor.bitDepth ? this.sharedFileView : undefined;
+      const info = await openDocument(path, this.readDescriptor());
+      const frame = Math.min(this.fileFrames.get(path) ?? 0, Math.max(0, info.layout.frameCount - 1));
+      this.viewport.refreshLayout();
+      this.applyOpenedDocument(info, frame, this.settings.openView, shared);
+      return true;
+    } catch (error) {
+      this.reportRuntimeError(error, undefined, 5000, "open");
+      return false;
+    } finally {
+      this.fileList.setOpeningPath(null);
+      this.fileOperationInProgress = false;
+      this.updateDocumentUi();
+    }
+  }
+
+  private onFileListDockChange(): void {
+    if (this.fileListDock.isActiveAt("statistics") && this.statisticsLoading && !this.statisticsDetached) {
+      this.statisticsRevision += 1;
+      this.statisticsLoading = false;
+      void cancelRawAnalysis(this.statisticsRevision);
+    }
+    const attached = this.fileListDock.isAttachedAt("statistics");
+    if (attached && !this.fileListWasAttachedToStatistics) this.statisticsDockPlacement = "side";
+    this.fileListWasAttachedToStatistics = attached;
+    this.updateStatisticsDock();
+    this.get("file-list-button").setAttribute("aria-pressed", String(this.fileListDock.visible && this.fileListDock.active));
+    this.viewport.refreshLayout();
+    if (this.statisticsOpen && !this.fileListDock.isActiveAt("statistics") && !this.statisticsResult && !this.statisticsLoading && !this.statisticsError && this.document) {
+      void this.requestStatistics();
+    }
+  }
+
+  private async bindNativeFileDrop(): Promise<void> {
+    try {
+      await getCurrentWebview().onDragDropEvent(event => {
+        if (event.payload.type === "leave") { this.fileList.setDropHighlight(false); return; }
+        const point = event.payload.position.toLogical(window.devicePixelRatio);
+        const accepted = this.fileList.containsDrop(point.x, point.y);
+        this.fileList.setDropHighlight(accepted && event.payload.type !== "drop");
+        if (accepted && event.payload.type === "drop") this.fileList.append(event.payload.paths);
+      });
+    } catch (error) {
+      this.reportRuntimeError(error, undefined, 5000, "file-drop");
+    }
+  }
+
+  private applyOpenedDocument(info: DocumentInfo, frame = 0, view = this.settings.openView, shared?: SharedFileView): void {
     this.document = info;
     this.descriptor = info.descriptor;
     this.writeDescriptor(info.descriptor);
@@ -1486,32 +1585,43 @@ export class ErawApp {
     this.frame = frame;
     this.resetCoordinateLinkState();
     this.cancelDisplayRangeCalculation();
-    this.resetDisplayAdjustment(info.descriptor.bitDepth);
+    if (shared) {
+      this.displayExposure = shared.exposure;
+      this.displayWindow = normalizeDisplayWindow(shared.window, info.descriptor.bitDepth);
+      this.viewport.setDisplayExposure(this.displayExposure);
+      this.writeDisplayAdjustmentControls();
+    } else this.resetDisplayAdjustment(info.descriptor.bitDepth);
     this.viewport.setDocument(info);
     this.viewport.setFrame(frame);
     this.setDisplayMode(this.displayMode);
     this.statisticsResult = null;
     this.statisticsError = null;
-    if (view === "actual") this.viewport.actualSize();
+    const restored = shared?.viewport ? this.viewport.restoreViewState(shared.viewport) : false;
+    if (restored) this.roiSource = shared!.roiSource;
+    if (!restored && view === "actual") this.viewport.actualSize();
     this.updateDocumentUi();
     this.syncStatisticsState();
     if (this.statisticsOpen) void this.requestStatistics();
     this.showToast(t("runtime.opened", { name: info.name }), "success");
   }
 
-  private async closeFile(): Promise<void> {
-    if (!this.document || this.fileOperationInProgress) return;
+  private async closeFile(options: { internal?: boolean; quiet?: boolean } = {}): Promise<boolean> {
+    if (!this.document) return true;
+    if (this.fileOperationInProgress && !options.internal) return false;
     if (this.exportDialog.isOpen) {
       this.showToast(t("runtime.closeBlockedByExport"), "error");
-      return;
+      return false;
     }
     this.fileOperationInProgress = true;
     this.updateDocumentUi();
     try {
       await this.flushDescriptor();
       const name = this.document?.name;
-      if (!name) return;
-      this.showToast(t("runtime.closing", { name }), "busy");
+      if (!name) return false;
+      this.fileFrames.set(this.document!.path, this.frame);
+      this.sharedFileView = { bitDepth: this.document!.descriptor.bitDepth, exposure: this.displayExposure,
+        window: { ...this.displayWindow }, viewport: this.viewport.getViewState(), roiSource: this.roiSource };
+      if (!options.quiet) this.showToast(t("runtime.closing", { name }), "busy");
       await closeDocument();
       this.document = null;
       this.frame = 0;
@@ -1534,11 +1644,13 @@ export class ErawApp {
       this.get<HTMLDialogElement>("zoom-dialog").close();
       this.get<HTMLDialogElement>("roi-coordinate-dialog").close();
       this.updateDocumentUi();
-      this.showToast(t("runtime.closed", { name }), "success");
+      if (!options.quiet) this.showToast(t("runtime.closed", { name }), "success");
+      return true;
     } catch (error) {
       this.reportRuntimeError(error, undefined, 5000, "close");
+      return false;
     } finally {
-      this.fileOperationInProgress = false;
+      if (!options.internal) this.fileOperationInProgress = false;
       this.updateDocumentUi();
     }
   }
@@ -1661,6 +1773,7 @@ export class ErawApp {
 
   private updateDocumentUi(): void {
     const info = this.document;
+    this.fileList?.setCurrentPath(info?.path ?? null);
     const emptyState = this.get("empty-state");
     emptyState.classList.toggle("hidden", Boolean(info));
     emptyState.setAttribute("aria-hidden", String(Boolean(info)));
@@ -1872,6 +1985,7 @@ export class ErawApp {
     this.syncStatisticsState();
     void this.emitHelpState();
     this.renderUpdateCheck();
+    this.fileListDock.localize();
     this.setLanguageMenuOpen(false);
   }
 
@@ -2196,15 +2310,18 @@ export class ErawApp {
 
   private updateStatisticsDock(): void {
     const dock = this.get("statistics-dock");
-    const visible = this.statisticsOpen && !this.statisticsDetached;
-    if (this.statisticsDockPlacement === "side" && !this.canUseSideStatisticsDock()) {
+    const fileListActive = this.fileListDock?.isActiveAt("statistics") ?? false;
+    const fileListAttached = this.fileListDock?.isAttachedAt("statistics") ?? false;
+    const visible = (this.statisticsOpen && !this.statisticsDetached) || fileListAttached;
+    const statisticsVisible = this.statisticsOpen && !this.statisticsDetached && !fileListActive;
+    if (this.statisticsDockPlacement === "side" && !fileListActive && !this.canUseSideStatisticsDock()) {
       this.statisticsDockPlacement = "bottom";
     }
     if (this.statisticsDockPlacement === "side") {
       this.statisticsDockWidth = this.clampStatisticsDockWidth(this.statisticsDockWidth);
     }
     dock.toggleAttribute("hidden", !visible);
-    this.statisticsPanel.setActive(visible);
+    this.statisticsPanel.setActive(statisticsVisible);
     this.statisticsPanel.setLayout(this.statisticsDockPlacement);
     dock.style.setProperty("--statistics-height", `${Math.round(this.statisticsDockHeight)}px`);
     dock.style.setProperty("--statistics-width", `${Math.round(this.statisticsDockWidth)}px`);
@@ -2217,6 +2334,7 @@ export class ErawApp {
 
   private async openStatistics(): Promise<void> {
     if (!this.document?.layout.frameCount) return;
+    if (!this.statisticsDetached) this.fileListDock.showHostContent("statistics");
     this.statisticsOpen = true;
     if (this.statisticsDetached) {
       await this.openDetachedStatisticsWindow();
@@ -2278,7 +2396,7 @@ export class ErawApp {
 
   private async requestStatistics(): Promise<void> {
     const info = this.document;
-    if (!this.statisticsOpen || !info?.layout.frameCount) {
+    if (!this.statisticsOpen || !info?.layout.frameCount || (this.fileListDock.isActiveAt("statistics") && !this.statisticsDetached)) {
       this.syncStatisticsState();
       return;
     }
@@ -2341,6 +2459,7 @@ export class ErawApp {
         { type: "profile", hover: null },
       );
       this.statisticsOpen = false;
+      if (this.fileListDock.isAttachedAt("statistics")) this.fileListDock.show();
       this.statisticsRevision += 1;
       void cancelRawAnalysis(this.statisticsRevision);
       this.statisticsLoading = false;
@@ -2357,6 +2476,7 @@ export class ErawApp {
         { type: "profile", hover: null },
       );
       this.statisticsDetached = true;
+      if (this.fileListDock.isAttachedAt("statistics")) this.fileListDock.show();
       this.saveStatisticsPresentation();
       this.updateStatisticsDock();
       void this.openDetachedStatisticsWindow();
@@ -2364,6 +2484,7 @@ export class ErawApp {
       return;
     }
     if (action === "dock") {
+      this.fileListDock.showHostContent("statistics");
       this.coordinateLinkState = updateCoordinateLinkState(
         this.coordinateLinkState,
         { type: "profile", hover: null },
@@ -2964,6 +3085,7 @@ export class ErawApp {
     this.settingsFormSidebarWidth = settings.sidebarWidth;
     this.get<HTMLSelectElement>("setting-font-size").value = settings.uiFontSize;
     this.get<HTMLSelectElement>("setting-sidebar-position").value = settings.sidebarPosition;
+    this.get<HTMLSelectElement>("setting-file-list-dock").value = settings.fileListDock;
     this.get<HTMLInputElement>("setting-reduce-motion").checked = settings.reduceMotion;
     this.get<HTMLSelectElement>("setting-open-view").value = settings.openView;
     this.get<HTMLSelectElement>("setting-wheel-speed").value = settings.wheelSpeed;
@@ -2984,6 +3106,8 @@ export class ErawApp {
       language: this.settings.language,
       sidebarWidth: this.settingsFormSidebarWidth,
       sidebarPosition: this.get<HTMLSelectElement>("setting-sidebar-position").value as SidebarPosition,
+      fileListDock: this.get<HTMLSelectElement>("setting-file-list-dock").value as FileListDockLocation,
+      fileListHeight: this.settings.fileListHeight,
       pixelValuesEnabled: this.settings.pixelValuesEnabled,
       pixelGridColor: this.settings.pixelGridColor,
       demosaicPixelValues: this.settings.demosaicPixelValues,
@@ -3003,6 +3127,8 @@ export class ErawApp {
 
   private applySettings(): void {
     this.applyTheme();
+    this.fileListDock.setLocation(this.settings.fileListDock);
+    this.fileListDock.setHeight(this.settings.fileListHeight);
     document.documentElement.dataset.uiSize = this.settings.uiFontSize;
     document.documentElement.dataset.reduceMotion = String(this.settings.reduceMotion);
     const shell = this.root.querySelector<HTMLElement>(".app-shell")!;

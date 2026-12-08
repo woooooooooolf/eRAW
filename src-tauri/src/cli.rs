@@ -12,14 +12,15 @@ pub const SKILL: &str = include_str!("../../skill/eraw-viewer/SKILL.md");
 pub const HELP: &str = r#"eRAW - RAW sensor data viewer
 
 Usage:
-  eRAW [OPTIONS] <FILE> --width <N> --height <N> --packing <FORMAT> --cfa <PATTERN>
-  eRAW --check [OPTIONS] <FILE> --width <N> --height <N> --packing <FORMAT> --cfa <PATTERN>
+  eRAW [OPTIONS] <FILE>... --width <N> --height <N> --packing <FORMAT> --cfa <PATTERN>
+  eRAW --check [OPTIONS] <FILE>... --width <N> --height <N> --packing <FORMAT> --cfa <PATTERN>
   eRAW --help
   eRAW --skill
   eRAW --version
 
 Without arguments, open the normal graphical viewer.
-Each launch opens an independent viewer. FILE is relative to the caller's directory.
+Each launch opens an independent viewer with one file list. The first file opens automatically.
+Files keep the argument order and are relative to the caller's directory.
 
 Required image parameters:
   --width <N>               Active pixels per row, 1..25000
@@ -43,7 +44,7 @@ Optional layout parameters (all offsets, alignments and strides are in bytes):
                            A nonzero stride overrides its corresponding alignment.
 
 Optional initial view:
-  --frame <N>              One-based frame number (default: 1)
+  --frame <N>              One-based initial frame of the first file (default: 1)
   --mode <MODE>            raw (default), cfa, remosaic, demosaic, red, green, blue
                            MONO supports raw only; remosaic requires Quad CFA.
   --view <VIEW>            fit (default) or actual
@@ -51,7 +52,7 @@ Optional initial view:
                            true or false (default: false); Quad CFA only
 
 Control:
-  --check                  Run preflight without creating a window or saving settings
+  --check                  Check every file in order without a window or saved settings
   --skill                  Print the bundled English SKILL.md and exit; use alone
   -h, --help               Print this help and exit
   -V, --version            Print the application version and exit
@@ -62,6 +63,7 @@ Numbers are unsigned decimal integers, at most 9007199254740991.
 Partial frames and overlapping strides remain viewable and produce warnings.
 Only-reorder processing can require pixels beyond the image edges; warnings do
 not fail preflight. Processed export requires a supported crop or explicit reconstruction.
+The requested --frame applies to the first input; later --check inputs use frame 1.
 CLI values initialize this window only. Later user edits follow normal save settings.
 Finish writing the source file before launch; keep it unchanged while viewing.
 
@@ -109,9 +111,9 @@ impl CliError {
     }
 }
 
-#[derive(Debug)]
+#[derive(Debug, Clone)]
 pub struct LaunchOptions {
-    pub path: PathBuf,
+    pub paths: Vec<PathBuf>,
     pub descriptor: RawDescriptor,
     /// Zero-based at the IPC boundary; the public CLI is one-based.
     pub frame: u64,
@@ -194,7 +196,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, CliErro
         }
     }
     let mut values = BTreeMap::new();
-    let mut path = None;
+    let mut paths = Vec::new();
     let mut check = false;
     let mut end_options = false;
     let mut i = 0;
@@ -251,16 +253,16 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, CliErro
                     "option '--{name}' must not be repeated."
                 )));
             }
-        } else if path.replace(PathBuf::from(arg)).is_some() {
-            return Err(CliError::argument(
-                "only one input file is supported per launch.",
-            ));
+        } else {
+            paths.push(PathBuf::from(arg));
         }
         i += 1;
     }
-    let path = path.ok_or_else(|| {
-        CliError::argument("missing input file.\n  Supply one RAW or binary file path.")
-    })?;
+    if paths.is_empty() {
+        return Err(CliError::argument(
+            "missing input file.\n  Supply one or more RAW or binary file paths.",
+        ));
+    }
     for required in ["width", "height", "packing", "cfa"] {
         if !values.contains_key(required) {
             return Err(CliError::argument(format!(
@@ -363,7 +365,7 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, CliErro
         }
     };
     Ok(Action::Open(LaunchOptions {
-        path,
+        paths,
         descriptor: RawDescriptor {
             width: number("width", "0", 1, 25_000)? as u32,
             height: number("height", "0", 1, 20_000)? as u32,
@@ -397,7 +399,11 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, CliErro
 }
 
 pub(crate) fn preflight(options: &LaunchOptions) -> Result<PreparedDocument, CliError> {
-    let path = std::path::absolute(&options.path).map_err(|_| {
+    let input = options
+        .paths
+        .first()
+        .ok_or_else(|| CliError::preflight("missing input file."))?;
+    let path = std::path::absolute(input).map_err(|_| {
         CliError::preflight(
             "cannot resolve the input path.\n  Check the caller's working directory.",
         )
@@ -421,6 +427,20 @@ pub(crate) fn preflight(options: &LaunchOptions) -> Result<PreparedDocument, Cli
     })?;
     validate_layout(&prepared.info(), options.frame)?;
     Ok(prepared)
+}
+
+pub(crate) fn resolved_paths(options: &LaunchOptions) -> Result<Vec<String>, CliError> {
+    options
+        .paths
+        .iter()
+        .map(|path| {
+            std::path::absolute(path)
+                .map_err(|_| CliError::preflight("cannot resolve an input path."))?
+                .into_os_string()
+                .into_string()
+                .map_err(|_| CliError::preflight("input paths must be valid Unicode."))
+        })
+        .collect()
 }
 
 fn validate_layout(info: &DocumentInfo, frame: u64) -> Result<(), CliError> {
@@ -626,8 +646,33 @@ mod tests {
         let Action::Open(value) = parse(args.into_iter().map(OsString::from)).unwrap() else {
             panic!()
         };
-        assert_eq!(value.path, PathBuf::from("-图像 = 1.bin"));
+        assert_eq!(value.paths[0], PathBuf::from("-图像 = 1.bin"));
         assert!(value.check);
+        assert_eq!(value.descriptor.bit_depth, 8);
+    }
+
+    #[test]
+    fn file_list_preserves_argument_order_and_shared_parameters() {
+        let args = [
+            "first.raw",
+            "第二个文件",
+            "third.bin",
+            "--width",
+            "4",
+            "--height",
+            "2",
+            "--packing",
+            "unpacked8",
+            "--cfa",
+            "MONO",
+        ];
+        let Action::Open(value) = parse(args.into_iter().map(OsString::from)).unwrap() else {
+            panic!()
+        };
+        assert_eq!(
+            value.paths,
+            ["first.raw", "第二个文件", "third.bin"].map(PathBuf::from)
+        );
         assert_eq!(value.descriptor.bit_depth, 8);
     }
 
@@ -660,7 +705,7 @@ mod tests {
             else {
                 panic!()
             };
-            options.path = self.0.clone();
+            options.paths = vec![self.0.clone()];
             options
         }
     }
@@ -700,9 +745,9 @@ mod tests {
                 "offset" => options.descriptor.header_offset = 8,
                 "stride" => options.descriptor.row_stride = MAX_SAFE_INTEGER,
                 "missing" => {
-                    options.path.set_extension("missing");
+                    options.paths[0].set_extension("missing");
                 }
-                "directory" => options.path = std::env::temp_dir(),
+                "directory" => options.paths = vec![std::env::temp_dir()],
                 _ => unreachable!(),
             }
             let Err(error) = preflight(&options) else {
