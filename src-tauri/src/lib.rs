@@ -2,6 +2,7 @@ mod analysis;
 mod cli;
 mod commands;
 mod console;
+mod file_list;
 mod raw;
 mod update_check;
 
@@ -20,6 +21,7 @@ use std::{
 #[derive(Clone, Serialize)]
 #[serde(rename_all = "camelCase")]
 struct StartupDocument {
+    paths: Vec<String>,
     document: commands::DocumentInfo,
     frame: u64,
     mode: raw::DisplayMode,
@@ -92,6 +94,36 @@ pub fn run() {
         }
         cli::Action::Gui => {}
         cli::Action::Open(options) => {
+            if options.check {
+                let mut failed = false;
+                for (index, path) in options.paths.iter().enumerate() {
+                    let mut current = options.clone();
+                    current.paths = vec![path.clone()];
+                    if index > 0 {
+                        current.frame = 0;
+                    }
+                    match cli::preflight(&current) {
+                        Ok(prepared) => {
+                            print_output(&cli::preflight_report(&prepared.info(), &current), false)
+                        }
+                        Err(error) => {
+                            print_output(&error.report(), true);
+                            failed = true;
+                        }
+                    }
+                }
+                if failed {
+                    std::process::exit(3);
+                }
+                return;
+            }
+            let paths = match cli::resolved_paths(&options) {
+                Ok(paths) => paths,
+                Err(error) => {
+                    print_output(&error.report(), true);
+                    std::process::exit(error.exit_code);
+                }
+            };
             let prepared = match cli::preflight(&options) {
                 Ok(value) => value,
                 Err(error) => {
@@ -100,9 +132,6 @@ pub fn run() {
                 }
             };
             print_output(&cli::preflight_report(&prepared.info(), &options), false);
-            if options.check {
-                return;
-            }
             let document = match app_state.install_prepared(prepared) {
                 Ok(value) => value,
                 Err(_) => {
@@ -111,6 +140,7 @@ pub fn run() {
                 }
             };
             startup = Some(StartupDocument {
+                paths,
                 document,
                 frame: options.frame,
                 mode: options.mode,
@@ -129,6 +159,7 @@ pub fn run() {
         .plugin(tauri_plugin_opener::Builder::new().open_js_links_on_click(false).build())
         .invoke_handler(tauri::generate_handler![
             get_system_ui_languages,
+            file_list::get_file_list_metadata,
             take_startup_document,
             open_project_repository,
             update_check::check_for_updates,

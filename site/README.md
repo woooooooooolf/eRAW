@@ -14,3 +14,5 @@ npm.cmd run build:site
 - 本地开发入口由 `vite.pages.config.ts` 管理。
 - 生产构建输出到被 Git 忽略的 `dist-site/`。
 - GitHub Pages 由 `.github/workflows/pages.yml` 构建并部署；对站点相关文件的 `master` 推送会自动发布，也可以手动触发。
+
+文件列表文案和截图对应当前程序界面；下载解析只指向 GitHub Latest Release。发布时同步核对中英文说明、截图和三种分发文件。

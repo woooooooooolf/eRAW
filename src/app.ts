@@ -9,13 +9,18 @@ import type { CaptureJob } from "./image-capture-session";
 import { ManualUpdateChecker } from "./update-check";
 import { aboutDialogTemplate, renderUpdateCheck } from "./about-dialog";
 import { settingsDialogTemplate } from "./settings-dialog";
+import { FileListPanel } from "./file-list-panel";
+import { FileListDock } from "./file-list-dock";
+import { defaultFileListView, type FileListDockLocation } from "./file-list-state";
+import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   analyzeRawImage,
   calculateRawDisplayRange,
   cancelRawAnalysis,
   cancelRawDisplayRange,
   choosePngFile,
-  chooseRawFile,
+  chooseRawFiles,
+  getFileListMetadata,
   closeDocument,
   openDocument,
   openProjectRepository,
@@ -91,7 +96,7 @@ import {
   themeMessageKey,
   type AppTheme,
 } from "./theme-catalog";
-import { RawViewport, type ImagePoint, type TileTimingStats } from "./viewport";
+import { RawViewport, type RawViewportState, type ImagePoint, type TileTimingStats } from "./viewport";
 import {
   StatisticsPanel,
   type StatisticsPanelAction,
@@ -131,12 +136,13 @@ import {
   isQuadCfa,
 } from "./types";
 
-const VERSION = "1.0.0";
+const VERSION = "1.1.0";
 const BUILD_TIME_SOURCE = __ERAW_BUILD_TIME__;
 const STORAGE_KEY = "eraw.rawDescriptor.v1";
 const SETTINGS_KEY = "eraw.appSettings.v1";
 const PROCESSING_KEY = "eraw.processingSettings.v1";
 const STATISTICS_PRESENTATION_KEY = "eraw.statisticsPresentation.v1";
+const DEFAULT_STATISTICS_SIZES = { bottomHeight: 330, sideWidth: 440 } as const;
 
 type StatisticsDockPlacement = "bottom" | "side";
 
@@ -145,6 +151,14 @@ interface StatisticsPresentationSettings {
   dock: StatisticsDockPlacement;
   bottomHeight: number;
   sideWidth: number;
+}
+
+interface SharedFileView {
+  bitDepth: number;
+  exposure: number;
+  window: DisplayWindow;
+  viewport: RawViewportState | null;
+  roiSource: "mouse" | "coordinates" | null;
 }
 
 interface RuntimeDiagnostic {
@@ -170,8 +184,7 @@ function loadStatisticsPresentation(): StatisticsPresentationSettings {
   const fallback: StatisticsPresentationSettings = {
     mode: "docked",
     dock: "side",
-    bottomHeight: 330,
-    sideWidth: 440,
+    ...DEFAULT_STATISTICS_SIZES,
   };
   try {
     const raw = localStorage.getItem(STATISTICS_PRESENTATION_KEY);
@@ -182,8 +195,8 @@ function loadStatisticsPresentation(): StatisticsPresentationSettings {
     return {
       mode: value.mode === "detached" ? "detached" : "docked",
       dock: value.dock === "side" ? "side" : "bottom",
-      bottomHeight: Number.isFinite(value.bottomHeight) ? Math.max(210, Math.min(720, Number(value.bottomHeight))) : 330,
-      sideWidth: Number.isFinite(value.sideWidth) ? Math.max(320, Math.round(Number(value.sideWidth))) : 440,
+      bottomHeight: Number.isFinite(value.bottomHeight) ? Math.max(210, Math.min(720, Number(value.bottomHeight))) : DEFAULT_STATISTICS_SIZES.bottomHeight,
+      sideWidth: Number.isFinite(value.sideWidth) ? Math.max(320, Math.round(Number(value.sideWidth))) : DEFAULT_STATISTICS_SIZES.sideWidth,
     };
   } catch {
     return fallback;
@@ -282,6 +295,10 @@ export class ErawApp {
   private readonly viewport: RawViewport;
   private readonly exportDialog: ExportDialog;
   private readonly statisticsPanel: StatisticsPanel;
+  private readonly fileList: FileListPanel;
+  private readonly fileListDock: FileListDock;
+  private readonly fileFrames = new Map<string, number>();
+  private sharedFileView: SharedFileView | null = null;
   private settings = loadSettings();
   private savedSettings = { ...this.settings };
   private descriptor = loadDescriptor(this.settings.rememberDescriptor);
@@ -375,6 +392,23 @@ export class ErawApp {
       onChartRecovery: () => this.clearRuntimeDiagnostic("statistics-chart"),
     });
     this.statisticsPanel.setActive(false);
+    this.fileList = new FileListPanel({
+      onOpen: path => this.openPath(path),
+      onClose: () => this.fileListDock.hide(),
+      onViewModeChange: mode => { this.settings.fileListViewMode = mode; this.persistSettings(); },
+      metadata: getFileListMetadata,
+    });
+    this.fileListDock = new FileListDock(this.root.querySelector<HTMLElement>(".app-shell")!, this.fileList, {
+      onChange: () => this.onFileListDockChange(),
+      onLocationChange: location => {
+        this.settings.fileListDock = location;
+        this.settings.fileListViewMode = defaultFileListView(location);
+        this.fileList.setViewMode(this.settings.fileListViewMode);
+        this.persistSettings();
+      },
+      onWidthChange: width => { this.settings.fileListWidth = width; this.persistSettings(); },
+      onHeightChange: height => { this.settings.fileListHeight = height; this.persistSettings(); },
+    });
     this.get<HTMLInputElement>("processing-same-color-reconstruction").checked =
       this.processing.remosaic.sameColorReconstruction;
     this.applySettings();
@@ -383,11 +417,18 @@ export class ErawApp {
     if (isTauri()) {
       void this.bindStatisticsWindowEvents();
       void this.bindHelpWindowEvents();
+      void this.bindNativeFileDrop();
     }
     this.updateCfaDependentUi(false);
     this.updateDisplay();
     this.updateDocumentUi();
-    if (startup) this.applyOpenedDocument(startup.document, startup.frame, startup.view);
+    if (startup) {
+      const paths = startup.paths?.length ? startup.paths : [startup.document.path];
+      this.fileList.replace(paths);
+      if (paths.length > 1) this.fileListDock.show();
+      this.viewport.refreshLayout();
+      this.applyOpenedDocument(startup.document, startup.frame, startup.view);
+    }
   }
 
   private get<T extends HTMLElement = HTMLElement>(id: string): T {
@@ -434,6 +475,7 @@ export class ErawApp {
             <button id="fit-button" class="icon-button" title="适应窗口 (Ctrl+0)">${icons.fit}</button>
             <button id="actual-button" class="icon-button" title="实际像素 (Ctrl+1)">${icons.actual}</button>
             <button id="panel-button" class="icon-button active" title="显示或隐藏参数面板">${icons.panel}</button>
+            <button id="file-list-button" class="icon-button" data-i18n-title="fileList.title" data-i18n-aria-label="fileList.title" aria-controls="file-list-panel" aria-pressed="false">${icon("M4 3h16v18H4V3Zm2 2v14h12V5H6Zm2 2h2v2H8V7Zm4 0h4v2h-4V7Zm-4 4h2v2H8v-2Zm4 0h4v2h-4v-2Zm-4 4h2v2H8v-2Zm4 0h4v2h-4v-2Z")}</button>
             <div id="language-control" class="language-control">
               <button id="language-button" class="icon-button" title="${t("language.button")}" aria-label="${t("language.button")}" aria-haspopup="menu" aria-expanded="false">${icons.language}</button>
               <div id="language-popover" class="language-popover" role="menu" aria-label="${t("language.menuTitle")}" hidden>
@@ -569,43 +611,45 @@ export class ErawApp {
           <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-label="调整参数面板宽度" aria-orientation="vertical" tabindex="0"></div>
 
           <main class="canvas-area">
-            <div class="canvas-stage">
-              <div class="viewport" id="viewport">
-              <canvas class="raw-canvas"></canvas>
-              <canvas class="pixel-value-overlay" aria-hidden="true"></canvas>
-              <svg class="image-boundary" aria-hidden="true" width="100%" height="100%" preserveAspectRatio="none">
-                <rect class="image-boundary-rect image-boundary-shadow"></rect>
-                <rect class="image-boundary-rect image-boundary-line"></rect>
-              </svg>
-              <div class="image-selection-overlay" aria-hidden="true"></div>
-              <div class="coordinate-highlight-overlay" aria-hidden="true">
-                <i class="coordinate-highlight-row"></i>
-                <i class="coordinate-highlight-column"></i>
-              </div>
-              <div class="canvas-crosshair" aria-hidden="true"><i class="crosshair-horizontal"></i><i class="crosshair-vertical"></i></div>
-              <div class="empty-state" id="empty-state">
-                <div class="empty-grid"><span></span><span></span><span></span><span></span></div>
-                <h1>查看传感器的真实输出</h1>
-                <p>打开 RAW 文件，配置尺寸、packing、CFA 和对齐参数</p>
-                <button id="empty-open-button">${icons.open}<span>打开 RAW 图像</span></button>
-                <small>滚轮缩放 · 左键拖动 · 双击切换适应窗口/100%</small>
-              </div>
-              <div class="image-scrollbar horizontal"><div class="scroll-thumb"></div></div>
-              <div class="image-scrollbar vertical"><div class="scroll-thumb"></div></div>
-              </div>
-              <div id="canvas-context-menu" class="canvas-context-menu" role="menu" aria-label="图像抓拍" hidden>
-                <button type="button" role="menuitem" data-statistics-open><span>图像统计…</span><kbd>Ctrl I</kbd></button>
-                <hr role="separator"/>
-                <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="save"><span>当前画面另存为…</span><kbd>Ctrl S</kbd></button>
-                <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="copy"><span>复制当前画面</span><kbd>Ctrl C</kbd></button>
-                <hr role="separator"/>
-                <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="save"><span>完整预览图另存为…</span><kbd>Ctrl Shift S</kbd></button>
-                <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="copy"><span>复制完整预览图</span><kbd>Ctrl Shift C</kbd></button>
-              </div>
-              <div class="frame-strip" id="frame-strip">
-                <button id="first-frame" title="第一帧">|‹</button><button id="previous-frame" title="上一帧">‹</button>
-                <div class="frame-counter"><span>FRAME</span><input id="frame-input" type="number" min="1" value="1"/><b>/</b><strong id="frame-total">0</strong></div>
-                <button id="next-frame" title="下一帧">›</button><button id="last-frame" title="最后一帧">›|</button>
+            <div class="image-workspace">
+              <div class="canvas-stage">
+                <div class="viewport" id="viewport">
+                <canvas class="raw-canvas"></canvas>
+                <canvas class="pixel-value-overlay" aria-hidden="true"></canvas>
+                <svg class="image-boundary" aria-hidden="true" width="100%" height="100%" preserveAspectRatio="none">
+                  <rect class="image-boundary-rect image-boundary-shadow"></rect>
+                  <rect class="image-boundary-rect image-boundary-line"></rect>
+                </svg>
+                <div class="image-selection-overlay" aria-hidden="true"></div>
+                <div class="coordinate-highlight-overlay" aria-hidden="true">
+                  <i class="coordinate-highlight-row"></i>
+                  <i class="coordinate-highlight-column"></i>
+                </div>
+                <div class="canvas-crosshair" aria-hidden="true"><i class="crosshair-horizontal"></i><i class="crosshair-vertical"></i></div>
+                <div class="empty-state" id="empty-state">
+                  <div class="empty-grid"><span></span><span></span><span></span><span></span></div>
+                  <h1>查看传感器的真实输出</h1>
+                  <p>打开 RAW 文件，配置尺寸、packing、CFA 和对齐参数</p>
+                  <button id="empty-open-button">${icons.open}<span>打开 RAW 图像</span></button>
+                  <small>滚轮缩放 · 左键拖动 · 双击切换适应窗口/100%</small>
+                </div>
+                <div class="image-scrollbar horizontal"><div class="scroll-thumb"></div></div>
+                <div class="image-scrollbar vertical"><div class="scroll-thumb"></div></div>
+                </div>
+                <div id="canvas-context-menu" class="canvas-context-menu" role="menu" aria-label="图像抓拍" hidden>
+                  <button type="button" role="menuitem" data-statistics-open><span>图像统计…</span><kbd>Ctrl I</kbd></button>
+                  <hr role="separator"/>
+                  <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="save"><span>当前画面另存为…</span><kbd>Ctrl S</kbd></button>
+                  <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="copy"><span>复制当前画面</span><kbd>Ctrl C</kbd></button>
+                  <hr role="separator"/>
+                  <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="save"><span>完整预览图另存为…</span><kbd>Ctrl Shift S</kbd></button>
+                  <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="copy"><span>复制完整预览图</span><kbd>Ctrl Shift C</kbd></button>
+                </div>
+                <div class="frame-strip" id="frame-strip">
+                  <button id="first-frame" title="第一帧">|‹</button><button id="previous-frame" title="上一帧">‹</button>
+                  <div class="frame-counter"><span>FRAME</span><input id="frame-input" type="number" min="1" value="1"/><b>/</b><strong id="frame-total">0</strong></div>
+                  <button id="next-frame" title="下一帧">›</button><button id="last-frame" title="最后一帧">›|</button>
+                </div>
               </div>
             </div>
             <section id="statistics-dock" class="statistics-dock" hidden>
@@ -1063,6 +1107,7 @@ export class ErawApp {
   }
 
   private bindEvents(): void {
+    this.get("file-list-button").addEventListener("click", () => this.fileListDock.toggle());
     this.get("open-button").addEventListener("click", () => void this.toggleFile());
     this.get("empty-open-button").addEventListener("click", () => void this.openFile());
     this.get<HTMLButtonElement>("export-button").addEventListener("click", (event) => {
@@ -1088,6 +1133,7 @@ export class ErawApp {
     this.get("panel-button").addEventListener("click", () => {
       this.root.querySelector(".app-shell")!.classList.toggle("panel-hidden");
       this.get("panel-button").classList.toggle("active");
+      this.fileListDock.setWidth(this.settings.fileListWidth, false);
       this.updateStatisticsDock();
       this.syncStatisticsState();
     });
@@ -1133,9 +1179,8 @@ export class ErawApp {
       pointer.preventDefault();
       this.statisticsResizeStartX = pointer.clientX;
       this.statisticsResizeStartY = pointer.clientY;
-      this.statisticsResizeStartSize = this.statisticsDockPlacement === "side"
-        ? this.statisticsDockWidth
-        : this.statisticsDockHeight;
+      const bounds = this.get("statistics-dock").getBoundingClientRect();
+      this.statisticsResizeStartSize = this.statisticsDockPlacement === "side" ? bounds.width : bounds.height;
       this.get("statistics-resizer").setPointerCapture(pointer.pointerId);
       this.root.querySelector(".app-shell")?.classList.add("resizing-statistics");
     });
@@ -1268,7 +1313,7 @@ export class ErawApp {
     this.get("last-frame").addEventListener("click", () => this.setFrame((this.document?.layout.frameCount ?? 1) - 1));
     this.get<HTMLInputElement>("frame-input").addEventListener("change", (event) => this.setFrame(Number((event.currentTarget as HTMLInputElement).value) - 1));
     this.get("confirm-settings").addEventListener("click", () => this.saveSettingsFromDialog());
-    this.get("reset-settings").addEventListener("click", () => this.writeSettingsForm(DEFAULT_SETTINGS));
+    this.get("reset-settings").addEventListener("click", () => this.resetSettings());
     this.get<HTMLSelectElement>("presentation-channel-rendering").addEventListener("change", () => this.savePresentationSettings());
     const displayExposureInput = this.get<HTMLInputElement>("presentation-display-exposure");
     displayExposureInput.addEventListener("change", () => this.setDisplayExposure(Number(displayExposureInput.value)));
@@ -1330,7 +1375,9 @@ export class ErawApp {
     window.addEventListener("keydown", (event) => this.onKeyDown(event));
     window.addEventListener("resize", () => {
       this.setCanvasContextMenuOpen(false);
-      this.setSidebarWidth(this.settings.sidebarWidth, false);
+      this.setSidebarWidth(this.settings.sidebarWidth, false, false);
+      this.fileListDock.setWidth(this.settings.fileListWidth, false);
+      this.fileListDock.setHeight(this.settings.fileListHeight, false);
       this.updateStatisticsDock();
       this.syncStatisticsState();
     });
@@ -1461,23 +1508,74 @@ export class ErawApp {
     if (this.fileOperationInProgress) return;
     this.fileOperationInProgress = true;
     this.updateDocumentUi();
+    let paths: string[] | null = null;
     try {
       await this.flushDescriptor();
-      const path = await chooseRawFile();
-      if (!path) return;
-      this.clearRuntimeDiagnostics(["webgl"]);
-      this.showToast(t("runtime.opening"), "busy");
-      const info = await openDocument(path, this.readDescriptor());
-      this.applyOpenedDocument(info);
+      paths = await chooseRawFiles();
     } catch (error) {
       this.reportRuntimeError(error, undefined, 5000, "open");
     } finally {
       this.fileOperationInProgress = false;
       this.updateDocumentUi();
     }
+    if (!paths?.length) return;
+    this.fileList.replace(paths);
+    if (paths.length > 1) this.fileListDock.show();
+    await this.openPath(paths[0]);
   }
 
-  private applyOpenedDocument(info: DocumentInfo, frame = 0, view = this.settings.openView): void {
+  private async openPath(path: string): Promise<boolean> {
+    if (this.fileOperationInProgress) return false;
+    if (this.exportDialog.isOpen) {
+      this.showToast(t("runtime.closeBlockedByExport"), "error");
+      return false;
+    }
+    this.fileOperationInProgress = true;
+    this.fileList.setOpeningPath(path);
+    this.updateDocumentUi();
+    try {
+      await this.flushDescriptor();
+      if (!await this.closeFile({ internal: true, quiet: true })) return false;
+      this.clearRuntimeDiagnostics(["webgl"]);
+      this.showToast(t("runtime.opening"), "busy");
+      const shared = this.sharedFileView?.bitDepth === this.descriptor.bitDepth ? this.sharedFileView : undefined;
+      const info = await openDocument(path, this.readDescriptor());
+      const frame = Math.min(this.fileFrames.get(path) ?? 0, Math.max(0, info.layout.frameCount - 1));
+      this.viewport.refreshLayout();
+      this.applyOpenedDocument(info, frame, this.settings.openView, shared);
+      return true;
+    } catch (error) {
+      this.reportRuntimeError(error, undefined, 5000, "open");
+      return false;
+    } finally {
+      this.fileList.setOpeningPath(null);
+      this.fileOperationInProgress = false;
+      this.updateDocumentUi();
+    }
+  }
+
+  private onFileListDockChange(): void {
+    this.updateStatisticsDock();
+    this.get("file-list-button").setAttribute("aria-pressed", String(this.fileListDock.visible));
+    this.get("file-list-button").classList.toggle("active", this.fileListDock.visible);
+    this.viewport.refreshLayout();
+  }
+
+  private async bindNativeFileDrop(): Promise<void> {
+    try {
+      await getCurrentWebview().onDragDropEvent(event => {
+        if (event.payload.type === "leave") { this.fileList.setDropHighlight(false); return; }
+        const point = event.payload.position.toLogical(window.devicePixelRatio);
+        const accepted = this.fileList.containsDrop(point.x, point.y);
+        this.fileList.setDropHighlight(accepted && event.payload.type !== "drop");
+        if (accepted && event.payload.type === "drop") this.fileList.append(event.payload.paths);
+      });
+    } catch (error) {
+      this.reportRuntimeError(error, undefined, 5000, "file-drop");
+    }
+  }
+
+  private applyOpenedDocument(info: DocumentInfo, frame = 0, view = this.settings.openView, shared?: SharedFileView): void {
     this.document = info;
     this.descriptor = info.descriptor;
     this.writeDescriptor(info.descriptor);
@@ -1486,32 +1584,43 @@ export class ErawApp {
     this.frame = frame;
     this.resetCoordinateLinkState();
     this.cancelDisplayRangeCalculation();
-    this.resetDisplayAdjustment(info.descriptor.bitDepth);
+    if (shared) {
+      this.displayExposure = shared.exposure;
+      this.displayWindow = normalizeDisplayWindow(shared.window, info.descriptor.bitDepth);
+      this.viewport.setDisplayExposure(this.displayExposure);
+      this.writeDisplayAdjustmentControls();
+    } else this.resetDisplayAdjustment(info.descriptor.bitDepth);
     this.viewport.setDocument(info);
     this.viewport.setFrame(frame);
     this.setDisplayMode(this.displayMode);
     this.statisticsResult = null;
     this.statisticsError = null;
-    if (view === "actual") this.viewport.actualSize();
+    const restored = shared?.viewport ? this.viewport.restoreViewState(shared.viewport) : false;
+    if (restored) this.roiSource = shared!.roiSource;
+    if (!restored && view === "actual") this.viewport.actualSize();
     this.updateDocumentUi();
     this.syncStatisticsState();
     if (this.statisticsOpen) void this.requestStatistics();
     this.showToast(t("runtime.opened", { name: info.name }), "success");
   }
 
-  private async closeFile(): Promise<void> {
-    if (!this.document || this.fileOperationInProgress) return;
+  private async closeFile(options: { internal?: boolean; quiet?: boolean } = {}): Promise<boolean> {
+    if (!this.document) return true;
+    if (this.fileOperationInProgress && !options.internal) return false;
     if (this.exportDialog.isOpen) {
       this.showToast(t("runtime.closeBlockedByExport"), "error");
-      return;
+      return false;
     }
     this.fileOperationInProgress = true;
     this.updateDocumentUi();
     try {
       await this.flushDescriptor();
       const name = this.document?.name;
-      if (!name) return;
-      this.showToast(t("runtime.closing", { name }), "busy");
+      if (!name) return false;
+      this.fileFrames.set(this.document!.path, this.frame);
+      this.sharedFileView = { bitDepth: this.document!.descriptor.bitDepth, exposure: this.displayExposure,
+        window: { ...this.displayWindow }, viewport: this.viewport.getViewState(), roiSource: this.roiSource };
+      if (!options.quiet) this.showToast(t("runtime.closing", { name }), "busy");
       await closeDocument();
       this.document = null;
       this.frame = 0;
@@ -1534,11 +1643,13 @@ export class ErawApp {
       this.get<HTMLDialogElement>("zoom-dialog").close();
       this.get<HTMLDialogElement>("roi-coordinate-dialog").close();
       this.updateDocumentUi();
-      this.showToast(t("runtime.closed", { name }), "success");
+      if (!options.quiet) this.showToast(t("runtime.closed", { name }), "success");
+      return true;
     } catch (error) {
       this.reportRuntimeError(error, undefined, 5000, "close");
+      return false;
     } finally {
-      this.fileOperationInProgress = false;
+      if (!options.internal) this.fileOperationInProgress = false;
       this.updateDocumentUi();
     }
   }
@@ -1661,6 +1772,7 @@ export class ErawApp {
 
   private updateDocumentUi(): void {
     const info = this.document;
+    this.fileList?.setCurrentPath(info?.path ?? null);
     const emptyState = this.get("empty-state");
     emptyState.classList.toggle("hidden", Boolean(info));
     emptyState.setAttribute("aria-hidden", String(Boolean(info)));
@@ -1806,7 +1918,7 @@ export class ErawApp {
     });
   }
 
-  private setSidebarWidth(width: number, persist: boolean): void {
+  private setSidebarWidth(width: number, persist: boolean, relayout = true): void {
     const windowLimit = Math.max(MIN_SIDEBAR_WIDTH, Math.floor(window.innerWidth * 0.45));
     this.sidebarWidth = Math.max(MIN_SIDEBAR_WIDTH, Math.min(MAX_SIDEBAR_WIDTH, windowLimit, Math.round(width)));
     this.root.querySelector<HTMLElement>(".app-shell")!.style.setProperty("--sidebar-width", `${this.sidebarWidth}px`);
@@ -1817,6 +1929,10 @@ export class ErawApp {
     if (persist) {
       this.settings.sidebarWidth = this.sidebarWidth;
       this.persistSettings();
+    }
+    if (relayout && this.fileListDock) {
+      this.fileListDock.setWidth(this.settings.fileListWidth, false);
+      this.updateStatisticsDock();
     }
   }
 
@@ -1872,6 +1988,7 @@ export class ErawApp {
     this.syncStatisticsState();
     void this.emitHelpState();
     this.renderUpdateCheck();
+    this.fileListDock.localize();
     this.setLanguageMenuOpen(false);
   }
 
@@ -2017,13 +2134,13 @@ export class ErawApp {
   private canUseSideStatisticsDock(): boolean {
     const shell = this.root.querySelector<HTMLElement>(".app-shell");
     const sidebarWidth = shell?.classList.contains("panel-hidden") ? 0 : this.sidebarWidth;
-    return window.innerWidth - sidebarWidth >= 720;
+    return window.innerWidth - sidebarWidth - (this.fileListDock?.occupiedWidth() ?? 0) >= 720;
   }
 
   private clampStatisticsDockWidth(width: number): number {
     const shell = this.root.querySelector<HTMLElement>(".app-shell");
     const sidebarWidth = shell?.classList.contains("panel-hidden") ? 0 : this.sidebarWidth;
-    const availableWidth = Math.max(0, window.innerWidth - sidebarWidth);
+    const availableWidth = Math.max(0, window.innerWidth - sidebarWidth - (this.fileListDock?.occupiedWidth() ?? 0));
     const maximum = Math.max(320, Math.min(
       Math.floor(availableWidth * 2 / 3),
       availableWidth - 320,
@@ -2197,19 +2314,22 @@ export class ErawApp {
   private updateStatisticsDock(): void {
     const dock = this.get("statistics-dock");
     const visible = this.statisticsOpen && !this.statisticsDetached;
-    if (this.statisticsDockPlacement === "side" && !this.canUseSideStatisticsDock()) {
+    if (visible && this.statisticsDockPlacement === "side" && !this.canUseSideStatisticsDock()) {
       this.statisticsDockPlacement = "bottom";
     }
-    if (this.statisticsDockPlacement === "side") {
+    if (visible && this.statisticsDockPlacement === "side") {
       this.statisticsDockWidth = this.clampStatisticsDockWidth(this.statisticsDockWidth);
     }
     dock.toggleAttribute("hidden", !visible);
     this.statisticsPanel.setActive(visible);
     this.statisticsPanel.setLayout(this.statisticsDockPlacement);
-    dock.style.setProperty("--statistics-height", `${Math.round(this.statisticsDockHeight)}px`);
+    const canvasHeight = this.root.querySelector<HTMLElement>(".canvas-area")?.clientHeight ?? window.innerHeight;
+    const availableHeight = canvasHeight - (this.fileListDock?.occupiedHeight() ?? 0);
+    const displayedHeight = Math.min(this.statisticsDockHeight, Math.max(210, availableHeight - 160));
+    dock.style.setProperty("--statistics-height", `${Math.round(displayedHeight)}px`);
     dock.style.setProperty("--statistics-width", `${Math.round(this.statisticsDockWidth)}px`);
     const shell = this.root.querySelector<HTMLElement>(".app-shell");
-    shell?.style.setProperty("--statistics-height", `${Math.round(this.statisticsDockHeight)}px`);
+    shell?.style.setProperty("--statistics-height", `${Math.round(displayedHeight)}px`);
     shell?.style.setProperty("--statistics-width", `${Math.round(this.statisticsDockWidth)}px`);
     shell?.classList.toggle("statistics-docked", visible);
     shell?.classList.toggle("statistics-dock-side", visible && this.statisticsDockPlacement === "side");
@@ -2964,6 +3084,7 @@ export class ErawApp {
     this.settingsFormSidebarWidth = settings.sidebarWidth;
     this.get<HTMLSelectElement>("setting-font-size").value = settings.uiFontSize;
     this.get<HTMLSelectElement>("setting-sidebar-position").value = settings.sidebarPosition;
+    this.get<HTMLSelectElement>("setting-file-list-dock").value = settings.fileListDock;
     this.get<HTMLInputElement>("setting-reduce-motion").checked = settings.reduceMotion;
     this.get<HTMLSelectElement>("setting-open-view").value = settings.openView;
     this.get<HTMLSelectElement>("setting-wheel-speed").value = settings.wheelSpeed;
@@ -2971,8 +3092,35 @@ export class ErawApp {
     this.get<HTMLSelectElement>("setting-tile-cache").value = settings.tileCache;
   }
 
+  private resetSettings(): void {
+    const rememberedBefore = this.settings.rememberDescriptor;
+    this.settings = { ...DEFAULT_SETTINGS };
+    this.settingsFormSidebarWidth = DEFAULT_SETTINGS.sidebarWidth;
+    this.fileList.resetColumnWidths();
+    this.statisticsDockWidth = DEFAULT_STATISTICS_SIZES.sideWidth;
+    this.statisticsDockHeight = DEFAULT_STATISTICS_SIZES.bottomHeight;
+    this.saveStatisticsPresentation();
+    this.persistSettings();
+    if (!rememberedBefore && this.settings.rememberDescriptor) {
+      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.descriptor));
+    }
+    const layoutShell = this.root.querySelector<HTMLElement>(".app-shell")!;
+    layoutShell.classList.add("resizing-sidebar", "resizing-statistics");
+    try {
+      this.applySettings();
+      this.setLanguage(this.settings.language);
+      // Commit the default geometry before restoring normal panel transitions.
+      layoutShell.getBoundingClientRect();
+    } finally {
+      layoutShell.classList.remove("resizing-sidebar", "resizing-statistics");
+    }
+    this.get<HTMLDialogElement>("settings-dialog").close();
+    this.showToast(t("settings.defaultsRestored"), "success");
+  }
+
   private saveSettingsFromDialog(): void {
     const rememberedBefore = this.settings.rememberDescriptor;
+    const fileListDock = this.get<HTMLSelectElement>("setting-file-list-dock").value as FileListDockLocation;
     this.settings = {
       theme: this.settings.theme,
       uiFontSize: this.get<HTMLSelectElement>("setting-font-size").value as UiFontSize,
@@ -2984,6 +3132,10 @@ export class ErawApp {
       language: this.settings.language,
       sidebarWidth: this.settingsFormSidebarWidth,
       sidebarPosition: this.get<HTMLSelectElement>("setting-sidebar-position").value as SidebarPosition,
+      fileListDock,
+      fileListViewMode: fileListDock === this.settings.fileListDock ? this.settings.fileListViewMode : defaultFileListView(fileListDock),
+      fileListWidth: this.settings.fileListWidth,
+      fileListHeight: this.settings.fileListHeight,
       pixelValuesEnabled: this.settings.pixelValuesEnabled,
       pixelGridColor: this.settings.pixelGridColor,
       demosaicPixelValues: this.settings.demosaicPixelValues,
@@ -3025,8 +3177,13 @@ export class ErawApp {
       color: this.settings.missingPixelColor,
     });
     this.writePresentationControls();
-    this.setSidebarWidth(this.settings.sidebarWidth, false);
+    this.setSidebarWidth(this.settings.sidebarWidth, false, false);
+    this.fileListDock.setLocation(this.settings.fileListDock, false, false);
+    this.fileListDock.setWidth(this.settings.fileListWidth, false);
+    this.fileListDock.setHeight(this.settings.fileListHeight, false);
+    this.fileList.setViewMode(this.settings.fileListViewMode);
     this.updateStatisticsDock();
+    this.viewport.refreshLayout();
   }
 
   private writePresentationControls(): void {

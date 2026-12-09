@@ -39,8 +39,9 @@ with **Close file / Ctrl+W**, or close the viewer, before replacing the source.
 
 ## Parameters
 
-Pass exactly one file. Its extension is not used to guess its image format. Relative
-paths are resolved against the caller's working directory, not the EXE directory.
+Pass one or more file paths. All use the same decoding and processing options.
+The list preserves argument order and opens its first file automatically. File
+extensions are not used to guess image formats. Relative paths are resolved against the caller's working directory, not the EXE directory.
 Use `--name VALUE` or `--name=VALUE`; repeated options are errors. Values are
 case-sensitive. Put `--` before a positional filename that starts with `-`.
 Numbers must be unsigned decimal integers; byte counts must not exceed
@@ -58,11 +59,11 @@ Numbers must be unsigned decimal integers; byte counts must not exceed
 | `--header-offset` | Byte offset to the first frame, default 0 |
 | `--row-alignment`, `--frame-alignment` | Byte alignment, at least 1, default 1 |
 | `--row-stride`, `--frame-stride` | Explicit byte strides, default 0; 0 derives the stride from alignment, nonzero overrides alignment |
-| `--frame` | One-based initial frame, default 1; must be within the computed viewable frame count |
+| `--frame` | One-based initial frame of the first file, default 1; must be within the computed viewable frame count |
 | `--mode` | `raw` (default), `cfa`, `remosaic`, `demosaic`, `red`, `green`, `blue`; MONO supports `raw` only; `remosaic` requires Quad CFA |
 | `--view` | `fit` (default), `actual` |
 | `--same-color-reconstruction` | `true` or `false` (default); accepted for Quad CFA only |
-| `--check` | Run the same file/layout preflight, print its result, and exit without a window |
+| `--check` | Check every input in order, print each result, continue after failures, and exit 3 if any fail; no window |
 | `--skill` | Print the complete bundled English SKILL.md to stdout and exit; use alone |
 | `-h`, `--help` | Print help and exit; use alone |
 | `-V`, `--version` | Print the application version and exit; use alone |
@@ -173,6 +174,30 @@ with destination.open("xb") as output:  # Do not overwrite an existing skill.
 
 The GUI manual includes a localized **Command line, preflight, and AI workflows**
 article in all seven interface languages. The skill and CLI output remain English.
+
+## File lists
+
+Multiple positional paths initialize one in-memory list in one viewer. Only the
+first file is opened and mapped at startup. A first-file failure follows the normal
+startup error policy; a later file is checked when explicitly opened. For `--check`,
+every file is checked sequentially and its prepared mapping is released before the
+next check. `--frame` and `--view` describe the first file's initial view; later files
+start at frame 1 and the viewer remembers visited frame positions during the process.
+
+```powershell
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+```
+
+The file-list button is available even without an image. Click selects a row,
+double-click opens it, Ctrl/Shift extend selection, and the context menu removes
+selected references. Clearing/removing entries does not delete files or close the
+active image. Explorer drops append at the end and do not auto-sort. The list docks independently on either side of the parameters or at the bottom
+using Settings or its title. It never opens statistics. The view dropdown selects
+single or multiple columns; moving to the bottom defaults to multiple columns,
+and moving to a side defaults to a single column. The saved explicit view survives
+restart. Entries, selection and ordering are not persisted; dock location, view
+mode and dimensions are UI preferences.
+See [file-list design and interaction](FILE_LIST.md).
 
 ## Settings and multiple instances
 

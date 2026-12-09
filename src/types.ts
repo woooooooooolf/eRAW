@@ -75,6 +75,7 @@ export interface DocumentInfo {
 }
 
 export interface StartupDocument {
+  paths?: string[];
   document: DocumentInfo;
   frame: number;
   mode: DisplayMode;

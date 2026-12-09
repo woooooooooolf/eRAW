@@ -57,6 +57,24 @@ Reconstruction interpolates and is not a lossless permutation.
 
 RGB-interleaved files and camera containers such as DNG/CR2 are not supported inputs.
 
+## Multiple files with a shared format
+
+Pass multiple positional file paths in the desired list order, followed by one
+shared option set. The first file opens automatically. `--frame` and `--view`
+apply to its initial view; later files start at frame 1. Do not add files requiring
+different decoding parameters unless the user intends to inspect them that way.
+A normal launch prepares only the first file; its failure ends startup rather than
+silently choosing another file. Later entries open only on explicit user action.
+
+With `--check`, all files are checked sequentially and processing continues after
+individual failures. Exit 3 means at least one file failed. Successful reports go
+to stdout and failures to stderr. The requested initial frame is validated only
+for the first file. File-list entries are process-local and are not saved on exit.
+The GUI can append files by dropping them on the list, sort/select/remove entries,
+and dock the list independently on either side of parameters or below the workspace.
+Dock position and single/multiple-column presentation persist; list entries do not.
+The file-list view dropdown is unrelated to the CLI image `--view` option.
+
 ## Check, correct, then open
 
 1. Build one argument list with the known format and desired initial view. Run

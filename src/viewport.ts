@@ -68,6 +68,15 @@ interface LodPlan {
   blend: number;
 }
 
+export interface RawViewportState {
+  width: number;
+  height: number;
+  zoom: number;
+  center: ImagePoint;
+  selection: ImageRect | null;
+  interactionMode: "pan" | "select";
+}
+
 export interface TileTimingStats {
   samples: number;
   lastMs: number;
@@ -678,6 +687,36 @@ export class RawViewport {
     } catch (error) {
       this.callbacks.onError(error, "runtime.webglRestoreFailed", "webgl");
     }
+  }
+
+  refreshLayout(): void { this.resize(); }
+
+  getViewState(): RawViewportState | null {
+    if (!this.document) return null;
+    const selection = this.getSelection();
+    return {
+      width: this.document.descriptor.width,
+      height: this.document.descriptor.height,
+      zoom: this.zoom,
+      center: this.transform.screenToImage({ x: this.width / 2, y: this.height / 2 }),
+      selection: selection ? { ...selection } : null,
+      interactionMode: this.interactionMode,
+    };
+  }
+
+  restoreViewState(state: RawViewportState): boolean {
+    if (!this.document || this.document.descriptor.width !== state.width || this.document.descriptor.height !== state.height) return false;
+    this.zoom = Math.max(this.minimumZoom(), Math.min(MAX_ZOOM, state.zoom));
+    this.cameraX = this.width / 2 - state.center.x * this.zoom;
+    this.cameraY = this.height / 2 - state.center.y * this.zoom;
+    this.constrainCamera();
+    this.alignCameraAtActualSize();
+    this.setInteractionMode(state.interactionMode);
+    this.overlayLayer.setSelection(state.selection);
+    this.callbacks.onSelectionChange(state.selection);
+    this.callbacks.onZoomChange(this.zoom, coordinateHighlightEnabled(this.zoom));
+    this.requestDraw();
+    return true;
   }
 
   getInteractionMode(): "pan" | "select" {

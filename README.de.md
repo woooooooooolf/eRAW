@@ -19,16 +19,20 @@
 
 ## Screenshots
 
-![eRAW-Hauptfenster auf Deutsch](docs/images/readme-main-de.jpg)
+![eRAW-Hauptfenster auf Deutsch](docs/images/readme-main-de.png)
+
+Oberfläche des aktuellen Quellcodes; die mitgelieferten Funktionen stehen in den jeweiligen Release Notes.
 
 ## Download
 
-Die neueste Windows-x64-Version und die zugehörigen Hinweise finden Sie unter [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
+Laden Sie die Anwendung für Windows x64 oder Ubuntu 24.04 x64 von [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) herunter und lesen Sie die zugehörigen Hinweise.
 
-Die veröffentlichten EXE-Dateien sind nicht mit Authenticode signiert, daher kann Windows eine SmartScreen-Warnung anzeigen. Laden Sie sie nur aus dem Latest Release herunter und prüfen Sie die Dateien anhand der bereitgestellten SHA-256-Liste.
+Veröffentlicht werden eine eigenständige Windows-EXE und Linux-DEB/AppImage, jeweils mit eigener `.sha256`, ohne zusätzliches Archiv. Historische Dateien bleiben unverändert. Die EXE ist nicht Authenticode-signiert; Windows kann SmartScreen anzeigen. Laden Sie von Latest Release und prüfen Sie jede Datei mit der passenden SHA-256-Datei.
 
 ## Hauptfunktionen
 
+- Die Dateiliste unterstützt Mehrfach-Öffnen, Anhängen per Ablegen, ausdrückliches Sortieren und Strg/Umschalt-Auswahl; Doppelklick wechselt mit gemeinsamen Parametern.
+- Sie dockt unabhängig auf der Parameterseite, gegenüber oder unter dem Bild an. Eine/mehrere Spalten und verstellbare Spaltenbreiten sind verfügbar; Position und Ansichtsmodus bleiben gespeichert, Einträge werden beim Beenden gelöscht.
 - Liest RAW8, RAW9–RAW16 in 16-Bit-Containern sowie MIPI RAW10/12/14.
 - Unterstützt Mono, vier Bayer-Muster und vier Quad-CFA-Muster.
 - Konfigurierbare aktive Größe, Datei-Header-Offset, Zeilen-/Frame-Stride und Ausrichtung mit Navigation durch mehrere Frames.
@@ -60,15 +64,17 @@ Die Anzeige toleriert nach Möglichkeit abgeschnittene oder unvollständige Eing
 
 Terminal, Skript oder KI-Werkzeug können RAW-Datei, Maße, Format, Bittiefe, CFA und erste Ansicht vorgeben. Jeder Aufruf öffnet ein unabhängiges Fenster. Ersetzen Sie EXE-Namen und Eingabepfad durch die tatsächlich verteilten Dateien.
 
+Mehrere Dateipfade mit gemeinsamen Parametern erstellen eine Liste und öffnen die erste Datei. `--check` prüft alle Eingaben der Reihe nach.
+
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 
-eRAW bietet unten links im Infofenster eine Updateprüfung. Nur ein Klick prüft im Hintergrund die Weiterleitungsheader von GitHub Latest, ohne GitHub-API oder HTML-Auswertung. Start, RAW-Öffnen und Öffnen des Infofensters prüfen nicht automatisch. Das Schließen unterbricht die Anfrage nicht; beim erneuten Öffnen bleibt ihr laufender oder abgeschlossener Zustand nur für diesen Prozess erhalten. Netzwerkzeitlimits verhindern eine Blockierung der Bildarbeit. Ein bestätigtes passendes Paket öffnet sich erst nach einem Klick im Standardbrowser.
+Im Infofenster lassen sich Updates manuell prüfen; automatische Prüfungen gibt es nicht. Bestätigte Versionen lädt der Nutzer im Browser herunter.
 
-Reines Umordnen ist nur auf einem vollständigen, unter der Permutation abgeschlossenen Koordinatenbereich mit lesbaren Samples ohne Zuschnitt oder verlustbehaftete Bittiefenabbildung umkehrbar; es stellt nicht alle ursprünglichen Dateibytes wieder her. Manche Größen und Phasen benötigen Pixel außerhalb des Bildes. Vorschau und CLI-Vorprüfung bleiben mit einer Verarbeitungswarnung und Rückgabecode 0 nutzbar; Remosaic/RGB48-Exporte lehnen nicht unterstützte Bereiche ab. Wählen Sie ausdrücklich einen inneren Zuschnitt oder die Rekonstruktion gleicher Farbe. Parameter werden nicht automatisch geändert. Die Rekonstruktion interpoliert und benötigt die erforderlichen Farbsamples.
+Remosaic ist nur auf einem vollständigen, unter der Permutation abgeschlossenen Bereich ohne Zuschnitt oder verlustbehaftete Bittiefenabbildung umkehrbar; es stellt nicht jedes Quellbyte wieder her. Grenzen und Exportregeln stehen im eingebetteten Handbuch und in der [CLI-Referenz](docs/CLI.md).
 
 Mit `--check` werden Parameter, Dateizugriff und Layout ohne Fenster geprüft. Hilfe und Rückmeldungen sind stets auf verständlichem Englisch für Menschen und KI; eine erfolgreiche Prüfung bestätigt kein abgeschlossenes Rendering.
 

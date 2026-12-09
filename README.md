@@ -19,16 +19,20 @@
 
 ## 界面预览
 
-![eRAW 简体中文主界面](docs/images/readme-main-zh-CN.jpg)
+![eRAW 简体中文主界面](docs/images/readme-main-zh-CN.png)
+
+当前源码界面，发布版功能以对应更新说明为准。
 
 ## 下载
 
-请从 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下载最新 Windows x64 版本并查看对应更新说明。
+请从 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下载 Windows x64 或 Ubuntu 24.04 x64 程序，并查看对应更新说明。
 
-后续 Release 提供独立 Windows EXE，以及 Linux DEB 和 AppImage，每个文件各自附带同名 `.sha256`，不再外套压缩包；历史发布资产保持不变。EXE 暂未使用 Authenticode 签名，Windows 可能显示 SmartScreen 提示。请仅从 Latest Release 下载，使用对应的 SHA-256 文件核验下载内容。
+发布包提供独立 Windows EXE，以及 Linux DEB 和 AppImage，每个文件各自附带同名 `.sha256`，不再外套压缩包；历史发布资产保持不变。EXE 暂未使用 Authenticode 签名，Windows 可能显示 SmartScreen 提示。请仅从 Latest Release 下载，使用对应的 SHA-256 文件核验下载内容。
 
 ## 核心特性
 
+- 文件列表支持多选打开、拖入追加、显式排序与 Ctrl/Shift 选择，双击按同一套参数切换查看。
+- 列表独立停靠在参数栏同侧、对侧或图像区域底部，支持单列/多列和可调列宽；位置与显示方式保存，退出清空条目。
 - 支持 RAW8、16-bit 容器 RAW9–RAW16，以及 MIPI RAW10/12/14。
 - 支持 Mono、四种 Bayer 排列与四种 Quad CFA 排列。
 - 可配置有效尺寸、文件头偏移、行/帧步长与对齐，并浏览多帧文件。
@@ -60,15 +64,17 @@
 
 可由终端、脚本或 AI 指定 RAW 文件、尺寸、存储方式、位深、CFA 和初始视图，每次调用打开独立窗口。以下示例中的 EXE 文件名和输入路径需要按实际分发文件替换。
 
+命令行也可传入多个文件路径，共用一套参数，并按参数顺序自动打开第一个文件；`--check` 会逐个检查全部文件。
+
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 
-在关于页左下提供“检查更新”。只有点击才后台读取 GitHub Latest 的重定向响应头，不使用 GitHub API 或解析发布 HTML；启动、打开 RAW 和打开关于都不自动检查。关闭关于后检查继续，重新打开保留检查中或最终结果，仅在当前进程有效。网络超时会结束检查，不阻塞图像操作；发现适配发布包 后由用户点击、交给默认浏览器下载。
+关于页提供手动检查更新，不自动联网检查；新版本由用户在浏览器中下载。
 
-仅重排的可逆性要求完整坐标域对置换闭合、样本全部可读且没有裁剪或有损位深映射；它不保证恢复原文件字节。部分尺寸和 Phase 会在边缘请求图像外像素。预览和 CLI 预检保留查看并给出处理边界警告，预检退出码仍为 0；相关 Remosaic/RGB48 导出会拒绝不支持的范围。请显式选择内部裁剪或同色重建，程序不会自动改参数。同色重建是插值，也需要所需颜色站点存在。
+Remosaic 的可逆性仅限完整、对置换闭合且没有裁剪或有损位深映射的样本域，不代表逐字节还原源文件。处理边界与导出规则见内置手册和 [CLI 说明](docs/CLI.md)。
 
 增加 `--check` 仅进行参数、文件访问和布局预检，不打开窗口。帮助与反馈统一使用英文，便于人类阅读和 AI 纠错；预检通过不代表画面已绘制。
 

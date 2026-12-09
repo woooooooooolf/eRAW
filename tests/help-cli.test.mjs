@@ -57,3 +57,17 @@ test("all seven manuals share identical formulas that render strictly to MathML"
     if(reference)assert.deepEqual(formulas,reference);else reference=formulas;
   }
 });
+
+
+test("all manuals expose the complete file-list workflow outside the CLI article", () => {
+  for (const locale of ["en", "zh-CN", "zh-TW", "ja", "es", "fr", "de"]) {
+    const catalog = getHelpCatalog(locale);
+    const workflow = catalog.sections.find(section => section.id === "workflow");
+    assert.ok(workflow.body.includes("data-help-file-list"));
+    assert.deepEqual([...workflow.body.matchAll(/data-file-list-topic="([^"]+)"/g)].map(match => match[1]), ["entry", "selection", "layout", "parameters"]);
+    assert.ok(workflow.summary.trim());
+    const cli = catalog.sections.find(section => section.id === "cli");
+    assert.ok(cli.body.includes("first.raw") && cli.body.includes("second.raw"));
+    assert.equal(catalog.sections.length, 15);
+  }
+});

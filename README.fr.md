@@ -19,16 +19,20 @@
 
 ## Captures d’écran
 
-![Fenêtre principale d’eRAW en français](docs/images/readme-main-fr.jpg)
+![Fenêtre principale d’eRAW en français](docs/images/readme-main-fr.png)
+
+Interface du code actuel ; les fonctions livrées sont précisées dans les notes de la version téléchargée.
 
 ## Téléchargement
 
-Téléchargez la dernière version Windows x64 et consultez ses notes dans [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
+Téléchargez l’application Windows x64 ou Ubuntu 24.04 x64 et consultez les notes sur [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
 
-Les EXE publiés ne sont pas signés avec Authenticode ; Windows peut donc afficher un avertissement SmartScreen. Téléchargez-les uniquement depuis Latest Release et vérifiez les fichiers avec le manifeste SHA-256 fourni.
+Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun accompagné de son `.sha256`, sans archive supplémentaire. Les fichiers historiques restent inchangés. L’EXE n’est pas signé Authenticode ; SmartScreen peut apparaître. Téléchargez depuis Latest Release et vérifiez chaque fichier avec son SHA-256 correspondant.
 
 ## Fonctionnalités principales
 
+- La liste accepte l’ouverture multiple, l’ajout par dépôt, le tri explicite et la sélection Ctrl/Maj ; un double clic change de fichier avec les mêmes paramètres.
+- Elle s’ancre indépendamment du côté des paramètres, en face ou sous l’image. Une/plusieurs colonnes et des largeurs réglables sont proposées ; position et mode sont mémorisés, les entrées sont effacées à la fermeture.
 - Lecture de RAW8, de RAW9–RAW16 dans des conteneurs 16 bits et de MIPI RAW10/12/14.
 - Prise en charge de Mono, de quatre motifs Bayer et de quatre motifs Quad CFA.
 - Taille active, décalage d’en-tête, stride et alignement des lignes/trames configurables, avec navigation multiframe.
@@ -60,15 +64,17 @@ L’affichage tolère autant que possible les données tronquées ou incomplète
 
 Un terminal, script ou outil IA peut fournir fichier RAW, dimensions, format, profondeur, CFA et vue initiale. Chaque appel ouvre une fenêtre indépendante. Remplacez le nom de l’EXE et le chemin d’entrée par les fichiers réellement distribués.
 
+Indiquez plusieurs chemins avec des paramètres communs pour créer une liste et ouvrir le premier fichier. `--check` les vérifie tous dans l’ordre.
+
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 
-eRAW propose la recherche de mise à jour en bas à gauche de la fenêtre À propos. Seul un clic interroge en arrière-plan les en-têtes de redirection GitHub Latest, sans API GitHub ni analyse HTML. Aucun contrôle automatique au démarrage, à l’ouverture d’un RAW ou d’À propos. Fermer la fenêtre laisse la requête continuer ; sa réouverture conserve l’état en cours ou terminé uniquement pour ce processus. Les délais réseau évitent de bloquer le travail sur les images. Le paquet compatible confirmé est ouvert dans le navigateur par défaut après un clic de l’utilisateur.
+À propos permet une vérification manuelle des mises à jour, sans contrôle automatique. Le téléchargement confirmé est effectué par l’utilisateur dans son navigateur.
 
-La permutation est réversible uniquement sur un domaine complet fermé par cette permutation, avec des échantillons lisibles, sans recadrage ni conversion de profondeur avec perte ; elle ne restaure pas tous les octets initiaux. Certaines dimensions et phases exigent des pixels hors image. La prévisualisation et la vérification CLI restent disponibles avec un avertissement de limite du traitement et le code 0 ; les exports Remosaic/RGB48 refusent les plages non prises en charge. Choisissez explicitement un recadrage intérieur ou la reconstruction de même couleur, sans changement automatique. Cette reconstruction interpole et exige les échantillons de couleur nécessaires.
+Remosaic est réversible uniquement sur un domaine complet fermé par la permutation, sans recadrage ni conversion de profondeur avec perte ; il ne restaure pas tous les octets source. Consultez le manuel intégré et la [référence CLI](docs/CLI.md) pour les limites et les exports.
 
 Ajoutez `--check` pour vérifier paramètres, accès au fichier et disposition sans fenêtre. L’aide et les retours sont toujours en anglais lisible pour les personnes et les IA ; une vérification réussie ne confirme pas un rendu terminé.
 

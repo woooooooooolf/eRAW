@@ -19,16 +19,20 @@
 
 ## スクリーンショット
 
-![eRAW 日本語メイン画面](docs/images/readme-main-ja.jpg)
+![eRAW 日本語メイン画面](docs/images/readme-main-ja.png)
+
+現在のソースの画面例です。配布版の機能は対応するリリースノートを確認してください。
 
 ## ダウンロード
 
-最新の Windows x64 版とリリースノートは [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) から入手できます。
+[GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) から Windows x64 または Ubuntu 24.04 x64 向けアプリを取得し、リリースノートを確認してください。
 
-Release EXE は Authenticode 署名されていないため、Windows が SmartScreen の警告を表示する場合があります。Latest Release からのみダウンロードし、同梱の SHA-256 一覧でファイルを検証してください。
+Windows は単体 EXE、Linux は DEB/AppImage と、それぞれ同名の `.sha256` を提供し、外側のアーカイブは付けません。過去の資産は変更しません。EXE は Authenticode 未署名のため SmartScreen が表示される場合があります。Latest Release から取得し、対応する SHA-256 ファイルで検証してください。
 
 ## 主な機能
 
+- ファイル一覧は複数選択で開く、ドロップ追加、明示的な並べ替え、Ctrl/Shift 選択に対応し、ダブルクリックで共通パラメーターのまま切り替えます。
+- パラメーターと同じ側・反対側・画像領域の下に独立配置でき、単一列/複数列と列幅調整を使えます。位置と表示形式は保存し、項目は終了時に破棄します。
 - RAW8、16-bit コンテナの RAW9–RAW16、および MIPI RAW10/12/14 に対応。
 - Mono、4 種類の Bayer 配列、4 種類の Quad CFA 配列に対応。
 - 有効サイズ、ファイルヘッダーオフセット、行/フレームのストライドとアラインメントを設定でき、複数フレームを閲覧可能。
@@ -60,15 +64,17 @@ Release EXE は Authenticode 署名されていないため、Windows が SmartS
 
 端末、スクリプト、AI から RAW ファイル、寸法、格納形式、ビット深度、CFA、初期表示を指定できます。呼び出しごとに独立ウィンドウを開きます。以下の EXE 名と入力パスは実際の配布ファイルに置き換えてください。
 
+複数のファイルパスと共通パラメーターを指定すると一覧を作成し、先頭を開きます。`--check` は順番に全件を検査します。
+
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 
-eRAW は「バージョン情報」の左下に更新確認ボタンを備えます。クリック時だけ GitHub Latest のリダイレクトヘッダーをバックグラウンドで確認し、GitHub API やリリース HTML 解析は使いません。起動、RAW や画面を開く操作では自動確認しません。画面を閉じても確認は続き、開き直すと実行中または完了した状態を保持します。状態は現在のプロセスだけに保存します。ネットワークのタイムアウトでも画像操作を妨げません。対応パッケージ はユーザーがクリックしたときに既定ブラウザーでダウンロードします。
+バージョン情報から手動で更新を確認でき、自動確認はしません。新しい版は利用者がブラウザーで取得します。
 
-並べ替えの可逆性には、置換で閉じた画像全体の座標領域、読み取り可能な全サンプル、切り抜きや非可逆なビット深度変換がないことが必要です。元のファイルの全バイトは復元しません。サイズと Phase により画像外の画素が必要になります。プレビューと CLI 事前確認は処理境界の警告付きで利用でき、事前確認の終了コードは 0 のままです。該当する Remosaic/RGB48 出力は非対応範囲を拒否します。内側の切り抜きか同色再構成を明示的に選んでください。自動変更はしません。再構成は補間であり、必要な色のサンプルを要します。
+Remosaic が可逆なのは置換に閉じた完全な領域で、切り出しや損失のあるビット深度変換がない場合だけであり、元の全バイトの復元ではありません。境界と出力規則は内蔵マニュアルと [CLI 説明](docs/CLI.md)を参照してください。
 
 `--check` を加えると、画面を開かずに引数、ファイルアクセス、配置を確認します。ヘルプと結果は人間と AI の修正に適した英語です。事前確認成功は描画完了を意味しません。
 

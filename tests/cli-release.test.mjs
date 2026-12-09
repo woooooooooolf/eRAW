@@ -101,3 +101,28 @@ test("Release preflight warns about processing edges without rejecting a valid s
   assert.doesNotMatch(warning,/[\u4e00-\u9fff]/);
   assert.doesNotMatch(run([...args,"--same-color-reconstruction","true"]).stdout,/\[remosaic_boundary\]/);
 });
+
+test("Release checks all list entries in order and continues after a file failure", () => {
+  const other = join(directory, "第二个无后缀");
+  writeFileSync(other, Buffer.alloc(8, 23));
+  const parameters = ["--width", "4", "--height", "2", "--packing", "unpacked8", "--cfa", "MONO"];
+  const success = run(["--check", file, other, ...parameters]);
+  assert.equal(success.status, 0, success.stderr);
+  assert.equal(success.stdout.match(/Preflight passed/g)?.length, 2);
+  assert.ok(success.stdout.indexOf(file) < success.stdout.indexOf(other));
+  const failure = run(["--check", join(directory, "missing-first"), other, ...parameters]);
+  assert.equal(failure.status, 3);
+  assert.match(failure.stderr, /file_open_failed/);
+  assert.ok(failure.stdout.includes(other));
+});
+
+test("the CLI initial frame applies to the first file rather than later list entries", () => {
+  const first = join(directory, "two-frames.raw");
+  const second = join(directory, "one-frame.raw");
+  writeFileSync(first, Buffer.alloc(16, 7));
+  writeFileSync(second, Buffer.alloc(8, 19));
+  const result = run(["--check", first, second, "--width", "4", "--height", "2", "--packing", "unpacked8", "--cfa", "MONO", "--frame", "2"]);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(result.stdout.match(/Preflight passed/g)?.length, 2);
+  assert.deepEqual([...result.stdout.matchAll(/Initial frame:\s+(\d+)/g)].map(value => value[1]), ["2", "1"]);
+});

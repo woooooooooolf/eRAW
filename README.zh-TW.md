@@ -19,16 +19,20 @@
 
 ## 介面預覽
 
-![eRAW 繁體中文主介面](docs/images/readme-main-zh-TW.jpg)
+![eRAW 繁體中文主介面](docs/images/readme-main-zh-TW.png)
+
+目前原始碼介面，發佈版能力以對應更新說明為準。
 
 ## 下載
 
-請從 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下載最新 Windows x64 版本並閱讀更新說明。
+請從 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下載 Windows x64 或 Ubuntu 24.04 x64 程式，並查看對應更新說明。
 
-Release EXE 目前未使用 Authenticode 簽章，Windows 可能顯示 SmartScreen 提示。請僅從 Latest Release 下載，並使用版本隨附的 SHA-256 清單驗證檔案。
+發佈套件提供獨立 Windows EXE，以及 Linux DEB/AppImage，各自附帶同名 `.sha256`，不再外套壓縮包；歷史資產保持不變。EXE 尚未使用 Authenticode 簽章，Windows 可能顯示 SmartScreen 提示。請僅從 Latest Release 下載，並使用對應 SHA-256 檔案驗證內容。
 
 ## 核心特色
 
+- 檔案清單支援多檔開啟、拖入附加、明確排序與 Ctrl/Shift 選取；按兩下沿用同一組參數切換檢視。
+- 清單獨立停靠於參數欄同側、對側或影像區域下方，支援單欄/多欄與可調欄寬；位置與顯示方式保存，結束後清空項目。
 - 支援 RAW8、16-bit 容器 RAW9–RAW16，以及 MIPI RAW10/12/14。
 - 支援 Mono、四種 Bayer 排列與四種 Quad CFA 排列。
 - 可設定有效尺寸、檔案標頭偏移、列/影格步幅與對齊，並瀏覽多影格檔案。
@@ -60,15 +64,17 @@ Release EXE 目前未使用 Authenticode 簽章，Windows 可能顯示 SmartScre
 
 可由終端、指令碼或 AI 指定 RAW 檔案、尺寸、存儲格式、位深、CFA 與初始檢視，每次呼叫開啟獨立視窗。請依實際分發檔案替換以下 EXE 名稱與輸入路徑。
 
+命令列也可傳入多個檔案路徑，共用一組參數，並依序自動開啟第一個檔案；`--check` 會逐一檢查全部檔案。
+
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 
-在關於頁左下提供「檢查更新」。只有點擊才於背景讀取 GitHub Latest 的重新導向標頭，不使用 GitHub API 或解析發佈 HTML；啟動、開啟 RAW 及關於頁均不自動檢查。關閉關於後檢查繼續，重新開啟保留進行中或最終結果，僅在目前行程有效。網路逾時會結束檢查，不阻塞影像操作；確認相容發佈套件 後由使用者點擊，交給預設瀏覽器下載。
+關於頁提供手動檢查更新，不自動連線檢查；新版本由使用者在瀏覽器下載。
 
-僅重排的可逆性要求完整座標域對置換封閉、樣本全部可讀且沒有裁剪或有損位深映射；不保證還原原始檔案位元組。部分尺寸和 Phase 會在邊緣請求影像外像素。預覽及 CLI 預檢仍可使用並顯示處理邊界警告，預檢退出碼仍為 0；相關 Remosaic/RGB48 匯出拒絕不支援的範圍。請明確選擇內部裁剪或同色重建，程式不會自動改參數。同色重建屬於插值，仍需要所需顏色站點存在。
+Remosaic 的可逆性僅限完整、對置換封閉且沒有裁切或有損位深映射的樣本域，不代表逐位元組還原來源檔案。處理邊界與匯出規則見內建手冊與 [CLI 說明](docs/CLI.md)。
 
 加入 `--check` 僅預檢參數、檔案存取與配置，不開啟視窗。說明與回饋一律使用易讀英文，供人類與 AI 修正錯誤；預檢通過不代表畫面已繪製。
 

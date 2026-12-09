@@ -19,16 +19,20 @@
 
 ## Screenshots
 
-![eRAW main window in English](docs/images/readme-main-en.jpg)
+![eRAW main window in English](docs/images/readme-main-en.png)
+
+Current source interface; consult the matching release notes for shipped capabilities.
 
 ## Download
 
-Download the latest Windows x64 build and read its release notes from [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
+Download the Windows x64 or Ubuntu 24.04 x64 application and read its release notes from [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
 
-Future Releases provide a standalone Windows EXE and its `.exe.sha256`; Linux provides DEB and AppImage with individual checksums. Existing published assets remain unchanged. EXEs are not Authenticode-signed, so Windows may show a SmartScreen warning. Download only from the Latest Release and verify each file using its matching SHA-256 file.
+Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each with a matching `.sha256`, without an outer archive. Historical assets remain unchanged. EXEs are not Authenticode-signed, so Windows may show a SmartScreen warning. Download from the Latest Release and verify each file with its matching SHA-256 file.
 
 ## Highlights
 
+- A file list supports multi-file Open, append by dropping, explicit sorting and Ctrl/Shift selection; double-click switches with shared parameters.
+- Dock independently beside parameters, opposite them or below the image. Single/multiple columns and adjustable column widths are available; dock and view mode are saved, entries are cleared on exit.
 - Reads RAW8, RAW9–RAW16 in 16-bit containers, and MIPI RAW10/12/14.
 - Supports Mono, four Bayer patterns, and four Quad CFA patterns.
 - Configurable active size, file-header offset, row/frame stride and alignment, with multi-frame navigation.
@@ -60,15 +64,17 @@ The viewer path tolerates truncated or incomplete input where possible and repor
 
 A terminal, script, or AI tool can supply the RAW file, dimensions, storage format, bit depth, CFA, and initial view. Each invocation opens an independent viewer. Replace the EXE filename and input path below with the actual distributed files.
 
+Pass multiple file paths with one shared option set to initialize a list and open its first file. `--check` checks every input in order.
+
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 
-eRAW provides Check for updates at the bottom left of About. Only a click starts a background check of GitHub Latest redirect headers; it uses neither the GitHub API nor release HTML parsing. Startup, RAW opening and About opening do not check automatically. Closing About leaves the request running, and reopening retains its pending or completed state for this process only. Network deadlines end stalled checks without blocking image work. A confirmed compatible package opens in the default browser only when clicked.
+About offers a manual update check; it never checks automatically. Confirmed updates are downloaded through the browser by the user.
 
-Only-reorder is reversible only on a closed full-image coordinate domain with readable samples and no crop or lossy depth mapping; it does not restore the original file bytes. Some dimensions and phases require pixels outside the image. Preview and CLI preflight remain available with a processing-boundary warning and preflight status 0; related Remosaic/RGB48 exports reject unsupported ranges. Explicitly choose an interior crop or same-color reconstruction; parameters are never changed automatically. Reconstruction is interpolation and still requires the necessary color sites.
+Remosaic is reversible only on a complete domain closed under the permutation, without cropping or lossy depth mapping; it does not restore every source byte. See the built-in manual and [CLI reference](docs/CLI.md) for boundary and export rules.
 
 Add `--check` to validate parameters, file access, and layout without a window. Help and feedback are always readable English for people and AI correction; preflight success does not confirm completed rendering.
 
