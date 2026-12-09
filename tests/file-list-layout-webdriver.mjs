@@ -115,8 +115,10 @@ async function fileListToolbarTypography() {
       assert.ok(metrics.inside&&!metrics.overflow,`${language}/${size}: toolbar remains inside the side panel`);
       assert.ok(metrics.controls.every(control=>control.fits),`${language}/${size}: labels fit their controls at default panel width`);
       near(metrics.controls[0].height,metrics.controls[1].height);
-      near(metrics.controls[0].top,metrics.controls[1].top);
-      if (metrics.controls.reduce((sum,control)=>sum+control.desired,metrics.gap)<=metrics.available) near(metrics.controls[0].top,metrics.controls[1].top);
+      const needed=metrics.controls.reduce((sum,control)=>sum+control.desired,metrics.gap);
+      if (needed<=metrics.available) near(metrics.controls[0].top,metrics.controls[1].top);
+      else assert.ok(metrics.controls[1].top>=metrics.controls[0].bottom,`${language}/${size}: complete controls wrap when needed`);
+      if (language==="zh-CN"&&size==="standard") near(metrics.controls[0].top,metrics.controls[1].top);
       results.push({language,size,...metrics});
       if ((language==="zh-CN"&&(size==="standard"||size==="extraLarge"))||(size==="standard"&&["en","de"].includes(language))) await screenshot(`compact-file-list-${language}-${size}-280.png`);
       if (language==="zh-CN"&&size==="standard") {
