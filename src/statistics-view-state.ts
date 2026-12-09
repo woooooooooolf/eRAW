@@ -20,9 +20,9 @@ export interface StatisticsViewState {
 const STORAGE_KEY = "eraw.statisticsView.v1";
 export const STATISTICS_CHART_KEYS: StatisticsChartKey[] = ["histogram", "row", "column"];
 export const DEFAULT_STATISTICS_CHART_HEIGHT: Record<StatisticsLayout, number> = {
-  bottom: 280,
-  side: 310,
-  detached: 330,
+  bottom: 220,
+  side: 220,
+  detached: 240,
 };
 
 function defaultChartState(): StatisticsChartViewState {
@@ -109,7 +109,7 @@ export function loadStatisticsViewState(): StatisticsViewState {
       };
       for (const layout of ["bottom", "side", "detached"] as const) {
         const height = parsed.heights?.[layout]?.[key];
-        if (Number.isFinite(height)) fallback.heights[layout][key] = Math.max(220, Math.min(900, Number(height)));
+        if (Number.isFinite(height)) fallback.heights[layout][key] = Math.max(DEFAULT_STATISTICS_CHART_HEIGHT[layout], Math.min(900, Number(height)));
       }
     }
   } catch {
@@ -120,6 +120,10 @@ export function loadStatisticsViewState(): StatisticsViewState {
 
 export function saveStatisticsViewState(state: StatisticsViewState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+export function resetStatisticsChartHeights(state: StatisticsViewState): void {
+  state.heights = defaultStatisticsViewState().heights;
 }
 
 export function resetStatisticsViewState(state: StatisticsViewState, layout: StatisticsLayout): void {

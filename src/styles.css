@@ -1294,7 +1294,7 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
   position: relative;
   display: block;
   width: 100%;
-  height: var(--statistics-chart-height, 280px);
+  height: var(--statistics-chart-height, 220px);
   min-height: 220px;
   overflow: hidden;
   border: 1px solid var(--border);

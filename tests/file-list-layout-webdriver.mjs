@@ -92,6 +92,24 @@ async function resizeFileColumn(index, delta) {
     {type:"pointerMove",duration:160,origin:"viewport",x:target.x,y:target.y},{type:"pointerUp",button:0},
   ]}]});
 }
+
+async function resizeStatisticsChart(key, delta, root = "#statistics-panel") {
+  const selector = `${root} [data-stat-resize="${key}"]`;
+  await execute('const handle=document.querySelector(arguments[0]),body=handle.closest(".statistics-body");const h=handle.getBoundingClientRect(),b=body.getBoundingClientRect();body.scrollTop+=h.top-b.top-body.clientHeight/2', [selector]);
+  const origin = await request("POST", `/session/${session}/element`, {using:"css selector",value:selector});
+  const target = await execute('const r=document.querySelector(arguments[0]).getBoundingClientRect();return {x:Math.round(r.left+r.width/2),y:Math.max(10,Math.min(innerHeight-10,Math.round(r.top+r.height/2+arguments[1])))}', [selector,delta]);
+  await request("POST", `/session/${session}/actions`, {actions:[{type:"pointer",id:"statistics-chart-resize",parameters:{pointerType:"mouse"},actions:[
+    {type:"pointerMove",duration:0,origin,x:0,y:0},{type:"pointerDown",button:0},
+    {type:"pointerMove",duration:160,origin:"viewport",x:target.x,y:target.y},{type:"pointerUp",button:0},
+  ]}]});
+}
+async function waitForStatisticsCharts(root = "#statistics-panel") {
+  await waitFor(()=>execute('const charts=Array.from(document.querySelectorAll(`${arguments[0]} .statistics-chart`));return charts.length===3&&charts.every(chart=>chart.querySelector("canvas")&&!chart.querySelector(".statistics-chart-placeholder"))', [root]),"statistics chart rendering");
+}
+async function statisticsChartHeights(root = "#statistics-panel") {
+  return execute('return Array.from(document.querySelectorAll(`${arguments[0]} .statistics-chart`),chart=>chart.getBoundingClientRect().height)', [root]);
+}
+
 async function openStatistics() {
   await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"i",ctrlKey:true,bubbles:true}))');
   await waitFor(() => execute('return !document.querySelector("#statistics-dock").hidden && document.querySelectorAll("#statistics-panel canvas").length >= 3'), "statistics charts");
@@ -190,6 +208,9 @@ try {
   await waitFor(async()=>{try{await request("GET","/status");return true}catch{return false}}, "driver");
   await startSession();
   await request("POST", `/session/${session}/window/rect`, {width:1440,height:900});
+  assert.equal(await execute('return Boolean(document.querySelector("#file-list-panel").closest("#file-list-bottom"))'), true);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
+  await dock("opposite");
   await fileListToolbarTypography();
   assert.equal(await execute('return document.querySelector("#open-button").nextElementSibling.id'), "export-control");
   assert.equal(await execute('return document.querySelector("#file-list-button").previousElementSibling.id'), "panel-button");
@@ -201,6 +222,7 @@ try {
   assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), true);
   await execute('document.querySelector("#panel-button").click()');
   await openStatistics();
+  for (const height of await execute('return Array.from(document.querySelectorAll("#statistics-panel .statistics-chart"),chart=>chart.getBoundingClientRect().height)')) near(height,220);
   await statisticsToolbarTypography();
   await screenshot("three-independent-panels.png");
   await execute('document.querySelector("#file-list-button").click()');
@@ -284,7 +306,15 @@ try {
   await screenshot("same-side-independent-list.png");
   await dock("opposite");
   await openStatistics();
+  const chartKeys = ["histogram","row","column"];
+  for (const key of chartKeys) await resizeStatisticsChart(key,80);
+  assert.ok((await statisticsChartHeights()).every(height=>height>220));
+  await execute('document.querySelector("#statistics-panel [data-stat-action=toggleDockPlacement]").click()');
+  for (const key of chartKeys) await resizeStatisticsChart(key,80);
+  assert.ok((await statisticsChartHeights()).every(height=>height>220));
+  await execute('document.querySelector("#statistics-panel [data-stat-action=toggleDockPlacement]").click()');
   await execute('for(let i=0;i<4;i++)document.querySelector("#sidebar-resizer").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true})); for(let i=0;i<2;i++)document.querySelector(".file-list-side-resizer").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}));');
+  await waitFor(async()=>{const sizes=await dimensions();return sizes.parameters.width>324&&sizes.files.width>280},"resized panels after transitions");
   let sizes = await dimensions();
   assert.ok(sizes.parameters.width>324 && sizes.files.width>280);
   await resizeStatistics(60,0);
@@ -297,10 +327,14 @@ try {
   assert.equal(await execute('document.querySelector("#settings-button").click();document.querySelector("#reset-settings").click();return document.querySelector("#settings-dialog").open'), false);
   sizes = await dimensions();
   near(sizes.parameters.width,324);
-  near(sizes.files.width,280);
+  near(sizes.bottom.height,190);
+  await assertBottomBounds();
   near(sizes.statistics.height,330);
-  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
-  assert.equal(await execute('return document.querySelector("#file-list-side").dataset.dock'), "opposite");
+  assert.deepEqual(await statisticsChartHeights(),[220,220,220]);
+  for (const key of chartKeys) await resizeStatisticsChart(key,-160);
+  assert.deepEqual(await statisticsChartHeights(),[220,220,220],"restored charts cannot shrink further");
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
+  assert.equal(await execute('return Boolean(document.querySelector("#file-list-panel").closest("#file-list-bottom"))'), true);
   assert.deepEqual(await execute('return {file:document.querySelector("#file-status").textContent,count:document.querySelectorAll(".file-list-row").length}'), before);
   const preferences = await execute('return {width:JSON.parse(localStorage.getItem("eraw.appSettings.v1.sidebarWidth")),files:JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListWidth")),height:JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListHeight")),statistics:JSON.parse(localStorage.getItem("eraw.statisticsPresentation.v1"))}');
   assert.equal(preferences.width,324);
@@ -310,13 +344,67 @@ try {
   assert.equal(preferences.statistics.bottomHeight,330);
   await execute('document.querySelector("#statistics-panel [data-stat-action=toggleDockPlacement]").click()');
   near((await dimensions()).statistics.width,440);
+  assert.deepEqual(await statisticsChartHeights(),[220,220,220]);
+  await waitForStatisticsCharts();
+  await execute('document.querySelector("#statistics-panel .statistics-body").scrollTop=0');
   await screenshot("restored-default-dimensions.png");
+  for (const key of chartKeys) await resizeStatisticsChart(key,80);
+  assert.ok((await statisticsChartHeights()).every(height=>height>220));
+  await execute('document.querySelector("#statistics-panel [data-stat-action=close]").click();document.querySelector("#settings-button").click();document.querySelector("#reset-settings").click()');
+  await openStatistics();
+  assert.deepEqual(await statisticsChartHeights(),[220,220,220],"reset while closed applies on reopening");
+  await waitForStatisticsCharts();
+  for (const key of chartKeys) await resizeStatisticsChart(key,-160);
+  assert.deepEqual(await statisticsChartHeights(),[220,220,220]);
+  const mainWindow = await request("GET", `/session/${session}/window`);
+  const detachedRoot = "#statistics-window-panel";
+  async function selectDetachedStatistics() {
+    let handles;
+    await waitFor(async()=>{handles=await request("GET",`/session/${session}/window/handles`);return handles.length===2},"detached statistics window");
+    await request("POST",`/session/${session}/window`,{handle:handles.find(handle=>handle!==mainWindow)});
+    await waitFor(()=>execute('return document.querySelectorAll("#statistics-window-panel canvas").length>=3'),"detached charts");
+  }
+  await execute('document.querySelector("#statistics-panel [data-stat-action=detach]").click()');
+  await selectDetachedStatistics();
+  assert.deepEqual(await statisticsChartHeights(detachedRoot),[240,240,240]);
+  for (const key of chartKeys) await resizeStatisticsChart(key,80,detachedRoot);
+  assert.ok((await statisticsChartHeights(detachedRoot)).every(height=>height>240));
+  await request("POST",`/session/${session}/window`,{handle:mainWindow});
+  await execute('document.querySelector("#settings-button").click();document.querySelector("#reset-settings").click()');
+  await selectDetachedStatistics();
+  await waitFor(async()=>JSON.stringify(await statisticsChartHeights(detachedRoot))==="[240,240,240]","reset in live detached window");
+  await waitForStatisticsCharts(detachedRoot);
+  for (const key of chartKeys) await resizeStatisticsChart(key,-160,detachedRoot);
+  assert.deepEqual(await statisticsChartHeights(detachedRoot),[240,240,240]);
+  for (const key of chartKeys) await resizeStatisticsChart(key,60,detachedRoot);
+  const customizedDetachedHeights = await statisticsChartHeights(detachedRoot);
+  assert.ok(customizedDetachedHeights.every(height=>height>240));
+  await execute('document.querySelector("#statistics-window-panel [data-stat-action=dock]").click()');
+  await request("POST",`/session/${session}/window`,{handle:mainWindow});
+  await waitFor(()=>execute('return !document.querySelector("#statistics-dock").hidden'),"redocked statistics");
+  await execute('document.querySelector("#statistics-panel [data-stat-action=detach]").click()');
+  await selectDetachedStatistics();
+  assert.deepEqual(await statisticsChartHeights(detachedRoot),customizedDetachedHeights,"new window does not replay a historical reset");
+  await request("POST",`/session/${session}/window`,{handle:mainWindow});
+  await execute('document.querySelector("#settings-button").click();document.querySelector("#reset-settings").click()');
+  await selectDetachedStatistics();
+  await waitFor(async()=>JSON.stringify(await statisticsChartHeights(detachedRoot))==="[240,240,240]","second detached reset");
+  await execute('document.querySelector("#statistics-window-panel [data-stat-action=dock]").click()');
+  await request("POST",`/session/${session}/window`,{handle:mainWindow});
+  await waitFor(()=>execute('return !document.querySelector("#statistics-dock").hidden'),"reset redocked statistics");
+  assert.deepEqual(await statisticsChartHeights(),[220,220,220]);
+  await waitForStatisticsCharts();
+  await writeFile(join(output,"statistics-reset-heights.json"),JSON.stringify(await execute('return JSON.parse(localStorage.getItem("eraw.statisticsView.v1")).heights'),null,2));
   await restart([]);
   await execute('document.querySelector("#file-list-button").click()');
-  assert.equal(await execute('return document.querySelector("#file-list-side").dataset.dock'), "opposite");
-  near((await dimensions()).files.width,280);
-  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  assert.equal(await execute('return Boolean(document.querySelector("#file-list-panel").closest("#file-list-bottom"))'), true);
+  near((await dimensions()).bottom.height,190);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
+  assert.deepEqual(await execute('return JSON.parse(localStorage.getItem("eraw.statisticsView.v1")).heights'),{
+    bottom:{histogram:220,row:220,column:220},side:{histogram:220,row:220,column:220},detached:{histogram:240,row:240,column:240}
+  });
+  console.log("Statistics heights: visible/closed/detached settings reset, minimum pointer drags, no stale reset on window reopening, and restart persistence passed");
   console.log("Layout: button placement, independent visibility, statistics toolbar at minimum width in seven languages/three font sizes, content-sized paired selects at normal sidebar width, native view select, bounded bottom width, full-height sidebars, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
 } catch(error) {
   if(session) {try {await screenshot("layout-failure.png")}catch{}}

@@ -136,7 +136,7 @@ import {
   isQuadCfa,
 } from "./types";
 
-const VERSION = "1.1.0";
+const VERSION = "1.1.1";
 const BUILD_TIME_SOURCE = __ERAW_BUILD_TIME__;
 const STORAGE_KEY = "eraw.rawDescriptor.v1";
 const SETTINGS_KEY = "eraw.appSettings.v1";
@@ -331,6 +331,7 @@ export class ErawApp {
   private statisticsDockPlacement: StatisticsDockPlacement = this.statisticsPresentation.dock;
   private statisticsRevision = 0;
   private statisticsViewResetRevision = 0;
+  private statisticsChartHeightResetRevision = 0;
   private statisticsViewResetLayout: StatisticsLayout = "side";
   private statisticsResult: AnalysisResult | null = null;
   private statisticsLoading = false;
@@ -2127,6 +2128,7 @@ export class ErawApp {
       imageHeight: this.document?.descriptor.height ?? 0,
       sideDockAvailable: this.canUseSideStatisticsDock(),
       viewResetRevision: this.statisticsViewResetRevision,
+      chartHeightResetRevision: this.statisticsChartHeightResetRevision,
       viewResetLayout: this.statisticsViewResetLayout,
     };
   }
@@ -3097,6 +3099,7 @@ export class ErawApp {
     this.settings = { ...DEFAULT_SETTINGS };
     this.settingsFormSidebarWidth = DEFAULT_SETTINGS.sidebarWidth;
     this.fileList.resetColumnWidths();
+    this.statisticsChartHeightResetRevision += 1;
     this.statisticsDockWidth = DEFAULT_STATISTICS_SIZES.sideWidth;
     this.statisticsDockHeight = DEFAULT_STATISTICS_SIZES.bottomHeight;
     this.saveStatisticsPresentation();
