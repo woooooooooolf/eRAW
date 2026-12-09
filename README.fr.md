@@ -21,7 +21,7 @@
 
 ![Fenêtre principale d’eRAW en français](docs/images/readme-main-fr.png)
 
-L’image montre la version de développement actuelle. La liste et le démarrage multifichier ne figurent pas encore dans le téléchargement publié ; consultez ses notes pour les fonctions livrées.
+Interface du code actuel ; les fonctions livrées sont précisées dans les notes de la version téléchargée.
 
 ## Téléchargement
 
@@ -72,9 +72,9 @@ Indiquez plusieurs chemins avec des paramètres communs pour créer une liste et
 & '.\eRAW.exe' --skill
 ```
 
-eRAW propose la recherche de mise à jour en bas à gauche de la fenêtre À propos. Seul un clic interroge en arrière-plan les en-têtes de redirection GitHub Latest, sans API GitHub ni analyse HTML. Aucun contrôle automatique au démarrage, à l’ouverture d’un RAW ou d’À propos. Fermer la fenêtre laisse la requête continuer ; sa réouverture conserve l’état en cours ou terminé uniquement pour ce processus. Les délais réseau évitent de bloquer le travail sur les images. Le paquet compatible confirmé est ouvert dans le navigateur par défaut après un clic de l’utilisateur.
+À propos permet une vérification manuelle des mises à jour, sans contrôle automatique. Le téléchargement confirmé est effectué par l’utilisateur dans son navigateur.
 
-La permutation est réversible uniquement sur un domaine complet fermé par cette permutation, avec des échantillons lisibles, sans recadrage ni conversion de profondeur avec perte ; elle ne restaure pas tous les octets initiaux. Certaines dimensions et phases exigent des pixels hors image. La prévisualisation et la vérification CLI restent disponibles avec un avertissement de limite du traitement et le code 0 ; les exports Remosaic/RGB48 refusent les plages non prises en charge. Choisissez explicitement un recadrage intérieur ou la reconstruction de même couleur, sans changement automatique. Cette reconstruction interpole et exige les échantillons de couleur nécessaires.
+Remosaic est réversible uniquement sur un domaine complet fermé par la permutation, sans recadrage ni conversion de profondeur avec perte ; il ne restaure pas tous les octets source. Consultez le manuel intégré et la [référence CLI](docs/CLI.md) pour les limites et les exports.
 
 Ajoutez `--check` pour vérifier paramètres, accès au fichier et disposition sans fenêtre. L’aide et les retours sont toujours en anglais lisible pour les personnes et les IA ; une vérification réussie ne confirme pas un rendu terminé.
 

@@ -21,7 +21,7 @@
 
 ![eRAW-Hauptfenster auf Deutsch](docs/images/readme-main-de.png)
 
-Das Bild zeigt den aktuellen Entwicklungsstand. Dateiliste und Mehrdatei-Start sind im derzeitigen veröffentlichten Download noch nicht enthalten; maßgeblich sind dessen Release Notes.
+Oberfläche des aktuellen Quellcodes; die mitgelieferten Funktionen stehen in den jeweiligen Release Notes.
 
 ## Download
 
@@ -72,9 +72,9 @@ Mehrere Dateipfade mit gemeinsamen Parametern erstellen eine Liste und öffnen d
 & '.\eRAW.exe' --skill
 ```
 
-eRAW bietet unten links im Infofenster eine Updateprüfung. Nur ein Klick prüft im Hintergrund die Weiterleitungsheader von GitHub Latest, ohne GitHub-API oder HTML-Auswertung. Start, RAW-Öffnen und Öffnen des Infofensters prüfen nicht automatisch. Das Schließen unterbricht die Anfrage nicht; beim erneuten Öffnen bleibt ihr laufender oder abgeschlossener Zustand nur für diesen Prozess erhalten. Netzwerkzeitlimits verhindern eine Blockierung der Bildarbeit. Ein bestätigtes passendes Paket öffnet sich erst nach einem Klick im Standardbrowser.
+Im Infofenster lassen sich Updates manuell prüfen; automatische Prüfungen gibt es nicht. Bestätigte Versionen lädt der Nutzer im Browser herunter.
 
-Reines Umordnen ist nur auf einem vollständigen, unter der Permutation abgeschlossenen Koordinatenbereich mit lesbaren Samples ohne Zuschnitt oder verlustbehaftete Bittiefenabbildung umkehrbar; es stellt nicht alle ursprünglichen Dateibytes wieder her. Manche Größen und Phasen benötigen Pixel außerhalb des Bildes. Vorschau und CLI-Vorprüfung bleiben mit einer Verarbeitungswarnung und Rückgabecode 0 nutzbar; Remosaic/RGB48-Exporte lehnen nicht unterstützte Bereiche ab. Wählen Sie ausdrücklich einen inneren Zuschnitt oder die Rekonstruktion gleicher Farbe. Parameter werden nicht automatisch geändert. Die Rekonstruktion interpoliert und benötigt die erforderlichen Farbsamples.
+Remosaic ist nur auf einem vollständigen, unter der Permutation abgeschlossenen Bereich ohne Zuschnitt oder verlustbehaftete Bittiefenabbildung umkehrbar; es stellt nicht jedes Quellbyte wieder her. Grenzen und Exportregeln stehen im eingebetteten Handbuch und in der [CLI-Referenz](docs/CLI.md).
 
 Mit `--check` werden Parameter, Dateizugriff und Layout ohne Fenster geprüft. Hilfe und Rückmeldungen sind stets auf verständlichem Englisch für Menschen und KI; eine erfolgreiche Prüfung bestätigt kein abgeschlossenes Rendering.
 
