@@ -19,17 +19,20 @@
 
 ## Capturas de pantalla
 
-![Ventana principal de eRAW en español](docs/images/readme-main-es.jpg)
+![Ventana principal de eRAW en español](docs/images/readme-main-es.png)
+
+La imagen muestra la compilación de desarrollo actual. La lista y el inicio con varios archivos aún no forman parte de la descarga publicada; consulte sus notas para conocer las funciones entregadas.
 
 ## Descarga
 
-Descarga la versión más reciente para Windows x64 y consulta sus notas en [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
+Descargue la aplicación para Windows x64 o Ubuntu 24.04 x64 y consulte las notas en [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
 
-Los EXE publicados no están firmados con Authenticode, por lo que Windows puede mostrar una advertencia de SmartScreen. Descárgalos únicamente desde Latest Release y verifica los archivos con el manifiesto SHA-256 incluido.
+Se distribuyen un EXE independiente de Windows y DEB/AppImage de Linux, cada uno con su `.sha256`, sin archivo contenedor adicional. Los activos históricos no se modifican. El EXE no tiene firma Authenticode y Windows puede mostrar SmartScreen. Descargue desde Latest Release y verifique cada archivo con su SHA-256 correspondiente.
 
 ## Funciones principales
 
-- La lista acoplable admite varios archivos, añadir por arrastre, ordenar y seleccionar con Ctrl/Shift.
+- La lista admite apertura múltiple, añadir por arrastre, ordenación explícita y selección Ctrl/Shift; el doble clic cambia de archivo con parámetros compartidos.
+- Se acopla de forma independiente al lado de parámetros, enfrente o bajo la imagen. Ofrece una/varias columnas y anchos ajustables; guarda posición y modo, y descarta las entradas al salir.
 - Lee RAW8, RAW9–RAW16 en contenedores de 16 bits y MIPI RAW10/12/14.
 - Admite Mono, cuatro patrones Bayer y cuatro patrones Quad CFA.
 - Permite configurar el tamaño activo, el desplazamiento de cabecera y el stride y la alineación de filas y fotogramas, con navegación entre varios fotogramas.
@@ -64,8 +67,8 @@ Un terminal, script o herramienta de IA puede indicar archivo RAW, dimensiones, 
 Indique varias rutas con parámetros compartidos para crear una lista y abrir el primer archivo. `--check` revisa todos en orden.
 
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 

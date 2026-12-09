@@ -1,6 +1,6 @@
 # eRAW 工程文档
 
-本文档集记录 eRAW V1.0.0 的当前共识与实现边界。源码是最终事实来源；设计发生变化时，应在同一迭代中更新相关文档。
+本文档集记录当前源码的共识与实现边界；文件列表与多文件启动尚未包含在当前正式下载中，发布版能力以对应发布说明为准。源码是最终事实来源；设计发生变化时，应在同一迭代中更新相关文档。
 
 | 文档 | 内容 |
 | --- | --- |
@@ -8,6 +8,7 @@
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 系统分层、模块职责、状态与并发模型 |
 | [RAW_FORMAT.md](RAW_FORMAT.md) | RAW 描述符、存储、CFA、容错与导出语义 |
 | [FILE_LIST.md](FILE_LIST.md) | 文件列表、选择/排序、拖入、停靠和共享查看状态 |
+| [FILE_LIST_MERGE_REVIEW.md](FILE_LIST_MERGE_REVIEW.md) | 文件列表合入前的帮助、关于、README 与主页一致性核对 |
 | [CLI.md](CLI.md) | 命令行参数、英文预检反馈、退出码和多实例保存契约 |
 | [SKILL.md](../skill/eraw-viewer/SKILL.md) | 随 EXE 内嵌、可用 `--skill` 打印的英文 AI 调用说明 |
 | [RENDERING.md](RENDERING.md) | 瓦片、LOD、WebGL、像素检查与区域选择 |

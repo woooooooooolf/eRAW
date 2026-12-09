@@ -19,17 +19,20 @@
 
 ## Screenshots
 
-![eRAW main window in English](docs/images/readme-main-en.jpg)
+![eRAW main window in English](docs/images/readme-main-en.png)
+
+The image shows the current development build. File lists and multi-file startup are not yet included in the current release download; consult its release notes for shipped capabilities.
 
 ## Download
 
-Download the latest Windows x64 build and read its release notes from [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
+Download the Windows x64 or Ubuntu 24.04 x64 application and read its release notes from [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
 
-Future Releases provide a standalone Windows EXE and its `.exe.sha256`; Linux provides DEB and AppImage with individual checksums. Existing published assets remain unchanged. EXEs are not Authenticode-signed, so Windows may show a SmartScreen warning. Download only from the Latest Release and verify each file using its matching SHA-256 file.
+Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each with a matching `.sha256`, without an outer archive. Historical assets remain unchanged. EXEs are not Authenticode-signed, so Windows may show a SmartScreen warning. Download from the Latest Release and verify each file with its matching SHA-256 file.
 
 ## Highlights
 
-- A dockable file list supports multiple inputs, dropped-file append, sorting and Ctrl/Shift selection.
+- A file list supports multi-file Open, append by dropping, explicit sorting and Ctrl/Shift selection; double-click switches with shared parameters.
+- Dock independently beside parameters, opposite them or below the image. Single/multiple columns and adjustable column widths are available; dock and view mode are saved, entries are cleared on exit.
 - Reads RAW8, RAW9–RAW16 in 16-bit containers, and MIPI RAW10/12/14.
 - Supports Mono, four Bayer patterns, and four Quad CFA patterns.
 - Configurable active size, file-header offset, row/frame stride and alignment, with multi-frame navigation.
@@ -64,8 +67,8 @@ A terminal, script, or AI tool can supply the RAW file, dimensions, storage form
 Pass multiple file paths with one shared option set to initialize a list and open its first file. `--check` checks every input in order.
 
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 

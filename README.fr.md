@@ -19,17 +19,20 @@
 
 ## Captures d’écran
 
-![Fenêtre principale d’eRAW en français](docs/images/readme-main-fr.jpg)
+![Fenêtre principale d’eRAW en français](docs/images/readme-main-fr.png)
+
+L’image montre la version de développement actuelle. La liste et le démarrage multifichier ne figurent pas encore dans le téléchargement publié ; consultez ses notes pour les fonctions livrées.
 
 ## Téléchargement
 
-Téléchargez la dernière version Windows x64 et consultez ses notes dans [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
+Téléchargez l’application Windows x64 ou Ubuntu 24.04 x64 et consultez les notes sur [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest).
 
-Les EXE publiés ne sont pas signés avec Authenticode ; Windows peut donc afficher un avertissement SmartScreen. Téléchargez-les uniquement depuis Latest Release et vérifiez les fichiers avec le manifeste SHA-256 fourni.
+Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun accompagné de son `.sha256`, sans archive supplémentaire. Les fichiers historiques restent inchangés. L’EXE n’est pas signé Authenticode ; SmartScreen peut apparaître. Téléchargez depuis Latest Release et vérifiez chaque fichier avec son SHA-256 correspondant.
 
 ## Fonctionnalités principales
 
-- La liste ancrable accepte plusieurs fichiers, l’ajout par dépôt, le tri et la sélection Ctrl/Maj.
+- La liste accepte l’ouverture multiple, l’ajout par dépôt, le tri explicite et la sélection Ctrl/Maj ; un double clic change de fichier avec les mêmes paramètres.
+- Elle s’ancre indépendamment du côté des paramètres, en face ou sous l’image. Une/plusieurs colonnes et des largeurs réglables sont proposées ; position et mode sont mémorisés, les entrées sont effacées à la fermeture.
 - Lecture de RAW8, de RAW9–RAW16 dans des conteneurs 16 bits et de MIPI RAW10/12/14.
 - Prise en charge de Mono, de quatre motifs Bayer et de quatre motifs Quad CFA.
 - Taille active, décalage d’en-tête, stride et alignement des lignes/trames configurables, avec navigation multiframe.
@@ -64,8 +67,8 @@ Un terminal, script ou outil IA peut fournir fichier RAW, dimensions, format, pr
 Indiquez plusieurs chemins avec des paramètres communs pour créer une liste et ouvrir le premier fichier. `--check` les vérifie tous dans l’ordre.
 
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 

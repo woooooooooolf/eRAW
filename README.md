@@ -19,17 +19,20 @@
 
 ## 界面预览
 
-![eRAW 简体中文主界面](docs/images/readme-main-zh-CN.jpg)
+![eRAW 简体中文主界面](docs/images/readme-main-zh-CN.png)
+
+图示为当前源码的开发构建。文件列表与多文件启动尚待正式发布，下载版功能以发布说明为准。
 
 ## 下载
 
-请从 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下载最新 Windows x64 版本并查看对应更新说明。
+请从 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下载 Windows x64 或 Ubuntu 24.04 x64 程序，并查看对应更新说明。
 
-后续 Release 提供独立 Windows EXE，以及 Linux DEB 和 AppImage，每个文件各自附带同名 `.sha256`，不再外套压缩包；历史发布资产保持不变。EXE 暂未使用 Authenticode 签名，Windows 可能显示 SmartScreen 提示。请仅从 Latest Release 下载，使用对应的 SHA-256 文件核验下载内容。
+发布包提供独立 Windows EXE，以及 Linux DEB 和 AppImage，每个文件各自附带同名 `.sha256`，不再外套压缩包；历史发布资产保持不变。EXE 暂未使用 Authenticode 签名，Windows 可能显示 SmartScreen 提示。请仅从 Latest Release 下载，使用对应的 SHA-256 文件核验下载内容。
 
 ## 核心特性
 
-- 文件列表支持多选、拖入追加、排序与 Ctrl/Shift 选择，可停靠在参数栏同侧、对侧或窗口底部。
+- 文件列表支持多选打开、拖入追加、显式排序与 Ctrl/Shift 选择，双击按同一套参数切换查看。
+- 列表独立停靠在参数栏同侧、对侧或图像区域底部，支持单列/多列和可调列宽；位置与显示方式保存，退出清空条目。
 - 支持 RAW8、16-bit 容器 RAW9–RAW16，以及 MIPI RAW10/12/14。
 - 支持 Mono、四种 Bayer 排列与四种 Quad CFA 排列。
 - 可配置有效尺寸、文件头偏移、行/帧步长与对齐，并浏览多帧文件。
@@ -64,8 +67,8 @@
 命令行也可传入多个文件路径，共用一套参数，并按参数顺序自动打开第一个文件；`--check` 会逐个检查全部文件。
 
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 

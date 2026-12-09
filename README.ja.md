@@ -19,17 +19,20 @@
 
 ## スクリーンショット
 
-![eRAW 日本語メイン画面](docs/images/readme-main-ja.jpg)
+![eRAW 日本語メイン画面](docs/images/readme-main-ja.png)
+
+画像は現在のソースの開発ビルドです。ファイル一覧と複数ファイル起動は現行の正式ダウンロードには含まれていません。公開版の機能はリリースノートを確認してください。
 
 ## ダウンロード
 
-最新の Windows x64 版とリリースノートは [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) から入手できます。
+[GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) から Windows x64 または Ubuntu 24.04 x64 向けアプリを取得し、リリースノートを確認してください。
 
-Release EXE は Authenticode 署名されていないため、Windows が SmartScreen の警告を表示する場合があります。Latest Release からのみダウンロードし、同梱の SHA-256 一覧でファイルを検証してください。
+Windows は単体 EXE、Linux は DEB/AppImage と、それぞれ同名の `.sha256` を提供し、外側のアーカイブは付けません。過去の資産は変更しません。EXE は Authenticode 未署名のため SmartScreen が表示される場合があります。Latest Release から取得し、対応する SHA-256 ファイルで検証してください。
 
 ## 主な機能
 
-- ファイル一覧は複数入力、ドロップ追加、並べ替え、Ctrl/Shift 選択に対応し、パラメーターと同じ側・反対側・下部に配置できます。
+- ファイル一覧は複数選択で開く、ドロップ追加、明示的な並べ替え、Ctrl/Shift 選択に対応し、ダブルクリックで共通パラメーターのまま切り替えます。
+- パラメーターと同じ側・反対側・画像領域の下に独立配置でき、単一列/複数列と列幅調整を使えます。位置と表示形式は保存し、項目は終了時に破棄します。
 - RAW8、16-bit コンテナの RAW9–RAW16、および MIPI RAW10/12/14 に対応。
 - Mono、4 種類の Bayer 配列、4 種類の Quad CFA 配列に対応。
 - 有効サイズ、ファイルヘッダーオフセット、行/フレームのストライドとアラインメントを設定でき、複数フレームを閲覧可能。
@@ -64,8 +67,8 @@ Release EXE は Authenticode 署名されていないため、Windows が SmartS
 複数のファイルパスと共通パラメーターを指定すると一覧を作成し、先頭を開きます。`--check` は順番に全件を検査します。
 
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 

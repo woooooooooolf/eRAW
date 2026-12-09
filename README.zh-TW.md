@@ -19,17 +19,20 @@
 
 ## 介面預覽
 
-![eRAW 繁體中文主介面](docs/images/readme-main-zh-TW.jpg)
+![eRAW 繁體中文主介面](docs/images/readme-main-zh-TW.png)
+
+圖示為目前原始碼的開發建置。檔案清單與多檔啟動尚待正式發佈，下載版能力以發佈說明為準。
 
 ## 下載
 
-請從 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下載最新 Windows x64 版本並閱讀更新說明。
+請從 [GitHub Releases](https://github.com/woooooooooolf/eRAW/releases/latest) 下載 Windows x64 或 Ubuntu 24.04 x64 程式，並查看對應更新說明。
 
-Release EXE 目前未使用 Authenticode 簽章，Windows 可能顯示 SmartScreen 提示。請僅從 Latest Release 下載，並使用版本隨附的 SHA-256 清單驗證檔案。
+發佈套件提供獨立 Windows EXE，以及 Linux DEB/AppImage，各自附帶同名 `.sha256`，不再外套壓縮包；歷史資產保持不變。EXE 尚未使用 Authenticode 簽章，Windows 可能顯示 SmartScreen 提示。請僅從 Latest Release 下載，並使用對應 SHA-256 檔案驗證內容。
 
 ## 核心特色
 
-- 檔案清單支援多選、拖入附加、排序與 Ctrl/Shift 選取，可停靠於參數欄同側、對側或視窗底部。
+- 檔案清單支援多檔開啟、拖入附加、明確排序與 Ctrl/Shift 選取；按兩下沿用同一組參數切換檢視。
+- 清單獨立停靠於參數欄同側、對側或影像區域下方，支援單欄/多欄與可調欄寬；位置與顯示方式保存，結束後清空項目。
 - 支援 RAW8、16-bit 容器 RAW9–RAW16，以及 MIPI RAW10/12/14。
 - 支援 Mono、四種 Bayer 排列與四種 Quad CFA 排列。
 - 可設定有效尺寸、檔案標頭偏移、列/影格步幅與對齊，並瀏覽多影格檔案。
@@ -64,8 +67,8 @@ Release EXE 目前未使用 Authenticode 簽章，Windows 可能顯示 SmartScre
 命令列也可傳入多個檔案路徑，共用一組參數，並依序自動開啟第一個檔案；`--check` 會逐一檢查全部檔案。
 
 ```powershell
-& '.\eRAW.exe' '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
-& '.\eRAW.exe' --check '.\result.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
+& '.\eRAW.exe' '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB --mode demosaic
+& '.\eRAW.exe' --check '.\first.raw' '.\second.raw' --width 1920 --height 1080 --packing unpacked16 --bit-depth 12 --cfa RGGB
 & '.\eRAW.exe' --skill
 ```
 

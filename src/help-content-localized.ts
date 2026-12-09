@@ -688,6 +688,198 @@ const IMPLEMENTATION_DETAILS: Readonly<Record<ResolvedLocale, Readonly<Record<st
   }
 };
 
+const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary: string; readingTime: string; blocks: readonly { id: string; title: string; text: string }[] }>> = {
+  "zh-CN": {
+    "title": "文件列表、会话与画布操作",
+    "summary": "建立文件范围，使用同一套参数切换查看，并区分列表选择、当前文档与已保存布局。",
+    "readingTime": "约 8 分钟",
+    "blocks": [
+      {
+        "id": "entry",
+        "title": "文件列表：建立查看范围",
+        "text": "打开对话框可多选文件，并自动显示列表、打开首项。参数栏开关旁的文件列表按钮可在单文件或空窗口中展开列表。对话框的“所有文件”也接受其它后缀和无后缀文件；格式仍由 RAW 参数解释。拖入列表只追加到末尾，不自动打开或排序，目录会被忽略，不递归展开。"
+      },
+      {
+        "id": "selection",
+        "title": "选择、打开与清理",
+        "text": "每项显示文件名，悬停查看完整路径。单击选择，双击或 Enter 打开；Ctrl 多选，Shift 选择连续范围，Ctrl+Shift 追加范围。排序菜单用升序/降序文字说明方向；排序只在主动选择时执行。右键移除或清空只删除列表引用，不删除磁盘文件，也不关闭当前图像；关闭图像也不会清空列表。 列表获得焦点时，方向键和 Home/End 导航，Ctrl+A 全选，Delete 从列表移除。"
+      },
+      {
+        "id": "layout",
+        "title": "停靠、分栏与布局保存",
+        "text": "通过设置或拖动标题，独立停靠在参数栏同侧、对侧或图像区域底部，参数、列表、统计分别开关。显示方式提供单列和多列；移到底部默认多列，移到侧边默认单列。多列先向下填满再向右续列，按本列最长文件名定宽，可拖动列边界，双击恢复自动宽度。位置、显示方式和面板尺寸保存；文件条目、选择、排序结果及手动列宽不跨进程保存。"
+      },
+      {
+        "id": "parameters",
+        "title": "共享参数、切换失败与恢复默认",
+        "text": "切换使用当前 RAW 描述符、处理配置和可用显示模式。位深相同时保留 EV 与黑白点；尺寸也相同时保留 ROI、缩放和观察中心，其它情况按正常初始化规则处理。每个已查看文件在进程内记住帧号。打开选中项前先关闭当前文件，关闭被阻止则停止；目标打开失败时保留列表并显示错误，不自动跳过。恢复默认设置立即应用并关闭弹窗，重置各模块面板尺寸，保留图像、列表与模块显隐。"
+      }
+    ]
+  },
+  "en": {
+    "title": "File lists, sessions, and canvas controls",
+    "summary": "Build a file list, switch with shared parameters, and distinguish selection, the active document, and saved layout.",
+    "readingTime": "About 8 min",
+    "blocks": [
+      {
+        "id": "entry",
+        "title": "File list: choose a viewing range",
+        "text": "Select multiple files in Open to show the list and open its first entry. The file-list button beside the parameter-panel toggle also works with one file or an empty window. All files accepts arbitrary suffixes and suffixless files; RAW parameters still define the format. Dropping onto the list only appends, without opening or sorting. Directories are ignored, not expanded recursively."
+      },
+      {
+        "id": "selection",
+        "title": "Select, open, and remove",
+        "text": "Each row shows a filename; hover for its full path. Click selects and double-click or Enter opens. Ctrl toggles selection, Shift selects a range, and Ctrl+Shift adds a range. Sort directions use ascending/descending text and sorting runs only when requested. Remove and Clear delete list references, not disk files, and leave the active image open. Closing an image does not clear the list. With list focus, use arrows and Home/End to navigate, Ctrl+A to select all, and Delete to remove references."
+      },
+      {
+        "id": "layout",
+        "title": "Docking, columns, and saved layout",
+        "text": "Use Settings or drag the title to dock beside parameters, opposite them, or below the image area. Parameters, files, and statistics have independent visibility. Choose single or multiple columns; moving to the bottom defaults to columns and moving to a side defaults to single. Columns fill vertically before continuing right, initially fitting their longest filename. Drag boundaries to resize; double-click to fit again. Dock, view mode, and panel dimensions are saved. Entries, selection, ordering, and manual column widths are not saved across processes."
+      },
+      {
+        "id": "parameters",
+        "title": "Shared parameters, failures, and defaults",
+        "text": "Switching uses the current RAW descriptor, processing, and available display mode. Matching bit depth retains EV and black/white points; matching dimensions as well retains ROI, zoom, and viewing center. Other cases use normal initialization. Visited files remember their frame during this process. The current file closes before the selected one opens; a blocked close stops the switch. An open failure keeps the list and reports the error without skipping ahead. Restore defaults applies immediately and closes Settings, resetting panel dimensions while retaining the image, list, and module visibility."
+      }
+    ]
+  },
+  "zh-TW": {
+    "title": "檔案清單、工作階段與畫布操作",
+    "summary": "建立檔案範圍，以同一組參數切換檢視，並區分清單選取、目前文件與已儲存的配置。",
+    "readingTime": "約 8 分鐘",
+    "blocks": [
+      {
+        "id": "entry",
+        "title": "檔案清單：建立檢視範圍",
+        "text": "開啟對話框可多選檔案，自動顯示清單並開啟首項。參數欄開關旁的清單按鈕也可在單檔或空視窗中展開清單。“所有檔案”接受其它副檔名及無副檔名檔案，格式仍由 RAW 參數解釋。拖入清單只附加於末尾，不自動開啟或排序；資料夾會被忽略，不遞迴展開。"
+      },
+      {
+        "id": "selection",
+        "title": "選取、開啟與清理",
+        "text": "每列顯示檔名，停留可看完整路徑。按一下選取、按兩下或 Enter 開啟；Ctrl 多選、Shift 選取範圍、Ctrl+Shift 附加範圍。排序以升冪/降冪文字表示方向，只在主動選擇時執行。右鍵移除或清空只移除清單引用，不刪除磁碟檔案，也不關閉目前影像；關閉影像也不清空清單。 清單獲得焦點時，方向鍵與 Home/End 導覽，Ctrl+A 全選，Delete 從清單移除。"
+      },
+      {
+        "id": "layout",
+        "title": "停靠、分欄與配置保存",
+        "text": "透過設定或拖曳標題，獨立停靠於參數欄同側、對側或影像區域下方；參數、清單、統計分別開關。顯示方式提供單欄/多欄，移到底部預設多欄、側邊預設單欄。多欄先向下填滿再向右延續，依各欄最長檔名定寬，可拖動邊界，按兩下還原自動寬度。位置、方式、面板尺寸會保存；項目、選取、排序結果與手動欄寬不跨程序保存。"
+      },
+      {
+        "id": "parameters",
+        "title": "共用參數、切換失敗與預設值",
+        "text": "切換使用目前 RAW 描述符、處理設定與可用顯示模式。位深相同時保留 EV 與黑白點；尺寸也相同時保留 ROI、縮放與觀察中心，其它情況依正常規則初始化。已查看檔案在程序內記住影格。先關閉目前檔案再開啟選定項目；關閉受阻即停止，開啟失敗則保留清單並報錯，不自動跳項。還原預設設定立即生效並關閉彈窗，重設面板尺寸，保留影像、清單和模組顯隱。"
+      }
+    ]
+  },
+  "ja": {
+    "title": "ファイル一覧、セッションとキャンバス操作",
+    "summary": "一覧の範囲を作り、共通パラメーターで切り替え、選択・現在の document・保存される配置を区別します。",
+    "readingTime": "約 8 分",
+    "blocks": [
+      {
+        "id": "entry",
+        "title": "ファイル一覧と表示範囲",
+        "text": "開くダイアログで複数選択すると一覧を表示し先頭を開きます。パラメーターパネル切替の隣の一覧ボタンは単一ファイルや空のウィンドウでも使えます。「すべてのファイル」は任意の拡張子や拡張子なしを扱い、形式は RAW パラメーターで決まります。一覧へのドロップは末尾追加のみで自動表示・並べ替えはせず、ディレクトリは無視し、再帰展開しません。"
+      },
+      {
+        "id": "selection",
+        "title": "選択・表示・除去",
+        "text": "各行はファイル名、ホバーは完全パスを表示します。クリックで選択し、ダブルクリックまたは Enter で開きます。Ctrl で複数選択、Shift で範囲、Ctrl+Shift で範囲追加です。昇順/降順の並べ替えは明示操作時だけ実行します。除去や全消去は一覧の参照だけを消し、ディスク上のファイルや現在の画像は保持します。画像を閉じても一覧は残ります。 一覧にフォーカスがある場合、矢印キーと Home/End で移動、Ctrl+A で全選択、Delete で一覧から除去します。"
+      },
+      {
+        "id": "layout",
+        "title": "配置・列・保存",
+        "text": "設定またはタイトルのドラッグでパラメーターと同じ側、反対側、画像領域の下に配置し、各パネルは独立して開閉します。単一列/複数列を選べ、下へ移すと複数列、側へ移すと単一列になります。列は上から下へ埋めて右に続き、各列の最長名に幅を合わせます。境界をドラッグで変更、ダブルクリックで再適合します。位置・表示形式・パネル寸法は保存し、項目・選択・順序・手動列幅は終了時に破棄します。"
+      },
+      {
+        "id": "parameters",
+        "title": "共通設定・失敗・既定値",
+        "text": "切替では現在の RAW descriptor、処理、対応する表示モードを使います。同じビット深度なら EV と黒白点を保ち、寸法も同じなら ROI・倍率・表示中心を保ちます。それ以外は通常の初期化に従います。表示済みファイルの frame はプロセス内で記憶します。現在のファイルを閉じてから対象を開き、閉じられなければ停止します。開けない場合は一覧を残してエラーを示し、自動で次へ進みません。既定値の復元は即時適用して設定を閉じ、画像・一覧・各表示状態を残したままパネル寸法を戻します。"
+      }
+    ]
+  },
+  "es": {
+    "title": "Lista, sesiones y controles del lienzo",
+    "summary": "Cree una lista, cambie con parámetros compartidos y distinga selección, documento activo y disposición guardada.",
+    "readingTime": "Unos 8 min",
+    "blocks": [
+      {
+        "id": "entry",
+        "title": "Lista y alcance de visualización",
+        "text": "Seleccione varios archivos en Abrir para mostrar la lista y abrir el primero. El botón junto al conmutador del panel de parámetros también sirve con un archivo o una ventana vacía. Todos los archivos admite otras extensiones y archivos sin extensión; el formato lo definen los parámetros RAW. Soltar en la lista solo añade al final, sin abrir ni ordenar; se ignoran los directorios, sin expansión recursiva."
+      },
+      {
+        "id": "selection",
+        "title": "Seleccionar, abrir y quitar",
+        "text": "Cada fila muestra el nombre y al pasar el puntero la ruta completa. Un clic selecciona; doble clic o Enter abre. Ctrl alterna selección, Shift selecciona un rango y Ctrl+Shift añade un rango. La dirección de orden se indica con texto ascendente/descendente y solo se ordena al solicitarlo. Quitar y Vaciar eliminan referencias, sin borrar archivos ni cerrar la imagen. Cerrar la imagen tampoco vacía la lista. Con el foco en la lista, las flechas y Home/End navegan, Ctrl+A selecciona todo y Delete quita referencias."
+      },
+      {
+        "id": "layout",
+        "title": "Acoplamiento, columnas y preferencias",
+        "text": "Use Ajustes o arrastre el título para colocar la lista al lado de parámetros, en el lado opuesto o debajo de la imagen. Parámetros, lista y estadísticas se muestran por separado. Elija una o varias columnas; al mover abajo se usan varias y al mover a un lado una. Cada columna se llena de arriba abajo y continúa a la derecha, con ancho inicial para su nombre más largo. Arrastre el borde o haga doble clic para reajustar. Se guardan ubicación, modo y dimensiones; no se guardan entradas, selección, orden ni anchos manuales al salir."
+      },
+      {
+        "id": "parameters",
+        "title": "Parámetros, fallos y valores iniciales",
+        "text": "El cambio usa el descriptor RAW actual, el procesamiento y un modo compatible. Con igual profundidad conserva EV y puntos negro/blanco; si también coinciden las dimensiones, conserva ROI, zoom y centro. Otros casos siguen la inicialización normal. Los archivos visitados recuerdan su frame en este proceso. Se cierra el actual antes de abrir el seleccionado; si el cierre está bloqueado se detiene. Un fallo conserva la lista y muestra el error sin saltar al siguiente. Restaurar aplica de inmediato, cierra Ajustes y restablece tamaños sin vaciar imagen/lista ni cambiar la visibilidad de módulos."
+      }
+    ]
+  },
+  "fr": {
+    "title": "Liste, sessions et commandes du canevas",
+    "summary": "Définissez une liste, parcourez-la avec les mêmes paramètres et distinguez sélection, document actif et disposition mémorisée.",
+    "readingTime": "Environ 8 min",
+    "blocks": [
+      {
+        "id": "entry",
+        "title": "Liste et périmètre de consultation",
+        "text": "Sélectionnez plusieurs fichiers dans Ouvrir pour afficher la liste et ouvrir le premier. Le bouton voisin du panneau de paramètres fonctionne aussi avec un seul fichier ou une fenêtre vide. Tous les fichiers accepte les autres extensions et les fichiers sans extension ; les paramètres RAW définissent le format. Un dépôt dans la liste ajoute à la fin sans ouvrir ni trier. Les dossiers sont ignorés, sans parcours récursif."
+      },
+      {
+        "id": "selection",
+        "title": "Sélection, ouverture et retrait",
+        "text": "Chaque ligne affiche le nom ; le survol montre le chemin complet. Un clic sélectionne, un double clic ou Entrée ouvre. Ctrl alterne la sélection, Maj choisit une plage et Ctrl+Maj ajoute une plage. Le sens du tri est écrit en toutes lettres et le tri est une action explicite. Retirer ou Vider supprime les références, sans effacer les fichiers ni fermer l’image ; fermer l’image ne vide pas la liste. Lorsque la liste a le focus, les flèches et Home/End naviguent, Ctrl+A sélectionne tout et Suppr retire les références."
+      },
+      {
+        "id": "layout",
+        "title": "Ancrage, colonnes et préférences",
+        "text": "Utilisez les paramètres ou faites glisser le titre pour placer la liste du côté des paramètres, en face ou sous l’image. Paramètres, liste et statistiques ont une visibilité indépendante. Choisissez une ou plusieurs colonnes ; déplacer en bas choisit plusieurs colonnes, sur un côté une seule. Une colonne se remplit verticalement puis continue à droite et s’ajuste initialement à son nom le plus long. Faites glisser la limite ou double-cliquez pour réajuster. Position, mode et dimensions sont mémorisés ; entrées, sélection, ordre et largeurs manuelles ne survivent pas à la fermeture."
+      },
+      {
+        "id": "parameters",
+        "title": "Paramètres partagés, erreurs et valeurs par défaut",
+        "text": "Le changement utilise le descripteur RAW actuel, le traitement et un mode compatible. Une profondeur identique conserve EV et niveaux noir/blanc ; si les dimensions correspondent aussi, ROI, zoom et centre sont conservés. Sinon, les règles normales d’initialisation s’appliquent. Les fichiers visités mémorisent leur frame dans le processus. Le fichier actif est fermé avant l’ouverture ; un blocage arrête le changement. Un échec conserve la liste et affiche une erreur sans passer au suivant. Rétablir applique immédiatement et ferme les paramètres, remet les dimensions par défaut et conserve image, liste et visibilité des modules."
+      }
+    ]
+  },
+  "de": {
+    "title": "Dateiliste, Sitzungen und Canvas",
+    "summary": "Dateibereich festlegen, mit gemeinsamen Parametern wechseln und Auswahl, aktives Dokument und gespeichertes Layout unterscheiden.",
+    "readingTime": "Ca. 8 Min.",
+    "blocks": [
+      {
+        "id": "entry",
+        "title": "Dateiliste und Anzeigebereich",
+        "text": "Mehrere Dateien im Öffnen-Dialog zeigen die Liste und öffnen den ersten Eintrag. Die Schaltfläche neben dem Parameterpanel-Schalter funktioniert auch bei einer Datei oder einem leeren Fenster. Alle Dateien erlaubt beliebige oder fehlende Erweiterungen; das Format bestimmen weiterhin RAW-Parameter. Ablegen in der Liste hängt nur an, ohne zu öffnen oder zu sortieren. Verzeichnisse werden ignoriert und nicht rekursiv aufgelöst."
+      },
+      {
+        "id": "selection",
+        "title": "Auswählen, öffnen und entfernen",
+        "text": "Jede Zeile zeigt den Namen, beim Überfahren den vollständigen Pfad. Klick wählt, Doppelklick oder Enter öffnet. Strg schaltet Auswahl um, Umschalt wählt einen Bereich und Strg+Umschalt ergänzt ihn. Sortierrichtungen werden ausgeschrieben und nur ausdrücklich angewendet. Entfernen und Leeren löschen nur Verweise, keine Dateien, und lassen das Bild offen. Auch Schließen des Bildes leert die Liste nicht. Bei Listenfokus navigieren Pfeile und Home/End; Strg+A wählt alle, Entf entfernt Verweise."
+      },
+      {
+        "id": "layout",
+        "title": "Andocken, Spalten und Speicherung",
+        "text": "Einstellungen oder Ziehen des Titels platziert die Liste auf der Parameterseite, gegenüber oder unter dem Bild. Parameter, Liste und Statistik sind unabhängig sichtbar. Eine oder mehrere Spalten sind wählbar; nach unten verschieben wählt mehrere, zur Seite eine. Spalten werden von oben nach unten gefüllt und rechts fortgesetzt, zunächst passend zum jeweils längsten Namen. Grenzen ziehen oder zum Anpassen doppelklicken. Position, Modus und Bereichsgrößen werden gespeichert; Einträge, Auswahl, Reihenfolge und manuelle Spaltenbreiten nicht über das Prozessende hinaus."
+      },
+      {
+        "id": "parameters",
+        "title": "Gemeinsame Parameter, Fehler und Standards",
+        "text": "Wechsel verwenden den aktuellen RAW-Descriptor, die Verarbeitung und einen unterstützten Modus. Gleiche Bittiefe behält EV und Schwarz-/Weißpunkte; passen auch die Abmessungen, bleiben ROI, Zoom und Bildmitte erhalten. Sonst gelten die normalen Initialisierungsregeln. Besuchte Dateien merken sich ihren Frame im Prozess. Zuerst wird die aktuelle Datei geschlossen; ein blockiertes Schließen stoppt den Wechsel. Fehler behalten die Liste und melden sich ohne automatisches Überspringen. Zurücksetzen gilt sofort und schließt die Einstellungen, setzt Bereichsgrößen zurück und behält Bild, Liste und Modulsichtbarkeit."
+      }
+    ]
+  }
+};
+
 const MANUAL_UPDATE_NOTES: Readonly<Record<ResolvedLocale, string>> = {
   "zh-CN": "当前开发版在关于页左下提供“检查更新”。只有点击才后台读取 GitHub Latest 的重定向响应头，不使用 GitHub API 或解析发布 HTML；启动、打开 RAW 和打开关于都不自动检查。关闭关于后检查继续，重新打开保留检查中或最终结果，仅在当前进程有效。网络超时会结束检查，不阻塞图像操作；发现适配发布包后由用户点击、交给默认浏览器下载。",
   "en": "The current development build provides Check for updates at the bottom left of About. Only a click starts a background check of GitHub Latest redirect headers; it uses neither the GitHub API nor release HTML parsing. Startup, RAW opening and About opening do not check automatically. Closing About leaves the request running, and reopening retains its pending or completed state for this process only. Network deadlines end stalled checks without blocking image work. A confirmed compatible package opens in the default browser only when clicked.",
@@ -722,7 +914,9 @@ export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
         : section.id === "rendering" ? CAPTURE_LIFECYCLE_NOTES[locale] : "";
       const paragraphs = [note, IMPLEMENTATION_DETAILS[locale][section.id],
         section.id === "workflow" ? MANUAL_UPDATE_NOTES[locale] : ""].filter(Boolean);
-      return paragraphs.length ? { ...section, body: `<div class="help-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>${section.body}` } : section;
+      const guide = section.id === "workflow" ? FILE_LIST_GUIDE[locale] : null;
+      const fileList = guide ? `<div data-help-file-list>${guide.blocks.map((block) => `<div class="help-prose" data-file-list-topic="${block.id}"><h3>${block.title}</h3><p>${block.text}</p></div>`).join("")}</div>` : "";
+      return paragraphs.length || guide ? { ...section, ...(guide ? { title: guide.title, summary: guide.summary, readingTime: guide.readingTime } : {}), body: `<div class="help-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>${section.body}${fileList}` } : section;
     }) };
   };
   if (locale === "zh-CN") return withCli({ groups: HELP_GROUPS, sections: HELP_SECTIONS, ui: ZH_CN_UI });
