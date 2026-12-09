@@ -28,9 +28,9 @@ test("statistics view defaults keep charts and presentation heights independent"
   const state = stateModule.defaultStatisticsViewState();
   assert.deepEqual(state.charts.histogram, { visibleGroups: null, xRange: null, yRange: null });
   assert.notEqual(state.charts.histogram, state.charts.row);
-  assert.equal(state.heights.bottom.histogram, 280);
-  assert.equal(state.heights.side.row, 310);
-  assert.equal(state.heights.detached.column, 330);
+  assert.equal(state.heights.bottom.histogram, 220);
+  assert.equal(state.heights.side.row, 220);
+  assert.equal(state.heights.detached.column, 240);
 });
 
 test("automatic ranges clamp to the domain and collapse a full-domain range to auto", () => {
@@ -81,7 +81,7 @@ test("persisted statistics view state is sanitized and reset only affects the ac
   state.heights.side.row = 520;
   stateModule.resetStatisticsViewState(state, "bottom");
   assert.deepEqual(state.charts.row, { visibleGroups: null, xRange: null, yRange: null });
-  assert.equal(state.heights.bottom.row, 280);
+  assert.equal(state.heights.bottom.row, 220);
   assert.equal(state.heights.side.row, 520);
 
   stateModule.saveStatisticsViewState(state);

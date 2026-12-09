@@ -20,9 +20,9 @@ export interface StatisticsViewState {
 const STORAGE_KEY = "eraw.statisticsView.v1";
 export const STATISTICS_CHART_KEYS: StatisticsChartKey[] = ["histogram", "row", "column"];
 export const DEFAULT_STATISTICS_CHART_HEIGHT: Record<StatisticsLayout, number> = {
-  bottom: 280,
-  side: 310,
-  detached: 330,
+  bottom: 220,
+  side: 220,
+  detached: 240,
 };
 
 function defaultChartState(): StatisticsChartViewState {

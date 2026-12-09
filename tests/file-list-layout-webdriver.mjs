@@ -190,6 +190,9 @@ try {
   await waitFor(async()=>{try{await request("GET","/status");return true}catch{return false}}, "driver");
   await startSession();
   await request("POST", `/session/${session}/window/rect`, {width:1440,height:900});
+  assert.equal(await execute('return Boolean(document.querySelector("#file-list-panel").closest("#file-list-bottom"))'), true);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
+  await dock("opposite");
   await fileListToolbarTypography();
   assert.equal(await execute('return document.querySelector("#open-button").nextElementSibling.id'), "export-control");
   assert.equal(await execute('return document.querySelector("#file-list-button").previousElementSibling.id'), "panel-button");
@@ -201,6 +204,7 @@ try {
   assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), true);
   await execute('document.querySelector("#panel-button").click()');
   await openStatistics();
+  for (const height of await execute('return Array.from(document.querySelectorAll("#statistics-panel .statistics-chart"),chart=>chart.getBoundingClientRect().height)')) near(height,220);
   await statisticsToolbarTypography();
   await screenshot("three-independent-panels.png");
   await execute('document.querySelector("#file-list-button").click()');
@@ -297,10 +301,11 @@ try {
   assert.equal(await execute('document.querySelector("#settings-button").click();document.querySelector("#reset-settings").click();return document.querySelector("#settings-dialog").open'), false);
   sizes = await dimensions();
   near(sizes.parameters.width,324);
-  near(sizes.files.width,280);
+  near(sizes.bottom.height,190);
+  await assertBottomBounds();
   near(sizes.statistics.height,330);
-  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
-  assert.equal(await execute('return document.querySelector("#file-list-side").dataset.dock'), "opposite");
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
+  assert.equal(await execute('return Boolean(document.querySelector("#file-list-panel").closest("#file-list-bottom"))'), true);
   assert.deepEqual(await execute('return {file:document.querySelector("#file-status").textContent,count:document.querySelectorAll(".file-list-row").length}'), before);
   const preferences = await execute('return {width:JSON.parse(localStorage.getItem("eraw.appSettings.v1.sidebarWidth")),files:JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListWidth")),height:JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListHeight")),statistics:JSON.parse(localStorage.getItem("eraw.statisticsPresentation.v1"))}');
   assert.equal(preferences.width,324);
@@ -313,9 +318,9 @@ try {
   await screenshot("restored-default-dimensions.png");
   await restart([]);
   await execute('document.querySelector("#file-list-button").click()');
-  assert.equal(await execute('return document.querySelector("#file-list-side").dataset.dock'), "opposite");
-  near((await dimensions()).files.width,280);
-  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  assert.equal(await execute('return Boolean(document.querySelector("#file-list-panel").closest("#file-list-bottom"))'), true);
+  near((await dimensions()).bottom.height,190);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
   console.log("Layout: button placement, independent visibility, statistics toolbar at minimum width in seven languages/three font sizes, content-sized paired selects at normal sidebar width, native view select, bounded bottom width, full-height sidebars, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
 } catch(error) {

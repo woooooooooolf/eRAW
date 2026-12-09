@@ -43,6 +43,8 @@ test("legacy settings gain new presentation defaults without losing valid values
   assert.equal(parsed.language, "fr");
   assert.equal(parsed.sidebarWidth, 412);
   assert.equal(parsed.openView, "actual");
+  assert.equal(parsed.fileListDock, "bottom");
+  assert.equal(parsed.fileListViewMode, "columns");
   assert.equal(parsed.pixelGridColor, "#8ecde4");
   assert.equal(parsed.missingPixelPattern, "darkCheckerboard");
   assert.equal(parsed.missingPixelColor, "#808080");
@@ -96,6 +98,7 @@ test("file-list legacy docking migrates without enabling statistics", () => {
 
 test("file-list mode defaults follow position and explicit saved choices survive", () => {
   assert.equal(settings.parseAppSettings({ fileListDock: "bottom" }).fileListViewMode, "columns");
+  assert.equal(settings.parseAppSettings({ fileListDock: "opposite" }).fileListViewMode, "single");
   const saved = settings.parseAppSettings({ fileListDock: "bottom", fileListViewMode: "single", fileListWidth: 376.6, fileListHeight: 240 });
   assert.equal(saved.fileListDock, "bottom");
   assert.equal(saved.fileListViewMode, "single");

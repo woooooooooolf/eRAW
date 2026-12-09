@@ -11,7 +11,7 @@ interface DockOptions {
 
 /** Owns only file-list containers; parameter/statistics visibility stays independent. */
 export class FileListDock {
-  location: FileListDockLocation = "opposite";
+  location: FileListDockLocation = "bottom";
   visible = false;
   private readonly workspace: HTMLElement;
   private readonly canvas: HTMLElement;
