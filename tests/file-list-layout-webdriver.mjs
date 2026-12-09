@@ -65,7 +65,8 @@ async function dock(location) {
   await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-file-list-dock").value=arguments[0];document.querySelector("#confirm-settings").click()', [location]);
 }
 async function view(mode) {
-  await execute('document.querySelector("#file-list-view-button").click(); document.querySelector(`#file-list-view-menu [data-view-mode="${arguments[0]}"]`).click()', [mode]);
+  await execute('const select=document.querySelector("#file-list-view");select.value=arguments[0];select.dispatchEvent(new Event("change",{bubbles:true}))', [mode]);
+  assert.equal(await execute('return document.querySelector("#file-list-view").value'), mode);
 }
 async function dimensions() {
   return execute('const size=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {width:r.width,height:r.height}};return {parameters:size(".sidebar"),files:size("#file-list-side"),statistics:size("#statistics-dock"),bottom:size("#file-list-bottom")}');
@@ -94,8 +95,36 @@ async function resizeFileColumn(index, delta) {
 async function openStatistics() {
   await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"i",ctrlKey:true,bubbles:true}))');
   await waitFor(() => execute('return !document.querySelector("#statistics-dock").hidden && document.querySelectorAll("#statistics-panel canvas").length >= 3'), "statistics charts");
+  if (!await execute('return document.querySelector(".app-shell").classList.contains("statistics-dock-side")')) {
+    await execute('document.querySelector("#statistics-panel [data-stat-action=toggleDockPlacement]").click()');
+  }
 }
 function near(actual, expected) { assert.ok(Math.abs(actual-expected)<2, `${actual} should be ${expected}`); }
+async function bottomBounds() {
+  return execute('const bounds=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};const shell=document.querySelector(".app-shell");return {workspace:bounds(".workspace"),image:bounds(".canvas-stage"),bottom:bounds("#file-list-bottom"),parameters:bounds(".sidebar"),statistics:bounds("#statistics-dock"),parametersHidden:shell.classList.contains("panel-hidden"),statisticsHidden:document.querySelector("#statistics-dock").hidden,statisticsSide:shell.classList.contains("statistics-dock-side")}');
+}
+async function assertBottomBounds() {
+  const sizes=await bottomBounds();
+  near(sizes.bottom.left,sizes.image.left);
+  near(sizes.bottom.right,sizes.image.right);
+  near(sizes.bottom.top,sizes.image.bottom);
+  assert.ok(sizes.image.height>0, "image remains visible");
+  assert.ok(sizes.bottom.bottom<=sizes.workspace.bottom+1);
+  if (!sizes.parametersHidden) {
+    near(sizes.parameters.top,sizes.workspace.top);
+    near(sizes.parameters.bottom,sizes.workspace.bottom);
+    assert.ok(sizes.bottom.left>=sizes.parameters.right-1 || sizes.bottom.right<=sizes.parameters.left+1);
+  }
+  if (!sizes.statisticsHidden) {
+    if (sizes.statisticsSide) {
+      near(sizes.statistics.top,sizes.workspace.top);
+      near(sizes.statistics.bottom,sizes.workspace.bottom);
+      assert.ok(sizes.bottom.left>=sizes.statistics.right-1 || sizes.bottom.right<=sizes.statistics.left+1);
+    } else near(sizes.bottom.bottom,sizes.statistics.top);
+  }
+  return sizes;
+}
+
 try {
   await waitFor(async()=>{try{await request("GET","/status");return true}catch{return false}}, "driver");
   await startSession();
@@ -119,7 +148,31 @@ try {
   assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), false);
   await dock("bottom");
   assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
-  assert.equal(await execute('return document.querySelector("#file-list-view-button").previousElementSibling.tagName'), "SELECT");
+  assert.equal(await execute('const view=document.querySelector("#file-list-view");return view.tagName==="SELECT"&&view.previousElementSibling.tagName==="SELECT"'), true);
+  assert.equal(await execute('return document.querySelector("#file-list-view").value'), "columns");
+  const wideBottom=await assertBottomBounds();
+  await openStatistics();
+  let center=await assertBottomBounds();
+  assert.ok(center.bottom.width<wideBottom.bottom.width-300);
+  await resizeStatistics(-48,0);
+  await waitFor(async()=>(await bottomBounds()).bottom.width<center.bottom.width-45, "bottom follows statistics width");
+  await assertBottomBounds();
+  await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-sidebar-position").value="right";document.querySelector("#confirm-settings").click()');
+  center=await assertBottomBounds();
+  await screenshot("bottom-between-right-parameters-and-left-statistics.png");
+  await execute('document.querySelector("#panel-button").click()');
+  await waitFor(async()=>(await bottomBounds()).bottom.width>center.bottom.width+300, "bottom follows hidden parameters");
+  await assertBottomBounds();
+  await execute('document.querySelector("#panel-button").click()');
+  await waitFor(async()=>Math.abs((await bottomBounds()).bottom.width-center.bottom.width)<2, "bottom follows shown parameters");
+  await request("POST", `/session/${session}/window/rect`, {width:960,height:640});
+  await waitFor(() => execute('return !document.querySelector(".app-shell").classList.contains("statistics-dock-side")'), "narrow statistics fallback");
+  const narrow=await assertBottomBounds();
+  near(narrow.statistics.height,Math.min(330,Math.max(210,narrow.workspace.height-narrow.bottom.height-160)));
+  await screenshot("bottom-with-statistics-at-minimum-window.png");
+  await request("POST", `/session/${session}/window/rect`, {width:1440,height:900});
+  await execute('document.querySelector("#statistics-panel [data-stat-action=close]").click();document.querySelector("#settings-button").click();document.querySelector("#setting-sidebar-position").value="left";document.querySelector("#confirm-settings").click()');
+  await assertBottomBounds();
   await waitFor(() => execute('return document.querySelectorAll(".file-list-column").length > 1'), "column-first layout");
   assert.equal(await execute('const columns=document.querySelectorAll(".file-list-column");const rows=columns[0].querySelectorAll(".file-list-row");const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect(),next=columns[1].querySelector(".file-list-row").getBoundingClientRect();return b.top>a.top&&Math.abs(a.left-b.left)<2&&Math.abs(next.top-a.top)<2&&next.left>a.left'), true);
   assert.equal(await execute('const list=document.querySelector(".file-list-items"),column=list.querySelector(".file-list-column"),rows=column.querySelectorAll(".file-list-row");return rows.length===Math.max(1,Math.floor(list.clientHeight/rows[0].getBoundingClientRect().height))'), true);
@@ -133,7 +186,8 @@ try {
   for (const size of ["standard","large","extraLarge"]) {
     await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value=arguments[0];document.querySelector("#confirm-settings").click()', [size]);
     await waitFor(() => execute('const select=document.querySelector(".file-list-toolbar select"),style=getComputedStyle(select);const lineHeight=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.4;return select.getBoundingClientRect().height>=lineHeight+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+2'), `sort text height ${size}`);
-    assert.ok(await execute('return document.querySelector(".file-list-toolbar select").getBoundingClientRect().width<=240'));
+    assert.ok(await execute('return Array.from(document.querySelectorAll(".file-list-toolbar select")).every(select=>select.getBoundingClientRect().width<=240)'));
+    assert.equal(await execute('const controls=Array.from(document.querySelectorAll(".file-list-toolbar select"));return controls.length===2&&controls.every(select=>Math.abs(select.getBoundingClientRect().height-controls[0].getBoundingClientRect().height)<1&&Math.abs(select.getBoundingClientRect().width-controls[0].getBoundingClientRect().width)<1)'), true);
     assert.equal(await execute('return parseFloat(getComputedStyle(document.querySelector(".file-list-toolbar select")).fontSize)'), {standard:13,large:15,extraLarge:17}[size]);
     await waitFor(() => execute('return Array.from(document.querySelectorAll(".file-list-name")).every(name=>name.scrollWidth<=name.clientWidth+1)'), `automatic widths ${size}`);
   }
@@ -195,7 +249,7 @@ try {
   near((await dimensions()).files.width,280);
   assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
-  console.log("Layout: button placement, independent visibility, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
+  console.log("Layout: button placement, independent visibility, native view select, bounded bottom width, full-height sidebars, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
 } catch(error) {
   if(session) {try {await screenshot("layout-failure.png")}catch{}}
   throw error;

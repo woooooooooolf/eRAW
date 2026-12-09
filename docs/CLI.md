@@ -192,7 +192,7 @@ The file-list button is available even without an image. Click selects a row,
 double-click opens it, Ctrl/Shift extend selection, and the context menu removes
 selected references. Clearing/removing entries does not delete files or close the
 active image. Explorer drops append at the end and do not auto-sort. The list docks independently on either side of the parameters or at the bottom
-using Settings or its title. It never opens statistics. The view button selects
+using Settings or its title. It never opens statistics. The view dropdown selects
 single or multiple columns; moving to the bottom defaults to multiple columns,
 and moving to a side defaults to a single column. The saved explicit view survives
 restart. Entries, selection and ordering are not persisted; dock location, view

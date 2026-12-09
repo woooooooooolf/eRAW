@@ -15,12 +15,14 @@ export class FileListDock {
   visible = false;
   private readonly workspace: HTMLElement;
   private readonly canvas: HTMLElement;
+  private readonly imageWorkspace: HTMLElement;
   private readonly side = document.createElement("section");
   private readonly bottom = document.createElement("section");
 
   constructor(private readonly shell: HTMLElement, readonly panel: FileListPanel, private readonly options: DockOptions) {
     this.workspace = shell.querySelector<HTMLElement>(".workspace")!;
     this.canvas = shell.querySelector<HTMLElement>(".canvas-area")!;
+    this.imageWorkspace = shell.querySelector<HTMLElement>(".image-workspace")!;
     this.side.id = "file-list-side";
     this.side.className = "file-list-side";
     this.bottom.id = "file-list-bottom";
@@ -36,7 +38,7 @@ export class FileListDock {
     }
     this.side.append(sideResizer);
     this.bottom.append(bottomResizer);
-    shell.insertBefore(this.bottom, shell.querySelector(".statusbar"));
+    this.imageWorkspace.append(this.bottom);
     this.bindResize(sideResizer, true);
     this.bindResize(bottomResizer, false);
     this.bindDrag(panel.root.querySelector<HTMLElement>(".file-list-heading")!);
@@ -49,6 +51,7 @@ export class FileListDock {
   isAttachedAt(location: FileListDockLocation): boolean { return this.visible && this.location === location; }
   isActiveAt(location: FileListDockLocation): boolean { return this.isAttachedAt(location); }
   occupiedWidth(): number { return this.visible && this.location !== "bottom" ? this.side.getBoundingClientRect().width : 0; }
+  occupiedHeight(): number { return this.isActiveAt("bottom") ? this.bottom.getBoundingClientRect().height : 0; }
   show(): void { this.visible = true; this.render(); }
   hide(): void { this.visible = false; this.panel.closeMenu(); this.render(); }
   toggle(): void { this.visible ? this.hide() : this.show(); }
@@ -77,7 +80,6 @@ export class FileListDock {
   setHeight(height: number, notify = true): void {
     const value = Math.round(Math.max(96, Math.min(window.innerHeight * 0.45, height)));
     this.bottom.style.height = `${value}px`;
-    this.shell.style.setProperty("--file-list-bottom-height", `${value}px`);
     this.bottom.querySelector("[role=separator]")?.setAttribute("aria-valuenow", String(value));
     if (notify) this.options.onChange();
   }
@@ -142,7 +144,6 @@ export class FileListDock {
     this.side.hidden = !this.visible || this.location === "bottom";
     this.bottom.hidden = !this.visible || this.location !== "bottom";
     this.panel.root.hidden = !this.visible;
-    this.shell.classList.toggle("file-list-bottom-open", this.isActiveAt("bottom"));
     if (notify) this.options.onChange();
   }
 

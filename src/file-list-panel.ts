@@ -22,9 +22,7 @@ export class FileListPanel {
   private readonly sort = document.createElement("select");
   private readonly menu = document.createElement("div");
   private readonly remove = document.createElement("button");
-  private readonly viewButton = document.createElement("button");
-  private readonly viewMenu = document.createElement("div");
-  private readonly viewOptions = [document.createElement("button"), document.createElement("button")];
+  private readonly view = document.createElement("select");
   private viewMode: FileListViewMode = "single";
   private currentPath: string | null = null;
   private openingPath: string | null = null;
@@ -42,13 +40,8 @@ export class FileListPanel {
     header.append(this.title, actions);
     const toolbar = document.createElement("div");
     toolbar.className = "file-list-toolbar";
-    this.viewButton.id = "file-list-view-button";
-    this.viewButton.type = "button";
-    this.viewButton.className = "file-list-view-button";
-    this.viewButton.setAttribute("aria-haspopup", "menu");
-    this.viewButton.setAttribute("aria-expanded", "false");
-    this.viewButton.setAttribute("aria-controls", "file-list-view-menu");
-    toolbar.append(this.sort, this.viewButton, this.count);
+    this.view.id = "file-list-view";
+    toolbar.append(this.sort, this.view, this.count);
     this.list.className = "file-list-items";
     this.list.tabIndex = 0;
     this.list.setAttribute("role", "listbox");
@@ -61,38 +54,8 @@ export class FileListPanel {
     this.remove.type = "button";
     this.remove.setAttribute("role", "menuitem");
     this.menu.append(this.remove);
-    this.viewMenu.id = "file-list-view-menu";
-    this.viewMenu.className = "file-list-menu file-list-view-menu";
-    this.viewMenu.hidden = true;
-    this.viewMenu.setAttribute("role", "menu");
-    for (const [index, mode] of (["single", "columns"] as const).entries()) {
-      const button = this.viewOptions[index];
-      button.type = "button";
-      button.dataset.viewMode = mode;
-      button.setAttribute("role", "menuitemradio");
-      button.addEventListener("click", () => { this.setViewMode(mode, true); this.viewButton.focus(); });
-      this.viewMenu.append(button);
-    }
-    document.body.append(this.menu, this.viewMenu);
-    this.viewButton.addEventListener("click", () => {
-      const wasOpen = !this.viewMenu.hidden;
-      this.closeMenu();
-      if (wasOpen) return;
-      const bounds = this.viewButton.getBoundingClientRect();
-      this.viewMenu.style.left = `${Math.max(4, Math.min(bounds.left, window.innerWidth - 240))}px`;
-      this.viewMenu.style.top = `${Math.min(bounds.bottom + 4, window.innerHeight - 92)}px`;
-      this.viewMenu.hidden = false;
-      this.viewButton.setAttribute("aria-expanded", "true");
-      this.viewOptions[this.viewMode === "single" ? 0 : 1].focus();
-    });
-    this.viewMenu.addEventListener("keydown", event => {
-      if (event.key === "Escape") { event.preventDefault(); event.stopPropagation(); this.closeMenu(); this.viewButton.focus(); }
-      else if (["ArrowUp", "ArrowDown", "Home", "End"].includes(event.key)) {
-        event.preventDefault();
-        const index = event.key === "Home" ? 0 : event.key === "End" ? 1 : document.activeElement === this.viewOptions[0] ? 1 : 0;
-        this.viewOptions[index].focus();
-      }
-    });
+    document.body.append(this.menu);
+    this.view.addEventListener("change", () => this.setViewMode(this.view.value === "columns" ? "columns" : "single", true));
     this.clear.addEventListener("click", () => { this.model.clear(); this.closeMenu(); this.render(); });
     this.close.addEventListener("click", () => this.options.onClose());
     this.remove.addEventListener("click", () => { this.model.remove(new Set(this.model.selected)); this.closeMenu(); this.render(); this.list.focus(); });
@@ -136,10 +99,6 @@ export class FileListPanel {
     document.addEventListener("pointerdown", event => {
       if (!(event.target instanceof Node)) { this.closeMenu(); return; }
       if (!this.menu.contains(event.target)) this.menu.hidden = true;
-      if (!this.viewMenu.contains(event.target) && !this.viewButton.contains(event.target)) {
-        this.viewMenu.hidden = true;
-        this.viewButton.setAttribute("aria-expanded", "false");
-      }
     });
     window.addEventListener("blur", () => this.closeMenu());
     this.localize();
@@ -166,31 +125,22 @@ export class FileListPanel {
   setOpeningPath(path: string | null): void { this.openingPath = path; this.render(); }
   resetColumnWidths(): void { this.columns.resetWidths(); }
   setDropHighlight(active: boolean): void { this.root.classList.toggle("file-list-drop-target", active); }
-  closeMenu(): void {
-    this.menu.hidden = this.viewMenu.hidden = true;
-    this.viewButton.setAttribute("aria-expanded", "false");
-  }
+  closeMenu(): void { this.menu.hidden = true; }
 
   setViewMode(mode: FileListViewMode, notify = false): void {
     const changed = mode !== this.viewMode;
     this.viewMode = mode;
     this.root.dataset.viewMode = mode;
     this.columns.setEnabled(mode === "columns");
-    this.updateViewButton();
+    this.updateViewSelect();
     this.closeMenu();
     if (changed && notify) this.options.onViewModeChange(mode);
   }
 
-  private updateViewButton(): void {
-    this.viewButton.title = `${t("fileList.viewMode")} · ${this.viewMode === "single" ? t("fileList.singleColumn") : t("fileList.multipleColumns")}`;
-    this.viewButton.setAttribute("aria-label", this.viewButton.title);
-    this.viewButton.innerHTML = this.viewMode === "columns"
-      ? '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 4h8v7H3V4Zm10 0h8v7h-8V4ZM3 13h8v7H3v-7Zm10 0h8v7h-8v-7Z"/></svg>'
-      : '<svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path fill="currentColor" d="M3 5h18v3H3V5Zm0 6h18v3H3v-3Zm0 6h18v3H3v-3Z"/></svg>';
-    this.viewOptions[0].textContent = t("fileList.singleColumn");
-    this.viewOptions[1].textContent = t("fileList.multipleColumns");
-    this.viewOptions[0].setAttribute("aria-checked", String(this.viewMode === "single"));
-    this.viewOptions[1].setAttribute("aria-checked", String(this.viewMode === "columns"));
+  private updateViewSelect(): void {
+    this.view.value = this.viewMode;
+    this.view.title = t("fileList.viewMode");
+    this.view.setAttribute("aria-label", this.view.title);
   }
 
   containsDrop(x: number, y: number): boolean {
@@ -201,7 +151,8 @@ export class FileListPanel {
   localize(): void {
     this.title.textContent = t("fileList.title");
     this.root.dataset.viewMode = this.viewMode;
-    this.updateViewButton();
+    this.view.replaceChildren(new Option(t("fileList.singleColumn"), "single"), new Option(t("fileList.multipleColumns"), "columns"));
+    this.updateViewSelect();
     this.clear.textContent = t("fileList.clear");
     this.close.title = this.close.ariaLabel = t("common.close");
     this.empty.textContent = t("fileList.empty");

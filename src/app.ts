@@ -611,43 +611,45 @@ export class ErawApp {
           <div id="sidebar-resizer" class="sidebar-resizer" role="separator" aria-label="调整参数面板宽度" aria-orientation="vertical" tabindex="0"></div>
 
           <main class="canvas-area">
-            <div class="canvas-stage">
-              <div class="viewport" id="viewport">
-              <canvas class="raw-canvas"></canvas>
-              <canvas class="pixel-value-overlay" aria-hidden="true"></canvas>
-              <svg class="image-boundary" aria-hidden="true" width="100%" height="100%" preserveAspectRatio="none">
-                <rect class="image-boundary-rect image-boundary-shadow"></rect>
-                <rect class="image-boundary-rect image-boundary-line"></rect>
-              </svg>
-              <div class="image-selection-overlay" aria-hidden="true"></div>
-              <div class="coordinate-highlight-overlay" aria-hidden="true">
-                <i class="coordinate-highlight-row"></i>
-                <i class="coordinate-highlight-column"></i>
-              </div>
-              <div class="canvas-crosshair" aria-hidden="true"><i class="crosshair-horizontal"></i><i class="crosshair-vertical"></i></div>
-              <div class="empty-state" id="empty-state">
-                <div class="empty-grid"><span></span><span></span><span></span><span></span></div>
-                <h1>查看传感器的真实输出</h1>
-                <p>打开 RAW 文件，配置尺寸、packing、CFA 和对齐参数</p>
-                <button id="empty-open-button">${icons.open}<span>打开 RAW 图像</span></button>
-                <small>滚轮缩放 · 左键拖动 · 双击切换适应窗口/100%</small>
-              </div>
-              <div class="image-scrollbar horizontal"><div class="scroll-thumb"></div></div>
-              <div class="image-scrollbar vertical"><div class="scroll-thumb"></div></div>
-              </div>
-              <div id="canvas-context-menu" class="canvas-context-menu" role="menu" aria-label="图像抓拍" hidden>
-                <button type="button" role="menuitem" data-statistics-open><span>图像统计…</span><kbd>Ctrl I</kbd></button>
-                <hr role="separator"/>
-                <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="save"><span>当前画面另存为…</span><kbd>Ctrl S</kbd></button>
-                <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="copy"><span>复制当前画面</span><kbd>Ctrl C</kbd></button>
-                <hr role="separator"/>
-                <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="save"><span>完整预览图另存为…</span><kbd>Ctrl Shift S</kbd></button>
-                <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="copy"><span>复制完整预览图</span><kbd>Ctrl Shift C</kbd></button>
-              </div>
-              <div class="frame-strip" id="frame-strip">
-                <button id="first-frame" title="第一帧">|‹</button><button id="previous-frame" title="上一帧">‹</button>
-                <div class="frame-counter"><span>FRAME</span><input id="frame-input" type="number" min="1" value="1"/><b>/</b><strong id="frame-total">0</strong></div>
-                <button id="next-frame" title="下一帧">›</button><button id="last-frame" title="最后一帧">›|</button>
+            <div class="image-workspace">
+              <div class="canvas-stage">
+                <div class="viewport" id="viewport">
+                <canvas class="raw-canvas"></canvas>
+                <canvas class="pixel-value-overlay" aria-hidden="true"></canvas>
+                <svg class="image-boundary" aria-hidden="true" width="100%" height="100%" preserveAspectRatio="none">
+                  <rect class="image-boundary-rect image-boundary-shadow"></rect>
+                  <rect class="image-boundary-rect image-boundary-line"></rect>
+                </svg>
+                <div class="image-selection-overlay" aria-hidden="true"></div>
+                <div class="coordinate-highlight-overlay" aria-hidden="true">
+                  <i class="coordinate-highlight-row"></i>
+                  <i class="coordinate-highlight-column"></i>
+                </div>
+                <div class="canvas-crosshair" aria-hidden="true"><i class="crosshair-horizontal"></i><i class="crosshair-vertical"></i></div>
+                <div class="empty-state" id="empty-state">
+                  <div class="empty-grid"><span></span><span></span><span></span><span></span></div>
+                  <h1>查看传感器的真实输出</h1>
+                  <p>打开 RAW 文件，配置尺寸、packing、CFA 和对齐参数</p>
+                  <button id="empty-open-button">${icons.open}<span>打开 RAW 图像</span></button>
+                  <small>滚轮缩放 · 左键拖动 · 双击切换适应窗口/100%</small>
+                </div>
+                <div class="image-scrollbar horizontal"><div class="scroll-thumb"></div></div>
+                <div class="image-scrollbar vertical"><div class="scroll-thumb"></div></div>
+                </div>
+                <div id="canvas-context-menu" class="canvas-context-menu" role="menu" aria-label="图像抓拍" hidden>
+                  <button type="button" role="menuitem" data-statistics-open><span>图像统计…</span><kbd>Ctrl I</kbd></button>
+                  <hr role="separator"/>
+                  <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="save"><span>当前画面另存为…</span><kbd>Ctrl S</kbd></button>
+                  <button type="button" role="menuitem" data-capture-kind="current" data-capture-destination="copy"><span>复制当前画面</span><kbd>Ctrl C</kbd></button>
+                  <hr role="separator"/>
+                  <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="save"><span>完整预览图另存为…</span><kbd>Ctrl Shift S</kbd></button>
+                  <button type="button" role="menuitem" data-capture-kind="preview" data-capture-destination="copy"><span>复制完整预览图</span><kbd>Ctrl Shift C</kbd></button>
+                </div>
+                <div class="frame-strip" id="frame-strip">
+                  <button id="first-frame" title="第一帧">|‹</button><button id="previous-frame" title="上一帧">‹</button>
+                  <div class="frame-counter"><span>FRAME</span><input id="frame-input" type="number" min="1" value="1"/><b>/</b><strong id="frame-total">0</strong></div>
+                  <button id="next-frame" title="下一帧">›</button><button id="last-frame" title="最后一帧">›|</button>
+                </div>
               </div>
             </div>
             <section id="statistics-dock" class="statistics-dock" hidden>
@@ -2322,7 +2324,8 @@ export class ErawApp {
     this.statisticsPanel.setActive(visible);
     this.statisticsPanel.setLayout(this.statisticsDockPlacement);
     const canvasHeight = this.root.querySelector<HTMLElement>(".canvas-area")?.clientHeight ?? window.innerHeight;
-    const displayedHeight = Math.min(this.statisticsDockHeight, Math.max(210, canvasHeight - 160));
+    const availableHeight = canvasHeight - (this.fileListDock?.occupiedHeight() ?? 0);
+    const displayedHeight = Math.min(this.statisticsDockHeight, Math.max(210, availableHeight - 160));
     dock.style.setProperty("--statistics-height", `${Math.round(displayedHeight)}px`);
     dock.style.setProperty("--statistics-width", `${Math.round(this.statisticsDockWidth)}px`);
     const shell = this.root.querySelector<HTMLElement>(".app-shell");
