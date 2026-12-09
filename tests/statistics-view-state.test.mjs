@@ -65,7 +65,7 @@ test("persisted statistics view state is sanitized and reset only affects the ac
     heights: {
       bottom: { histogram: 80 },
       side: { row: 1200 },
-      detached: { column: 480 },
+      detached: { histogram: 80, column: 480 },
     },
   }));
   const state = stateModule.loadStatisticsViewState();
@@ -74,6 +74,7 @@ test("persisted statistics view state is sanitized and reset only affects the ac
   assert.equal(state.charts.histogram.yRange, null);
   assert.equal(state.heights.bottom.histogram, 220);
   assert.equal(state.heights.side.row, 900);
+  assert.equal(state.heights.detached.histogram, 240);
   assert.equal(state.heights.detached.column, 480);
 
   state.charts.row.visibleGroups = ["B"];
@@ -86,4 +87,27 @@ test("persisted statistics view state is sanitized and reset only affects the ac
 
   stateModule.saveStatisticsViewState(state);
   assert.deepEqual(JSON.parse(localStorage.getItem("eraw.statisticsView.v1")), state);
+});
+
+
+test("settings reset restores every chart height while preserving curves and ranges", () => {
+  const state = stateModule.defaultStatisticsViewState();
+  state.charts.histogram.visibleGroups = ["R"];
+  state.charts.row.xRange = { start: 4, end: 20 };
+  state.charts.column.yRange = { start: 8, end: 90 };
+  const charts = structuredClone(state.charts);
+  for (const heights of Object.values(state.heights)) {
+    for (const key of stateModule.STATISTICS_CHART_KEYS) heights[key] = 500;
+  }
+  stateModule.saveStatisticsViewState(state);
+  const loaded = stateModule.loadStatisticsViewState();
+  stateModule.resetStatisticsChartHeights(loaded);
+  stateModule.saveStatisticsViewState(loaded);
+  const restored = stateModule.loadStatisticsViewState();
+  assert.deepEqual(restored.heights, {
+    bottom: { histogram: 220, row: 220, column: 220 },
+    side: { histogram: 220, row: 220, column: 220 },
+    detached: { histogram: 240, row: 240, column: 240 },
+  });
+  assert.deepEqual(restored.charts, charts);
 });

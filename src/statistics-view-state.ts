@@ -109,7 +109,7 @@ export function loadStatisticsViewState(): StatisticsViewState {
       };
       for (const layout of ["bottom", "side", "detached"] as const) {
         const height = parsed.heights?.[layout]?.[key];
-        if (Number.isFinite(height)) fallback.heights[layout][key] = Math.max(220, Math.min(900, Number(height)));
+        if (Number.isFinite(height)) fallback.heights[layout][key] = Math.max(DEFAULT_STATISTICS_CHART_HEIGHT[layout], Math.min(900, Number(height)));
       }
     }
   } catch {
@@ -120,6 +120,10 @@ export function loadStatisticsViewState(): StatisticsViewState {
 
 export function saveStatisticsViewState(state: StatisticsViewState): void {
   localStorage.setItem(STORAGE_KEY, JSON.stringify(state));
+}
+
+export function resetStatisticsChartHeights(state: StatisticsViewState): void {
+  state.heights = defaultStatisticsViewState().heights;
 }
 
 export function resetStatisticsViewState(state: StatisticsViewState, layout: StatisticsLayout): void {

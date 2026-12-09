@@ -5,6 +5,7 @@ import {
   loadStatisticsViewState,
   normalizeManualStatisticsRange,
   normalizeStatisticsRange,
+  resetStatisticsChartHeights,
   resetStatisticsViewState,
   saveStatisticsViewState,
   STATISTICS_CHART_KEYS,
@@ -47,6 +48,7 @@ export interface StatisticsPanelState {
   imageHeight: number;
   sideDockAvailable: boolean;
   viewResetRevision: number;
+  chartHeightResetRevision: number;
   viewResetLayout: StatisticsLayout;
 }
 
@@ -111,6 +113,7 @@ export class StatisticsPanel {
     imageHeight: 0,
     sideDockAvailable: true,
     viewResetRevision: 0,
+    chartHeightResetRevision: 0,
     viewResetLayout: "bottom",
   };
   private viewState: StatisticsViewState = loadStatisticsViewState();
@@ -122,6 +125,7 @@ export class StatisticsPanel {
   private resizeStartY = 0;
   private resizeStartHeight = 0;
   private appliedViewResetRevision = 0;
+  private appliedChartHeightResetRevision: number | null = null;
   private readonly chartFailures = new Set<StatisticsChartKey>();
   private linkedPixel: StatisticsLinkedPixel | null = null;
 
@@ -158,15 +162,23 @@ export class StatisticsPanel {
     const shouldReset = state.viewResetRevision > this.appliedViewResetRevision
       && state.viewResetLayout === this.layout;
     this.appliedViewResetRevision = Math.max(this.appliedViewResetRevision, state.viewResetRevision);
+    const shouldResetHeights = this.appliedChartHeightResetRevision !== null
+      && state.chartHeightResetRevision > this.appliedChartHeightResetRevision;
+    if (this.appliedChartHeightResetRevision === null || shouldResetHeights) {
+      // Newly opened windows read current preferences instead of replaying an old reset.
+      this.viewState = loadStatisticsViewState();
+    }
+    this.appliedChartHeightResetRevision = Math.max(this.appliedChartHeightResetRevision ?? 0, state.chartHeightResetRevision);
     this.state = state;
     this.charts.setLinkedPixel(resolveLinkedPixel(this.linkedPixel, state.result));
-    if (shouldReset) {
-      resetStatisticsViewState(this.viewState, this.layout);
+    if (shouldResetHeights) resetStatisticsChartHeights(this.viewState);
+    if (shouldReset) resetStatisticsViewState(this.viewState, this.layout);
+    if (shouldReset || shouldResetHeights) {
       saveStatisticsViewState(this.viewState);
       this.savedScrollTop = 0;
     }
     this.sanitizeViewState();
-    this.render(!shouldReset);
+    this.render(!shouldReset && !shouldResetHeights);
   }
 
   setLinkedPixel(link: StatisticsLinkedPixel | null): void {
@@ -431,7 +443,7 @@ export class StatisticsPanel {
 
   private updateChartResize(event: PointerEvent, _handle: HTMLElement): void {
     if (this.resizePointerId !== event.pointerId || !this.resizeKey) return;
-    const height = Math.max(220, Math.min(900, this.resizeStartHeight + event.clientY - this.resizeStartY));
+    const height = Math.max(DEFAULT_STATISTICS_CHART_HEIGHT[this.layout], Math.min(900, this.resizeStartHeight + event.clientY - this.resizeStartY));
     this.viewState.heights[this.layout][this.resizeKey] = height;
     const section = this.root.querySelector<HTMLElement>(`[data-stat-section="${this.resizeKey}"]`);
     section?.style.setProperty("--statistics-chart-height", `${Math.round(height)}px`);
