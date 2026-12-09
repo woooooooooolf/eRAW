@@ -3093,6 +3093,7 @@ export class ErawApp {
     const rememberedBefore = this.settings.rememberDescriptor;
     this.settings = { ...DEFAULT_SETTINGS };
     this.settingsFormSidebarWidth = DEFAULT_SETTINGS.sidebarWidth;
+    this.fileList.resetColumnWidths();
     this.statisticsDockWidth = DEFAULT_STATISTICS_SIZES.sideWidth;
     this.statisticsDockHeight = DEFAULT_STATISTICS_SIZES.bottomHeight;
     this.saveStatisticsPresentation();

@@ -129,14 +129,47 @@ test("position defaults choose multiple columns only for the bottom", () => {
   assert.equal(defaultFileListView("opposite"), "single");
 });
 
-test("multi-column keyboard movement follows visual rows and clamps boundaries", () => {
-  assert.equal(fileListNavigationIndex(4, "ArrowDown", 3, 8), 7);
-  assert.equal(fileListNavigationIndex(4, "ArrowUp", 3, 8), 1);
-  assert.equal(fileListNavigationIndex(4, "ArrowLeft", 3, 8), 3);
-  assert.equal(fileListNavigationIndex(4, "ArrowRight", 3, 8), 5);
+test("column-first keyboard movement follows vertical items and horizontal columns", () => {
+  assert.equal(fileListNavigationIndex(4, "ArrowDown", 3, 8), 5);
+  assert.equal(fileListNavigationIndex(4, "ArrowUp", 3, 8), 3);
+  assert.equal(fileListNavigationIndex(4, "ArrowLeft", 3, 8), 1);
+  assert.equal(fileListNavigationIndex(4, "ArrowRight", 3, 8), 7);
   assert.equal(fileListNavigationIndex(7, "ArrowDown", 3, 8), 7);
   assert.equal(fileListNavigationIndex(-1, "ArrowDown", 3, 8), 0);
   assert.equal(fileListNavigationIndex(4, "Home", 3, 8), 0);
   assert.equal(fileListNavigationIndex(4, "End", 3, 8), 7);
   assert.equal(fileListNavigationIndex(0, "ArrowDown", 3, 0), -1);
+});
+
+const columnsSource = await readFile(new URL("../src/file-list-columns.ts", import.meta.url), "utf8");
+const columnsJs = ts.transpileModule(columnsSource, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } }).outputText;
+const { fileListRowCapacity, fileListColumnRanges, fileListAutomaticWidths } = await import(`data:text/javascript;base64,${Buffer.from(columnsJs).toString("base64")}`);
+
+test("column capacity uses actual height and never splits a fitting first column", () => {
+  assert.equal(fileListRowCapacity(95, 32), 2);
+  assert.equal(fileListRowCapacity(96, 32), 3);
+  assert.equal(fileListRowCapacity(0, 32), 1);
+  assert.deepEqual(fileListColumnRanges(2, 3), [{start:0,end:2}]);
+});
+
+test("column ranges fill top-to-bottom before continuing in the next column", () => {
+  const ranges = fileListColumnRanges(8, 3);
+  assert.deepEqual(ranges, [{start:0,end:3},{start:3,end:6},{start:6,end:8}]);
+  assert.deepEqual(ranges.flatMap(range => Array.from({length:range.end-range.start}, (_, index) => range.start+index)), [0,1,2,3,4,5,6,7]);
+  assert.deepEqual(fileListColumnRanges(0, 3), []);
+});
+
+test("each automatic width fits the longest name in that specific column", () => {
+  const names = ["a", "very-long-name", "b", "medium", "c", "last"];
+  const widths = fileListAutomaticWidths(names, 2, name => name.length * 10, 30, 80);
+  assert.deepEqual(widths, [170,90,80]);
+  assert.ok(widths[0] > widths[1]);
+  assert.deepEqual(fileListAutomaticWidths([], 2, () => 0, 30), []);
+});
+
+test("large column lists preserve every entry exactly once", () => {
+  const ranges = fileListColumnRanges(5000, 7);
+  assert.equal(ranges.length, Math.ceil(5000/7));
+  assert.equal(ranges.at(-1).end, 5000);
+  assert.equal(ranges.reduce((count, range) => count + range.end-range.start, 0), 5000);
 });

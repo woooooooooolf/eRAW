@@ -12,7 +12,8 @@ const output = resolve(process.env.ERAW_LAYOUT_TEST_OUTPUT ?? "artifacts/linux-s
 await mkdir(output, { recursive: true });
 const files = [];
 for (let index = 0; index < 32; index++) {
-  const path = join(profile, `frame-${String(index).padStart(2, "0")}${index === 31 ? "" : ".raw"}`);
+  const name = index === 0 ? "sensor-capture-with-a-much-longer-name-than-the-other-files.raw" : index === 5 ? "another-long-capture-name-for-column-width-check.raw" : `frame-${String(index).padStart(2, "0")}${index === 31 ? "" : ".raw"}`;
+  const path = join(profile, name);
   await writeFile(path, Uint8Array.from({length:64*32}, (_, pixel) => (pixel + index) % 256));
   files.push(path);
 }
@@ -81,6 +82,15 @@ async function resizeStatistics(dx, dy) {
     {type:"pointerMove",duration:160,origin:"viewport",x:target.x,y:target.y},{type:"pointerUp",button:0},
   ]}]});
 }
+async function resizeFileColumn(index, delta) {
+  const selector = `.file-list-column[data-column="${index}"] .file-list-column-resizer`;
+  const origin = await request("POST", `/session/${session}/element`, {using:"css selector",value:selector});
+  const target = await execute('const r=document.querySelector(arguments[0]).getBoundingClientRect();return {x:Math.round(r.left+r.width/2+arguments[1]),y:Math.round(r.top+r.height/2)}', [selector,delta]);
+  await request("POST", `/session/${session}/actions`, {actions:[{type:"pointer",id:"file-column-resize",parameters:{pointerType:"mouse"},actions:[
+    {type:"pointerMove",duration:0,origin,x:0,y:0},{type:"pointerDown",button:0},
+    {type:"pointerMove",duration:160,origin:"viewport",x:target.x,y:target.y},{type:"pointerUp",button:0},
+  ]}]});
+}
 async function openStatistics() {
   await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"i",ctrlKey:true,bubbles:true}))');
   await waitFor(() => execute('return !document.querySelector("#statistics-dock").hidden && document.querySelectorAll("#statistics-panel canvas").length >= 3'), "statistics charts");
@@ -110,7 +120,24 @@ try {
   await dock("bottom");
   assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
   assert.equal(await execute('return document.querySelector("#file-list-view-button").previousElementSibling.tagName'), "SELECT");
-  assert.equal(await execute('const rows=document.querySelectorAll(".file-list-row");const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect();return Math.abs(a.top-b.top)<2&&b.left>a.left'), true);
+  await waitFor(() => execute('return document.querySelectorAll(".file-list-column").length > 1'), "column-first layout");
+  assert.equal(await execute('const columns=document.querySelectorAll(".file-list-column");const rows=columns[0].querySelectorAll(".file-list-row");const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect(),next=columns[1].querySelector(".file-list-row").getBoundingClientRect();return b.top>a.top&&Math.abs(a.left-b.left)<2&&Math.abs(next.top-a.top)<2&&next.left>a.left'), true);
+  assert.equal(await execute('const list=document.querySelector(".file-list-items"),column=list.querySelector(".file-list-column"),rows=column.querySelectorAll(".file-list-row");return rows.length===Math.max(1,Math.floor(list.clientHeight/rows[0].getBoundingClientRect().height))'), true);
+  assert.equal(await execute('return Array.from(document.querySelectorAll(".file-list-name")).every(name=>name.scrollWidth<=name.clientWidth+1)'), true);
+  const initialWidths = await execute('return Array.from(document.querySelectorAll(".file-list-column")).map(column=>column.getBoundingClientRect().width)');
+  assert.ok(initialWidths[0] > Math.min(...initialWidths));
+  await resizeFileColumn(0, 60);
+  await waitFor(() => execute('return Math.abs(document.querySelector(".file-list-column").getBoundingClientRect().width-arguments[0])<2', [initialWidths[0]+60]), "manual column width");
+  await execute('document.querySelector(".file-list-column-resizer").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}))');
+  await waitFor(() => execute('return Math.abs(document.querySelector(".file-list-column").getBoundingClientRect().width-arguments[0])<2', [initialWidths[0]]), "automatic column width restore");
+  for (const size of ["standard","large","extraLarge"]) {
+    await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value=arguments[0];document.querySelector("#confirm-settings").click()', [size]);
+    await waitFor(() => execute('const select=document.querySelector(".file-list-toolbar select"),style=getComputedStyle(select);const lineHeight=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.4;return select.getBoundingClientRect().height>=lineHeight+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+2'), `sort text height ${size}`);
+    assert.ok(await execute('return document.querySelector(".file-list-toolbar select").getBoundingClientRect().width<=240'));
+    assert.equal(await execute('return parseFloat(getComputedStyle(document.querySelector(".file-list-toolbar select")).fontSize)'), {standard:13,large:15,extraLarge:17}[size]);
+    await waitFor(() => execute('return Array.from(document.querySelectorAll(".file-list-name")).every(name=>name.scrollWidth<=name.clientWidth+1)'), `automatic widths ${size}`);
+  }
+  await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value="standard";document.querySelector("#confirm-settings").click()');
   await screenshot("bottom-multiple-columns.png");
   await view("single");
   assert.equal(await execute('const rows=document.querySelectorAll(".file-list-row");return rows[1].getBoundingClientRect().top>rows[0].getBoundingClientRect().top'), true);
@@ -168,7 +195,7 @@ try {
   near((await dimensions()).files.width,280);
   assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
-  console.log("Layout: button placement, independent visibility, responsive columns, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
+  console.log("Layout: button placement, independent visibility, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
 } catch(error) {
   if(session) {try {await screenshot("layout-failure.png")}catch{}}
   throw error;

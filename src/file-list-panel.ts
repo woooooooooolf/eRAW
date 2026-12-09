@@ -1,4 +1,5 @@
 import { t } from "./i18n";
+import { FileListColumns } from "./file-list-columns";
 import { FileListModel, filePathKey, fileListNavigationIndex, type FileListEntry, type FileListMetadata, type FileListSort, type FileListViewMode } from "./file-list-state";
 
 interface FileListOptions {
@@ -12,6 +13,7 @@ export class FileListPanel {
   readonly root = document.createElement("section");
   readonly model = new FileListModel();
   private readonly list = document.createElement("div");
+  private readonly columns = new FileListColumns(this.list, column => t("fileList.resizeColumn", { column }));
   private readonly empty = document.createElement("p");
   private readonly count = document.createElement("span");
   private readonly title = document.createElement("strong");
@@ -162,6 +164,7 @@ export class FileListPanel {
 
   setCurrentPath(path: string | null): void { this.currentPath = path; this.render(); }
   setOpeningPath(path: string | null): void { this.openingPath = path; this.render(); }
+  resetColumnWidths(): void { this.columns.resetWidths(); }
   setDropHighlight(active: boolean): void { this.root.classList.toggle("file-list-drop-target", active); }
   closeMenu(): void {
     this.menu.hidden = this.viewMenu.hidden = true;
@@ -172,7 +175,7 @@ export class FileListPanel {
     const changed = mode !== this.viewMode;
     this.viewMode = mode;
     this.root.dataset.viewMode = mode;
-    this.list.classList.toggle("file-list-columns", mode === "columns");
+    this.columns.setEnabled(mode === "columns");
     this.updateViewButton();
     this.closeMenu();
     if (changed && notify) this.options.onViewModeChange(mode);
@@ -222,10 +225,11 @@ export class FileListPanel {
 
   private render(): void {
     const scroll = this.list.scrollTop;
-    const existing = new Map(Array.from(this.list.children).map(child => [Number((child as HTMLElement).dataset.id), child as HTMLElement]));
+    const existing = new Map(Array.from(this.list.querySelectorAll<HTMLElement>(".file-list-row")).map(child => [Number(child.dataset.id), child]));
+    const orderedRows: HTMLElement[] = [];
     const wanted = new Set(this.model.entries.map(entry => entry.id));
     for (const [id, row] of existing) if (!wanted.has(id)) row.remove();
-    for (const [index, entry] of this.model.entries.entries()) {
+    for (const entry of this.model.entries) {
       const row = existing.get(entry.id) ?? document.createElement("div");
       row.className = "file-list-row";
       row.id = `file-list-row-${entry.id}`;
@@ -246,8 +250,9 @@ export class FileListPanel {
       name.className = "file-list-name";
       name.textContent = entry.name;
       if (!marker.parentNode) row.append(marker, name);
-      if (this.list.children[index] !== row) this.list.insertBefore(row, this.list.children[index] ?? null);
+      orderedRows.push(row);
     }
+    this.columns.setRows(orderedRows);
     this.list.scrollTop = scroll;
     if (this.model.focused !== null) this.list.setAttribute("aria-activedescendant", `file-list-row-${this.model.focused}`);
     else this.list.removeAttribute("aria-activedescendant");
@@ -261,10 +266,10 @@ export class FileListPanel {
   private onKeyDown(event: KeyboardEvent): void {
     const entries = this.model.entries;
     const current = entries.findIndex(entry => entry.id === this.model.focused);
-    const columns = this.viewMode === "columns" ? Math.max(1, getComputedStyle(this.list).gridTemplateColumns.split(/\s+/).filter(value => value.endsWith("px")).length) : 1;
+    const rowsPerColumn = this.viewMode === "columns" ? this.columns.rowsPerColumn : 1;
     let destination: FileListEntry | undefined;
     if (["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key) || (this.viewMode === "columns" && ["ArrowLeft", "ArrowRight"].includes(event.key))) {
-      destination = entries[fileListNavigationIndex(current, event.key, columns, entries.length)];
+      destination = entries[fileListNavigationIndex(current, event.key, rowsPerColumn, entries.length)];
     }
     else if (event.key.toLowerCase() === "a" && (event.ctrlKey || event.metaKey)) this.model.selectAll();
     else if (event.key === "Delete") this.model.remove(new Set(this.model.selected));

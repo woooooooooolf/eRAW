@@ -6,12 +6,12 @@ export function defaultFileListView(location: FileListDockLocation): FileListVie
   return location === "bottom" ? "columns" : "single";
 }
 
-export function fileListNavigationIndex(current: number, key: string, columns: number, count: number): number {
+export function fileListNavigationIndex(current: number, key: string, rowsPerColumn: number, count: number): number {
   if (count === 0) return -1;
   if (current < 0) return key === "End" || key === "ArrowUp" ? count - 1 : 0;
-  const step = Math.max(1, columns);
-  const next = key === "Home" ? 0 : key === "End" ? count - 1 : key === "ArrowDown" ? current + step
-    : key === "ArrowUp" ? current - step : key === "ArrowRight" ? current + 1 : key === "ArrowLeft" ? current - 1 : current;
+  const step = Math.max(1, rowsPerColumn);
+  const next = key === "Home" ? 0 : key === "End" ? count - 1 : key === "ArrowDown" ? current + 1
+    : key === "ArrowUp" ? current - 1 : key === "ArrowRight" ? current + step : key === "ArrowLeft" ? current - step : current;
   return Math.max(0, Math.min(count - 1, next));
 }
 

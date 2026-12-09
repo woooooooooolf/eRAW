@@ -243,6 +243,7 @@ const CATALOG = {
   "fileList.singleColumn": message("Single column", "单列", "單欄", "単一列", "Una columna", "Une colonne", "Eine Spalte"),
   "fileList.viewMode": message("View mode", "显示方式", "顯示方式", "表示形式", "Modo de vista", "Mode d’affichage", "Darstellungsart"),
   "fileList.resizeWidth": message("Resize file list width", "调整文件列表宽度", "調整檔案清單寬度", "ファイル一覧の幅を変更", "Cambiar ancho de la lista", "Redimensionner la largeur de la liste", "Breite der Dateiliste ändern"),
+  "fileList.resizeColumn": message("Column {column} width · double-click to fit names", "第 {column} 列宽度 · 双击适配文件名", "第 {column} 欄寬度 · 按兩下適配檔名", "列 {column} の幅 · ダブルクリックで名前に合わせる", "Ancho de columna {column} · doble clic para ajustar nombres", "Largeur de colonne {column} · double-cliquez pour ajuster les noms", "Breite von Spalte {column} · Doppelklick passt Namen ein"),
   "fileList.dockOpposite": message("Opposite side of parameters", "参数栏对侧", "參數欄對側", "パラメーターの反対側", "Lado opuesto a parámetros", "Côté opposé aux paramètres", "Gegenüber den Parametern"),
   "fileList.clear": message("Clear list", "清空列表", "清空清單", "一覧をクリア", "Vaciar lista", "Vider la liste", "Liste leeren"),
   "fileList.empty": message("Drag files here to append. Double-click a file to open it.", "拖入文件追加到列表，双击文件打开。", "拖入檔案加入清單，按兩下檔案開啟。", "ファイルをドロップして追加し、ダブルクリックで開きます。", "Arrastre archivos para añadirlos. Haga doble clic para abrir.", "Déposez des fichiers pour les ajouter. Double-cliquez pour ouvrir.", "Dateien zum Anhängen ablegen. Zum Öffnen doppelklicken."),

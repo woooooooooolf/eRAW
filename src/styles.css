@@ -1694,7 +1694,7 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 }
 
 /* Independent file list: docking never owns parameter/statistics visibility. */
-.file-list-panel { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--text); background: var(--chrome-side); }
+.file-list-panel { display: flex; flex: 1 1 0; flex-direction: column; min-width: 0; min-height: 0; height: 100%; color: var(--text); background: var(--chrome-side); font-size: var(--font-md); }
 .file-list-panel[hidden], .file-list-side[hidden], .file-list-bottom[hidden] { display: none; }
 .file-list-side { position: relative; z-index: 8; display: flex; flex: 0 0 280px; width: 280px; min-width: 0; min-height: 0; overflow: hidden; border-left: 1px solid var(--border-strong); }
 .file-list-side[data-dock=parameters] { border-left: 0; border-right: 1px solid var(--border-strong); }
@@ -1710,14 +1710,19 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 .file-list-heading > div { display: flex; gap: 6px; }
 .file-list-heading button { padding: 3px 7px; color: var(--muted); background: var(--soft-fill); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .file-list-heading button:hover { color: var(--text); background: var(--soft-hover); }
-.file-list-toolbar { display: grid; flex: 0 0 auto; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 6px 8px; padding: 8px 12px; }
-.file-list-toolbar select { width: 100%; min-width: 0; padding: 4px 6px; font: inherit; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; }
-.file-list-toolbar > span { grid-column: 1 / -1; color: var(--muted); font-size: var(--font-sm); text-align: right; white-space: nowrap; }
-.file-list-view-button { display: grid; place-items: center; width: 30px; height: 28px; color: var(--muted); background: var(--soft-fill); border: 1px solid var(--border); border-radius: 4px; }
+.file-list-toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; }
+.file-list-toolbar select { flex: 0 1 220px; width: 220px; max-width: calc(100% - 40px); min-width: 0; height: 32px; min-height: calc(1.4em + 8px); padding: 0 26px 0 10px; font: inherit; line-height: 1.4; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; }
+.file-list-toolbar > span { margin-left: auto; max-width: 100%; overflow: hidden; color: var(--muted); font-size: var(--font-sm); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
+.file-list-view-button { display: grid; place-items: center; flex: 0 0 32px; width: 32px; height: 32px; color: var(--muted); background: var(--soft-fill); border: 1px solid var(--border); border-radius: 4px; }
 .file-list-view-button:hover, .file-list-view-button[aria-expanded=true] { color: var(--text); background: var(--soft-hover); }
 .file-list-items { flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; outline-offset: -2px; user-select: none; }
-.file-list-items.file-list-columns { display: grid; grid-template-columns: repeat(auto-fill, minmax(180px, 1fr)); grid-auto-rows: 32px; gap: 2px 4px; align-content: start; }
-.file-list-row { display: flex; align-items: center; gap: 5px; min-width: 0; min-height: 30px; padding: 5px 10px; border: 1px solid transparent; color: var(--text); cursor: default; white-space: nowrap; }
+.file-list-items.file-list-columns { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; }
+.file-list-column { box-sizing: border-box; position: relative; flex: 0 0 auto; height: var(--file-list-column-height); min-width: 80px; padding-right: 8px; }
+.file-list-column-rows { display: flex; flex-direction: column; height: 100%; min-width: 0; overflow: hidden; }
+.file-list-columns .file-list-row { flex: 0 0 var(--file-list-item-height); height: var(--file-list-item-height); }
+.file-list-column-resizer { position: absolute; top: 0; right: 0; bottom: 0; width: 8px; border-right: 1px solid var(--border); cursor: col-resize; touch-action: none; }
+.file-list-column-resizer:hover, .file-list-column-resizer:focus-visible { border-right-color: var(--cyan); background: rgb(var(--accent-rgb) / .18); outline-offset: -2px; }
+.file-list-row { display: flex; align-items: center; gap: 5px; min-width: 0; min-height: 30px; padding: 5px 10px; border: 1px solid transparent; color: var(--text); line-height: 1.4; cursor: default; white-space: nowrap; }
 .file-list-row:hover { background: var(--soft-hover); }
 .file-list-row[aria-selected=true] { background: rgb(var(--accent-rgb) / .19); }
 .file-list-items:focus .file-list-row.focused { border-color: rgb(var(--accent-rgb) / .65); }
