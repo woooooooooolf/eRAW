@@ -100,6 +100,29 @@ async function openStatistics() {
   }
 }
 function near(actual, expected) { assert.ok(Math.abs(actual-expected)<2, `${actual} should be ${expected}`); }
+async function assertStatisticsToolbarFits() {
+  assert.equal(await execute('const panel=document.querySelector("#statistics-panel"),toolbar=panel.querySelector(".statistics-toolbar"),bounds=toolbar.getBoundingClientRect();const buttons=Array.from(toolbar.querySelectorAll("button"));return buttons.length===4&&toolbar.scrollWidth<=toolbar.clientWidth+1&&buttons.every(button=>{const r=button.getBoundingClientRect();return getComputedStyle(button).whiteSpace==="nowrap"&&button.scrollWidth<=button.clientWidth+1&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top&&r.bottom<=bounds.bottom})&&panel.querySelector(".statistics-body").getBoundingClientRect().top>=bounds.bottom-1'), true, "statistics actions stay complete and inside the toolbar");
+}
+async function statisticsToolbarTypography() {
+  const width=(await dimensions()).statistics.width;
+  await resizeStatistics(width-280,0);
+  near((await dimensions()).statistics.width,320);
+  let wrapped=false;
+  for (const language of ["en","zh-CN","zh-TW","ja","es","fr","de"]) {
+    await execute('document.querySelector("#language-button").click();document.querySelector(`[data-language-value="${arguments[0]}"]`).click()', [language]);
+    for (const size of ["standard","large","extraLarge"]) {
+      await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value=arguments[0];document.querySelector("#confirm-settings").click()', [size]);
+      await assertStatisticsToolbarFits();
+      wrapped ||= await execute('const buttons=Array.from(document.querySelectorAll(".statistics-toolbar-actions button"));return buttons.some(button=>button.getBoundingClientRect().top>buttons[0].getBoundingClientRect().top+2)');
+      if (size==="extraLarge"&&(language==="de"||language==="zh-CN")) await screenshot(`statistics-toolbar-${language}-320.png`);
+    }
+  }
+  assert.ok(wrapped,"narrow long-label actions wrap as whole buttons");
+  await execute('document.querySelector("#language-button").click();document.querySelector("[data-language-value=en]").click();document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value="standard";document.querySelector("#confirm-settings").click()');
+  await resizeStatistics(320-width,0);
+  near((await dimensions()).statistics.width,width);
+  await assertStatisticsToolbarFits();
+}
 async function bottomBounds() {
   return execute('const bounds=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {left:r.left,right:r.right,top:r.top,bottom:r.bottom,width:r.width,height:r.height}};const shell=document.querySelector(".app-shell");return {workspace:bounds(".workspace"),image:bounds(".canvas-stage"),bottom:bounds("#file-list-bottom"),parameters:bounds(".sidebar"),statistics:bounds("#statistics-dock"),parametersHidden:shell.classList.contains("panel-hidden"),statisticsHidden:document.querySelector("#statistics-dock").hidden,statisticsSide:shell.classList.contains("statistics-dock-side")}');
 }
@@ -139,6 +162,7 @@ try {
   assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), true);
   await execute('document.querySelector("#panel-button").click()');
   await openStatistics();
+  await statisticsToolbarTypography();
   await screenshot("three-independent-panels.png");
   await execute('document.querySelector("#file-list-button").click()');
   assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), true);
@@ -169,6 +193,7 @@ try {
   await waitFor(() => execute('return !document.querySelector(".app-shell").classList.contains("statistics-dock-side")'), "narrow statistics fallback");
   const narrow=await assertBottomBounds();
   near(narrow.statistics.height,Math.min(330,Math.max(210,narrow.workspace.height-narrow.bottom.height-160)));
+  await assertStatisticsToolbarFits();
   await screenshot("bottom-with-statistics-at-minimum-window.png");
   await request("POST", `/session/${session}/window/rect`, {width:1440,height:900});
   await execute('document.querySelector("#statistics-panel [data-stat-action=close]").click();document.querySelector("#settings-button").click();document.querySelector("#setting-sidebar-position").value="left";document.querySelector("#confirm-settings").click()');
@@ -249,7 +274,7 @@ try {
   near((await dimensions()).files.width,280);
   assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
-  console.log("Layout: button placement, independent visibility, native view select, bounded bottom width, full-height sidebars, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
+  console.log("Layout: button placement, independent visibility, statistics toolbar at minimum width in seven languages/three font sizes, native view select, bounded bottom width, full-height sidebars, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
 } catch(error) {
   if(session) {try {await screenshot("layout-failure.png")}catch{}}
   throw error;

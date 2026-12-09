@@ -1186,16 +1186,17 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 }
 .statistics-toolbar {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
-  gap: 14px;
+  gap: 6px 14px;
   min-width: 0;
   min-height: 42px;
   padding: 7px 11px 7px 15px;
   border-bottom: 1px solid var(--border-strong);
   background: color-mix(in srgb, var(--chrome-top) 72%, var(--chrome-side));
 }
-.statistics-roi-readout { display: flex; align-items: center; gap: 9px; min-width: 0; }
-.statistics-roi-readout span { color: var(--dim); font-size: var(--font-xs); font-weight: 650; letter-spacing: .08em; }
+.statistics-roi-readout { display: flex; flex: 1 1 120px; align-items: center; gap: 9px; min-width: 0; }
+.statistics-roi-readout span { flex: 0 0 auto; color: var(--dim); font-size: var(--font-xs); font-weight: 650; letter-spacing: .08em; }
 .statistics-roi-readout strong {
   overflow: hidden;
   color: var(--text);
@@ -1204,7 +1205,8 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
   white-space: nowrap;
   user-select: text;
 }
-.statistics-toolbar-actions { display: flex; align-items: center; gap: 5px; margin-left: auto; }
+.statistics-toolbar-actions { display: flex; flex: 0 1 auto; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 5px; min-width: 0; max-width: 100%; margin-left: auto; }
+.statistics-toolbar-actions button { flex: 0 0 auto; white-space: nowrap; }
 .statistics-toolbar button,
 .statistics-empty button {
   min-height: 28px;
