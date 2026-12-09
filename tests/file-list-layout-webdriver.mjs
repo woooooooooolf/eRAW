@@ -1,0 +1,180 @@
+// Finite smoke test against the built Linux WebKitGTK application, no dev server.
+import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
+import { tmpdir, homedir } from "node:os";
+import { join, resolve } from "node:path";
+
+if (process.platform !== "linux") throw new Error("Linux WebDriver smoke only");
+const binary = resolve(process.env.ERAW_TEST_BINARY ?? join(process.env.CARGO_TARGET_DIR ?? "src-tauri/target", "release/eraw"));
+const profile = await mkdtemp(join(tmpdir(), "eraw-layout-"));
+const output = resolve(process.env.ERAW_LAYOUT_TEST_OUTPUT ?? "artifacts/linux-smoke/layout");
+await mkdir(output, { recursive: true });
+const files = [];
+for (let index = 0; index < 32; index++) {
+  const path = join(profile, `frame-${String(index).padStart(2, "0")}${index === 31 ? "" : ".raw"}`);
+  await writeFile(path, Uint8Array.from({length:64*32}, (_, pixel) => (pixel + index) % 256));
+  files.push(path);
+}
+const raw = files[0];
+const port = Number(process.env.ERAW_LAYOUT_WEBDRIVER_PORT ?? 4450);
+const base = `http://127.0.0.1:${port}`;
+let session;
+let logs = "";
+const driver = spawn(process.env.TAURI_DRIVER ?? join(homedir(), ".cargo/bin/tauri-driver"), ["--port", String(port), "--native-port", String(port + 1)], {
+  detached: true,
+  env: { ...process.env, XDG_DATA_HOME: join(profile, "data"), XDG_CONFIG_HOME: join(profile, "config"), XDG_CACHE_HOME: join(profile, "cache"), LANGUAGE: "en_US", LC_ALL: "C.UTF-8" },
+  stdio: ["ignore", "pipe", "pipe"],
+});
+driver.stdout.on("data", data => { logs += data; });
+driver.stderr.on("data", data => { logs += data; });
+driver.on("error", error => { logs += String(error); });
+async function request(method, path, body) {
+  const response = await fetch(base + path, {
+    method, headers: { "Content-Type": "application/json" },
+    body: body === undefined ? undefined : JSON.stringify(body), signal: AbortSignal.timeout(20000),
+  });
+  const json = await response.json();
+  if (!response.ok || json.value?.error) throw new Error(JSON.stringify(json));
+  return json.value;
+}
+const execute = (script, args = []) => request("POST", `/session/${session}/execute/sync`, { script, args });
+async function waitFor(predicate, label) {
+  const deadline = Date.now() + 20000;
+  while (Date.now() < deadline) {
+    if (await predicate()) return;
+    await new Promise(resolve => setTimeout(resolve, 200));
+  }
+  throw new Error(`Timed out: ${label}`);
+}
+async function startSession(paths = files) {
+  const created = await request("POST", "/session", {capabilities:{alwaysMatch:{browserName:"wry","tauri:options":{
+    application:binary,args:paths.length ? [...paths,"--width","64","--height","32","--packing","unpacked8","--cfa","MONO"] : [],
+  }}}});
+  session = created.sessionId;
+  await waitFor(() => execute('return Boolean(document.querySelector("#file-list-button"))'), "main UI");
+  if (paths.length) await waitFor(() => execute('return /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)'), "first preview");
+}
+async function restart(paths) {
+  await request("DELETE", `/session/${session}`);
+  session = undefined;
+  await startSession(paths);
+}
+async function dock(location) {
+  await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-file-list-dock").value=arguments[0];document.querySelector("#confirm-settings").click()', [location]);
+}
+async function view(mode) {
+  await execute('document.querySelector("#file-list-view-button").click(); document.querySelector(`#file-list-view-menu [data-view-mode="${arguments[0]}"]`).click()', [mode]);
+}
+async function dimensions() {
+  return execute('const size=selector=>{const r=document.querySelector(selector).getBoundingClientRect();return {width:r.width,height:r.height}};return {parameters:size(".sidebar"),files:size("#file-list-side"),statistics:size("#statistics-dock"),bottom:size("#file-list-bottom")}');
+}
+async function screenshot(name) {
+  const png = await request("GET", `/session/${session}/screenshot`);
+  await writeFile(join(output, name), Buffer.from(png,"base64"));
+}
+async function resizeStatistics(dx, dy) {
+  const origin = await request("POST", `/session/${session}/element`, {using:"css selector",value:"#statistics-resizer"});
+  const target = await execute('const r=document.querySelector("#statistics-resizer").getBoundingClientRect();return {x:Math.round(r.left+r.width/2+arguments[0]),y:Math.round(r.top+r.height/2+arguments[1])}', [dx,dy]);
+  await request("POST", `/session/${session}/actions`, {actions:[{type:"pointer",id:"statistics-resize",parameters:{pointerType:"mouse"},actions:[
+    {type:"pointerMove",duration:0,origin,x:0,y:0},{type:"pointerDown",button:0},
+    {type:"pointerMove",duration:160,origin:"viewport",x:target.x,y:target.y},{type:"pointerUp",button:0},
+  ]}]});
+}
+async function openStatistics() {
+  await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"i",ctrlKey:true,bubbles:true}))');
+  await waitFor(() => execute('return !document.querySelector("#statistics-dock").hidden && document.querySelectorAll("#statistics-panel canvas").length >= 3'), "statistics charts");
+}
+function near(actual, expected) { assert.ok(Math.abs(actual-expected)<2, `${actual} should be ${expected}`); }
+try {
+  await waitFor(async()=>{try{await request("GET","/status");return true}catch{return false}}, "driver");
+  await startSession();
+  await request("POST", `/session/${session}/window/rect`, {width:1440,height:900});
+  assert.equal(await execute('return document.querySelector("#open-button").nextElementSibling.id'), "export-control");
+  assert.equal(await execute('return document.querySelector("#file-list-button").previousElementSibling.id'), "panel-button");
+  assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), true);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  await execute('document.querySelector("#panel-button").click()');
+  assert.equal(await execute('return document.querySelector(".app-shell").classList.contains("panel-hidden")'), true);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").getBoundingClientRect().width>0'), true);
+  assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), true);
+  await execute('document.querySelector("#panel-button").click()');
+  await openStatistics();
+  await screenshot("three-independent-panels.png");
+  await execute('document.querySelector("#file-list-button").click()');
+  assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), true);
+  assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), false);
+  await execute('document.querySelector("#file-list-button").click();document.querySelector("#statistics-panel [data-stat-action=close]").click()');
+  assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), true);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), false);
+  await dock("bottom");
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "columns");
+  assert.equal(await execute('return document.querySelector("#file-list-view-button").previousElementSibling.tagName'), "SELECT");
+  assert.equal(await execute('const rows=document.querySelectorAll(".file-list-row");const a=rows[0].getBoundingClientRect(),b=rows[1].getBoundingClientRect();return Math.abs(a.top-b.top)<2&&b.left>a.left'), true);
+  await screenshot("bottom-multiple-columns.png");
+  await view("single");
+  assert.equal(await execute('const rows=document.querySelectorAll(".file-list-row");return rows[1].getBoundingClientRect().top>rows[0].getBoundingClientRect().top'), true);
+  assert.equal(await execute('return JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListDock"))'), "bottom");
+  assert.equal(await execute('return JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListViewMode"))'), "single");
+  await screenshot("bottom-manual-single-column.png");
+  await restart([]);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), true);
+  await execute('document.querySelector("#file-list-button").click()');
+  assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
+  assert.equal(await execute('return Boolean(document.querySelector("#file-list-panel").closest("#file-list-bottom"))'), true);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  await restart(files);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  await dock("opposite");
+  await view("columns");
+  await dock("parameters");
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  await execute('document.querySelector("#panel-button").click()');
+  assert.equal(await execute('return document.querySelector("#file-list-panel").getBoundingClientRect().width>0'), true);
+  await execute('document.querySelector("#panel-button").click()');
+  await screenshot("same-side-independent-list.png");
+  await dock("opposite");
+  await openStatistics();
+  await execute('for(let i=0;i<4;i++)document.querySelector("#sidebar-resizer").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true})); for(let i=0;i<2;i++)document.querySelector(".file-list-side-resizer").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowLeft",bubbles:true}));');
+  let sizes = await dimensions();
+  assert.ok(sizes.parameters.width>324 && sizes.files.width>280);
+  await resizeStatistics(60,0);
+  await execute('document.querySelector("#statistics-panel [data-stat-action=toggleDockPlacement]").click()');
+  await resizeStatistics(0,-50);
+  await dock("bottom");
+  await execute('for(let i=0;i<3;i++)document.querySelector(".file-list-bottom-resizer").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowUp",bubbles:true}));');
+  assert.ok((await dimensions()).bottom.height>190);
+  const before = await execute('return {file:document.querySelector("#file-status").textContent,count:document.querySelectorAll(".file-list-row").length}');
+  assert.equal(await execute('document.querySelector("#settings-button").click();document.querySelector("#reset-settings").click();return document.querySelector("#settings-dialog").open'), false);
+  sizes = await dimensions();
+  near(sizes.parameters.width,324);
+  near(sizes.files.width,280);
+  near(sizes.statistics.height,330);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  assert.equal(await execute('return document.querySelector("#file-list-side").dataset.dock'), "opposite");
+  assert.deepEqual(await execute('return {file:document.querySelector("#file-status").textContent,count:document.querySelectorAll(".file-list-row").length}'), before);
+  const preferences = await execute('return {width:JSON.parse(localStorage.getItem("eraw.appSettings.v1.sidebarWidth")),files:JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListWidth")),height:JSON.parse(localStorage.getItem("eraw.appSettings.v1.fileListHeight")),statistics:JSON.parse(localStorage.getItem("eraw.statisticsPresentation.v1"))}');
+  assert.equal(preferences.width,324);
+  assert.equal(preferences.files,280);
+  assert.equal(preferences.height,190);
+  assert.equal(preferences.statistics.sideWidth,440);
+  assert.equal(preferences.statistics.bottomHeight,330);
+  await execute('document.querySelector("#statistics-panel [data-stat-action=toggleDockPlacement]").click()');
+  near((await dimensions()).statistics.width,440);
+  await screenshot("restored-default-dimensions.png");
+  await restart([]);
+  await execute('document.querySelector("#file-list-button").click()');
+  assert.equal(await execute('return document.querySelector("#file-list-side").dataset.dock'), "opposite");
+  near((await dimensions()).files.width,280);
+  assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
+  assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
+  console.log("Layout: button placement, independent visibility, responsive columns, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
+} catch(error) {
+  if(session) {try {await screenshot("layout-failure.png")}catch{}}
+  throw error;
+} finally {
+  if(session){try{await request("DELETE",`/session/${session}`)}catch{}}
+  if(driver.pid){try{process.kill(-driver.pid,"SIGTERM")}catch{}}
+  await writeFile(join(output,"webdriver-layout.log"), logs);
+  await rm(profile,{recursive:true,force:true});
+}

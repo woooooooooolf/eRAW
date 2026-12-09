@@ -29,7 +29,7 @@ Release EXE 目前未使用 Authenticode 簽章，Windows 可能顯示 SmartScre
 
 ## 核心特色
 
-- 檔案清單支援多選、拖入附加、排序與 Ctrl/Shift 選取，可停靠於參數區、統計區或視窗底部。
+- 檔案清單支援多選、拖入附加、排序與 Ctrl/Shift 選取，可停靠於參數欄同側、對側或視窗底部。
 - 支援 RAW8、16-bit 容器 RAW9–RAW16，以及 MIPI RAW10/12/14。
 - 支援 Mono、四種 Bayer 排列與四種 Quad CFA 排列。
 - 可設定有效尺寸、檔案標頭偏移、列/影格步幅與對齊，並瀏覽多影格檔案。

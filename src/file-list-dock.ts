@@ -5,155 +5,144 @@ import type { FileListPanel } from "./file-list-panel";
 interface DockOptions {
   onChange(): void;
   onLocationChange(location: FileListDockLocation): void;
-  onStatistics(): void;
   onHeightChange(height: number): void;
+  onWidthChange(width: number): void;
 }
 
+/** Owns only file-list containers; parameter/statistics visibility stays independent. */
 export class FileListDock {
-  location: FileListDockLocation = "statistics";
+  location: FileListDockLocation = "opposite";
   visible = false;
-  active = false;
-  private readonly parameterContent = document.createElement("div");
-  private readonly parameterMount = document.createElement("div");
-  private readonly statisticsMount = document.createElement("div");
+  private readonly workspace: HTMLElement;
+  private readonly canvas: HTMLElement;
+  private readonly side = document.createElement("section");
   private readonly bottom = document.createElement("section");
-  private readonly parameterTabs = document.createElement("nav");
-  private readonly statisticsTabs = document.createElement("nav");
-  private readonly parameterTab = document.createElement("button");
-  private readonly statisticsTab = document.createElement("button");
-  private readonly fileTabs = [document.createElement("button"), document.createElement("button")];
-  private readonly parameterHost: HTMLElement;
-  private readonly statisticsHost: HTMLElement;
-  private readonly statisticsContent: HTMLElement;
-  private suppressClick = false;
 
   constructor(private readonly shell: HTMLElement, readonly panel: FileListPanel, private readonly options: DockOptions) {
-    this.parameterHost = shell.querySelector<HTMLElement>(".sidebar")!;
-    this.statisticsHost = shell.querySelector<HTMLElement>("#statistics-dock")!;
-    this.statisticsContent = shell.querySelector<HTMLElement>("#statistics-panel")!;
-    this.parameterContent.className = "file-list-parameter-content";
-    this.parameterContent.append(...Array.from(this.parameterHost.childNodes));
-    this.parameterMount.className = this.statisticsMount.className = "file-list-mount";
-    this.parameterTabs.className = this.statisticsTabs.className = "file-list-tabs";
-    this.parameterTabs.setAttribute("role", "tablist");
-    this.statisticsTabs.setAttribute("role", "tablist");
-    this.parameterTabs.append(this.parameterTab, this.fileTabs[0]);
-    this.statisticsTabs.append(this.statisticsTab, this.fileTabs[1]);
-    this.parameterHost.append(this.parameterTabs, this.parameterContent, this.parameterMount);
-    this.statisticsHost.classList.add("file-list-statistics-host");
-    this.statisticsHost.insertBefore(this.statisticsTabs, this.statisticsContent);
-    this.statisticsHost.append(this.statisticsMount);
+    this.workspace = shell.querySelector<HTMLElement>(".workspace")!;
+    this.canvas = shell.querySelector<HTMLElement>(".canvas-area")!;
+    this.side.id = "file-list-side";
+    this.side.className = "file-list-side";
     this.bottom.id = "file-list-bottom";
     this.bottom.className = "file-list-bottom";
-    const resizer = document.createElement("div");
-    resizer.className = "file-list-bottom-resizer";
-    resizer.tabIndex = 0;
-    resizer.setAttribute("role", "separator");
-    resizer.setAttribute("aria-orientation", "horizontal");
-    this.bottom.append(resizer);
-    shell.insertBefore(this.bottom, shell.querySelector(".statusbar"));
-    for (const button of [this.parameterTab, this.statisticsTab, ...this.fileTabs]) {
-      button.type = "button";
-      button.setAttribute("role", "tab");
+    const sideResizer = document.createElement("div");
+    sideResizer.className = "file-list-side-resizer";
+    const bottomResizer = document.createElement("div");
+    bottomResizer.className = "file-list-bottom-resizer";
+    for (const [resizer, orientation] of [[sideResizer, "vertical"], [bottomResizer, "horizontal"]] as const) {
+      resizer.tabIndex = 0;
+      resizer.setAttribute("role", "separator");
+      resizer.setAttribute("aria-orientation", orientation);
     }
-    this.parameterTab.addEventListener("click", () => this.showHostContent("parameters"));
-    this.statisticsTab.addEventListener("click", () => this.options.onStatistics());
-    this.fileTabs.forEach(button => {
-      button.addEventListener("click", () => { if (!this.suppressClick) this.show(); });
-      this.bindDrag(button);
-    });
+    this.side.append(sideResizer);
+    this.bottom.append(bottomResizer);
+    shell.insertBefore(this.bottom, shell.querySelector(".statusbar"));
+    this.bindResize(sideResizer, true);
+    this.bindResize(bottomResizer, false);
     this.bindDrag(panel.root.querySelector<HTMLElement>(".file-list-heading")!);
-    let resizeStart: { y: number; height: number } | null = null;
-    resizer.addEventListener("pointerdown", event => {
-      if (event.button !== 0) return;
-      event.preventDefault();
-      resizeStart = { y: event.clientY, height: this.bottom.getBoundingClientRect().height };
-      resizer.setPointerCapture(event.pointerId);
-    });
-    resizer.addEventListener("pointermove", event => {
-      if (!resizeStart) return;
-      this.setHeight(resizeStart.height + resizeStart.y - event.clientY);
-    });
-    const stopResize = (event: PointerEvent) => {
-      if (!resizeStart) return;
-      resizeStart = null;
-      if (resizer.hasPointerCapture(event.pointerId)) resizer.releasePointerCapture(event.pointerId);
-      this.options.onHeightChange(this.bottom.getBoundingClientRect().height);
-    };
-    resizer.addEventListener("pointerup", stopResize);
-    resizer.addEventListener("pointercancel", stopResize);
-    resizer.addEventListener("keydown", event => {
-      if (!["ArrowUp", "ArrowDown", "Home"].includes(event.key)) return;
-      event.preventDefault();
-      const height = event.key === "Home" ? 190 : this.bottom.getBoundingClientRect().height + (event.key === "ArrowUp" ? 16 : -16);
-      this.setHeight(height);
-      this.options.onHeightChange(Number.parseFloat(this.bottom.style.height));
-    });
     this.mount();
     this.localize();
     this.render(false);
   }
 
+  get active(): boolean { return this.visible; }
   isAttachedAt(location: FileListDockLocation): boolean { return this.visible && this.location === location; }
-  isActiveAt(location: FileListDockLocation): boolean { return this.isAttachedAt(location) && this.active; }
-  show(): void { this.visible = this.active = true; this.render(); }
-  hide(): void { this.visible = this.active = false; this.panel.closeMenu(); this.render(); }
-  toggle(): void { if (this.visible && this.active && this.panel.root.getBoundingClientRect().width > 0) this.hide(); else this.show(); }
+  isActiveAt(location: FileListDockLocation): boolean { return this.isAttachedAt(location); }
+  occupiedWidth(): number { return this.visible && this.location !== "bottom" ? this.side.getBoundingClientRect().width : 0; }
+  show(): void { this.visible = true; this.render(); }
+  hide(): void { this.visible = false; this.panel.closeMenu(); this.render(); }
+  toggle(): void { this.visible ? this.hide() : this.show(); }
 
-  showHostContent(location: FileListDockLocation): void {
-    if (this.location !== location || !this.active) return;
-    this.active = false;
-    this.panel.closeMenu();
-    this.render();
-  }
-
-  setLocation(location: FileListDockLocation, notify = false): void {
+  setLocation(location: FileListDockLocation, notify = false, emitChange = true): void {
     if (this.location === location) return;
     this.location = location;
-    this.active = this.visible;
     this.panel.closeMenu();
     this.mount();
-    this.render();
+    this.render(emitChange);
     if (notify) this.options.onLocationChange(location);
   }
 
-  setHeight(height: number): void {
+  setWidth(width: number, notify = true): void {
+    const parameterWidth = this.shell.classList.contains("panel-hidden") ? 0
+      : Number.parseFloat(getComputedStyle(this.shell).getPropertyValue("--sidebar-width")) || 0;
+    const maximum = Math.max(200, Math.min(560, window.innerWidth * 0.4, window.innerWidth - parameterWidth - 240));
+    const value = Math.round(Math.max(200, Math.min(maximum, width)));
+    this.side.style.width = `${value}px`;
+    this.side.style.flexBasis = `${value}px`;
+    this.side.style.setProperty("--file-list-width", `${value}px`);
+    this.side.querySelector("[role=separator]")?.setAttribute("aria-valuenow", String(value));
+    if (notify) this.options.onChange();
+  }
+
+  setHeight(height: number, notify = true): void {
     const value = Math.round(Math.max(96, Math.min(window.innerHeight * 0.45, height)));
     this.bottom.style.height = `${value}px`;
     this.shell.style.setProperty("--file-list-bottom-height", `${value}px`);
-    this.options.onChange();
+    this.bottom.querySelector("[role=separator]")?.setAttribute("aria-valuenow", String(value));
+    if (notify) this.options.onChange();
   }
 
   localize(): void {
     this.panel.localize();
-    this.parameterTab.textContent = t("fileList.parameters");
-    this.statisticsTab.textContent = t("statistics.title");
-    this.fileTabs.forEach(button => { button.textContent = t("fileList.title"); });
+    this.side.querySelector("[role=separator]")?.setAttribute("aria-label", t("fileList.resizeWidth"));
     this.bottom.querySelector("[role=separator]")?.setAttribute("aria-label", t("fileList.resize"));
-    this.parameterTabs.setAttribute("aria-label", t("fileList.dockParameters"));
-    this.statisticsTabs.setAttribute("aria-label", t("fileList.dockStatistics"));
+  }
+
+  private sideDirection(): number {
+    const parameterOnRight = this.shell.classList.contains("sidebar-right");
+    const listOnLeft = (this.location === "parameters") !== parameterOnRight;
+    return listOnLeft ? 1 : -1;
+  }
+
+  private bindResize(resizer: HTMLElement, side: boolean): void {
+    let start: { coordinate: number; size: number } | null = null;
+    resizer.addEventListener("pointerdown", event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      start = { coordinate: side ? event.clientX : event.clientY, size: side ? this.side.getBoundingClientRect().width : this.bottom.getBoundingClientRect().height };
+      resizer.setPointerCapture(event.pointerId);
+    });
+    resizer.addEventListener("pointermove", event => {
+      if (!start) return;
+      if (side) this.setWidth(start.size + (event.clientX - start.coordinate) * this.sideDirection());
+      else this.setHeight(start.size + start.coordinate - event.clientY);
+    });
+    const finish = (event: PointerEvent) => {
+      if (!start) return;
+      start = null;
+      if (resizer.hasPointerCapture(event.pointerId)) resizer.releasePointerCapture(event.pointerId);
+      if (side) this.options.onWidthChange(this.side.getBoundingClientRect().width);
+      else this.options.onHeightChange(this.bottom.getBoundingClientRect().height);
+    };
+    resizer.addEventListener("pointerup", finish);
+    resizer.addEventListener("pointercancel", finish);
+    resizer.addEventListener("keydown", event => {
+      const keys = side ? ["ArrowLeft", "ArrowRight", "Home"] : ["ArrowUp", "ArrowDown", "Home"];
+      if (!keys.includes(event.key)) return;
+      event.preventDefault();
+      event.stopPropagation();
+      if (side) {
+        this.setWidth(event.key === "Home" ? 280 : this.side.getBoundingClientRect().width + (event.key === "ArrowLeft" ? -16 : 16) * this.sideDirection());
+        this.options.onWidthChange(this.side.getBoundingClientRect().width);
+      } else {
+        this.setHeight(event.key === "Home" ? 190 : this.bottom.getBoundingClientRect().height + (event.key === "ArrowUp" ? 16 : -16));
+        this.options.onHeightChange(this.bottom.getBoundingClientRect().height);
+      }
+    });
   }
 
   private mount(): void {
-    const destination = this.location === "parameters" ? this.parameterMount : this.location === "statistics" ? this.statisticsMount : this.bottom;
-    destination.append(this.panel.root);
+    this.side.dataset.dock = this.location;
+    if (this.location === "parameters") this.workspace.insertBefore(this.side, this.canvas);
+    else this.workspace.append(this.side);
+    (this.location === "bottom" ? this.bottom : this.side).append(this.panel.root);
   }
 
   private render(notify = true): void {
-    this.parameterTabs.hidden = !this.isAttachedAt("parameters");
-    this.statisticsTabs.hidden = !this.isAttachedAt("statistics");
-    this.parameterContent.hidden = this.isActiveAt("parameters");
-    this.parameterMount.hidden = !this.isActiveAt("parameters");
-    this.statisticsMount.hidden = !this.isActiveAt("statistics");
-    this.statisticsContent.hidden = this.isActiveAt("statistics");
-    this.bottom.hidden = !this.isActiveAt("bottom");
-    this.panel.root.hidden = !this.visible || !this.active;
+    this.side.hidden = !this.visible || this.location === "bottom";
+    this.bottom.hidden = !this.visible || this.location !== "bottom";
+    this.panel.root.hidden = !this.visible;
     this.shell.classList.toggle("file-list-bottom-open", this.isActiveAt("bottom"));
-    if (this.isActiveAt("parameters")) this.shell.classList.remove("panel-hidden");
-    this.parameterTab.setAttribute("aria-selected", String(!this.isActiveAt("parameters")));
-    this.statisticsTab.setAttribute("aria-selected", String(!this.isActiveAt("statistics")));
-    this.fileTabs[0].setAttribute("aria-selected", String(this.isActiveAt("parameters")));
-    this.fileTabs[1].setAttribute("aria-selected", String(this.isActiveAt("statistics")));
     if (notify) this.options.onChange();
   }
 
@@ -173,8 +162,8 @@ export class FileListDock {
       if (!overlay && Math.hypot(event.clientX - start.x, event.clientY - start.y) > 6) {
         overlay = document.createElement("div");
         overlay.className = "file-list-docking-overlay";
-        const names = { parameters: t("fileList.dockParameters"), statistics: t("fileList.dockStatistics"), bottom: t("fileList.dockBottom") };
-        for (const location of ["parameters", "statistics", "bottom"] as const) {
+        const names = { parameters: t("fileList.dockParameters"), opposite: t("fileList.dockOpposite"), bottom: t("fileList.dockBottom") };
+        for (const location of ["parameters", "opposite", "bottom"] as const) {
           const element = document.createElement("div");
           element.className = `file-list-docking-target target-${location}`;
           element.textContent = names[location];
@@ -193,7 +182,6 @@ export class FileListDock {
     handle.addEventListener("pointerup", event => {
       if (!start) return;
       const destination = targets.find(target => target.element.classList.contains("active"))?.location;
-      if (overlay) { this.suppressClick = true; setTimeout(() => { this.suppressClick = false; }, 0); }
       if (handle.hasPointerCapture(event.pointerId)) handle.releasePointerCapture(event.pointerId);
       cleanup();
       if (destination) this.setLocation(destination, true);

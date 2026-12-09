@@ -71,7 +71,9 @@ individual failures. Exit 3 means at least one file failed. Successful reports g
 to stdout and failures to stderr. The requested initial frame is validated only
 for the first file. File-list entries are process-local and are not saved on exit.
 The GUI can append files by dropping them on the list, sort/select/remove entries,
-and dock the list beside parameters, beside statistics, or below the workspace.
+and dock the list independently on either side of parameters or below the workspace.
+Dock position and single/multiple-column presentation persist; list entries do not.
+The file-list view button is unrelated to the CLI image `--view` option.
 
 ## Check, correct, then open
 

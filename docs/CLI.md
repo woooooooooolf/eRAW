@@ -191,9 +191,12 @@ start at frame 1 and the viewer remembers visited frame positions during the pro
 The file-list button is available even without an image. Click selects a row,
 double-click opens it, Ctrl/Shift extend selection, and the context menu removes
 selected references. Clearing/removing entries does not delete files or close the
-active image. Explorer drops append at the end and do not auto-sort. The list docks
-with parameters, statistics, or in a separate bottom panel using Settings or its tab/title.
-Entries, selection and ordering are not persisted. Dock location/height are UI preferences.
+active image. Explorer drops append at the end and do not auto-sort. The list docks independently on either side of the parameters or at the bottom
+using Settings or its title. It never opens statistics. The view button selects
+single or multiple columns; moving to the bottom defaults to multiple columns,
+and moving to a side defaults to a single column. The saved explicit view survives
+restart. Entries, selection and ordering are not persisted; dock location, view
+mode and dimensions are UI preferences.
 See [file-list design and interaction](FILE_LIST.md).
 
 ## Settings and multiple instances

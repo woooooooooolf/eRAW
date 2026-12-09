@@ -85,3 +85,28 @@ test("invalid settings fall back and sidebar width stays bounded", () => {
   );
   assert.deepEqual(settings.parseAppSettings(null), settings.DEFAULT_SETTINGS);
 });
+
+test("file-list legacy docking migrates without enabling statistics", () => {
+  const parsed = settings.parseAppSettings({ fileListDock: "statistics" });
+  assert.equal(parsed.fileListDock, "opposite");
+  assert.equal(parsed.fileListViewMode, "single");
+  assert.equal(parsed.fileListWidth, 280);
+  assert.equal(parsed.fileListHeight, 190);
+});
+
+test("file-list mode defaults follow position and explicit saved choices survive", () => {
+  assert.equal(settings.parseAppSettings({ fileListDock: "bottom" }).fileListViewMode, "columns");
+  const saved = settings.parseAppSettings({ fileListDock: "bottom", fileListViewMode: "single", fileListWidth: 376.6, fileListHeight: 240 });
+  assert.equal(saved.fileListDock, "bottom");
+  assert.equal(saved.fileListViewMode, "single");
+  assert.equal(saved.fileListWidth, 377);
+  assert.equal(saved.fileListHeight, 240);
+  assert.equal(settings.parseAppSettings({ fileListDock: "parameters", fileListViewMode: "columns" }).fileListViewMode, "columns");
+});
+
+test("file-list preferences reject invalid modes and keep side dimensions bounded", () => {
+  assert.equal(settings.parseAppSettings({ fileListDock: "bottom", fileListViewMode: "tiles" }).fileListViewMode, "columns");
+  assert.equal(settings.parseAppSettings({ fileListWidth: -10 }).fileListWidth, 200);
+  assert.equal(settings.parseAppSettings({ fileListWidth: 10000 }).fileListWidth, 560);
+  assert.deepEqual(settings.parseAppSettings({ fileListDock: "bad", fileListViewMode: "bad", fileListWidth: Number.NaN }), settings.DEFAULT_SETTINGS);
+});

@@ -1,4 +1,4 @@
-import type { FileListDockLocation } from "./file-list-state";
+import type { FileListDockLocation, FileListViewMode } from "./file-list-state";
 import type { ChannelRenderingMode } from "./channel-rendering";
 import { isLanguagePreference, type LanguagePreference } from "./i18n";
 import {
@@ -33,6 +33,8 @@ export interface AppSettings {
   sidebarPosition: SidebarPosition;
   fileListDock: FileListDockLocation;
   fileListHeight: number;
+  fileListWidth: number;
+  fileListViewMode: FileListViewMode;
   pixelValuesEnabled: boolean;
   pixelGridColor: string;
   demosaicPixelValues: DemosaicPixelValueMode;
@@ -56,8 +58,10 @@ export const DEFAULT_SETTINGS: Readonly<AppSettings> = {
   language: "system",
   sidebarWidth: DEFAULT_SIDEBAR_WIDTH,
   sidebarPosition: "left",
-  fileListDock: "statistics",
+  fileListDock: "opposite",
   fileListHeight: 190,
+  fileListWidth: 280,
+  fileListViewMode: "single",
   pixelValuesEnabled: true,
   pixelGridColor: DEFAULT_PIXEL_GRID_COLOR,
   demosaicPixelValues: "rgb",
@@ -81,6 +85,9 @@ export function parseAppSettings(value: unknown): AppSettings {
         Math.min(MAX_SIDEBAR_WIDTH, Math.trunc(candidate.sidebarWidth)),
       )
     : DEFAULT_SETTINGS.sidebarWidth;
+
+  const fileListDock = oneOf(candidate.fileListDock === "statistics" ? "opposite" : candidate.fileListDock,
+    ["parameters", "opposite", "bottom"], DEFAULT_SETTINGS.fileListDock);
 
   return {
     theme: isAppTheme(candidate.theme) ? candidate.theme : DEFAULT_SETTINGS.theme,
@@ -110,7 +117,10 @@ export function parseAppSettings(value: unknown): AppSettings {
       ? candidate.language
       : DEFAULT_SETTINGS.language,
     sidebarWidth,
-    fileListDock: oneOf(candidate.fileListDock, ["parameters", "statistics", "bottom"], DEFAULT_SETTINGS.fileListDock),
+    fileListDock,
+    fileListWidth: typeof candidate.fileListWidth === "number" && Number.isFinite(candidate.fileListWidth)
+      ? Math.max(200, Math.min(560, Math.round(candidate.fileListWidth))) : DEFAULT_SETTINGS.fileListWidth,
+    fileListViewMode: oneOf(candidate.fileListViewMode, ["single", "columns"], fileListDock === "bottom" ? "columns" : "single"),
     fileListHeight: typeof candidate.fileListHeight === "number" && Number.isFinite(candidate.fileListHeight)
       ? Math.max(96, Math.min(500, Math.round(candidate.fileListHeight))) : DEFAULT_SETTINGS.fileListHeight,
     sidebarPosition: oneOf(

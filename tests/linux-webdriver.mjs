@@ -46,12 +46,12 @@ async function waitFor(predicate, label) {
 }
 async function dragFileListTo(location) {
   const origin = await request("POST", `/session/${session}/element`, { using: "css selector", value: ".file-list-drag-handle" });
-  const point = await execute('return arguments[0] === "parameters" ? {x:60,y:140} : arguments[0] === "statistics" ? {x:innerWidth-60,y:140} : {x:innerWidth/2,y:innerHeight-80}', [location]);
+  const point = await execute('return arguments[0] === "parameters" ? {x:60,y:140} : arguments[0] === "opposite" ? {x:innerWidth-60,y:140} : {x:innerWidth/2,y:innerHeight-80}', [location]);
   await request("POST", `/session/${session}/actions`, { actions: [{ type: "pointer", id: "file-list-drag", parameters: {pointerType:"mouse"}, actions: [
     {type:"pointerMove",duration:0,origin,x:0,y:0}, {type:"pointerDown",button:0},
     {type:"pointerMove",duration:200,origin:"viewport",x:Math.round(point.x),y:Math.round(point.y)}, {type:"pointerUp",button:0},
   ]}] });
-  await waitFor(() => execute('const panel=document.querySelector("#file-list-panel"); return arguments[0] === "parameters" ? Boolean(panel.closest(".sidebar")) : arguments[0] === "statistics" ? Boolean(panel.closest("#statistics-dock")) : Boolean(panel.closest("#file-list-bottom"))', [location]), `pointer docking ${location}`);
+  await waitFor(() => execute('const panel=document.querySelector("#file-list-panel"); return arguments[0] === "bottom" ? Boolean(panel.closest("#file-list-bottom")) : panel.closest("#file-list-side")?.dataset.dock === arguments[0]', [location]), `pointer docking ${location}`);
 }
 
 try {
@@ -86,13 +86,13 @@ try {
   await waitFor(() => execute('return document.querySelector(".image-selection-overlay").classList.contains("visible")'), "restored ROI after first preview");
   assert.equal(await execute('return document.querySelector("#frame-input").value'), "1");
 
-  for (const dock of ["parameters", "bottom", "statistics"]) {
+  for (const dock of ["parameters", "bottom", "opposite"]) {
     await execute('document.querySelector("#settings-button").click(); document.querySelector("#setting-file-list-dock").value=arguments[0]; document.querySelector("#confirm-settings").click();', [dock]);
     const host = await execute('return document.querySelector("#file-list-panel").parentElement.className');
-    assert.ok(dock === "bottom" ? host.includes("file-list-bottom") : host.includes("file-list-mount"));
+    assert.ok(dock === "bottom" ? host.includes("file-list-bottom") : host.includes("file-list-side"));
     assert.equal(await execute('return document.querySelectorAll("#file-list-panel").length'), 1);
   }
-  for (const dock of ["parameters", "bottom", "statistics"]) await dragFileListTo(dock);
+  for (const dock of ["parameters", "bottom", "opposite"]) await dragFileListTo(dock);
   await execute('document.querySelector(".file-list-heading button").click()');
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);

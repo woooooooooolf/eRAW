@@ -5,7 +5,7 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../src/file-list-state.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { FileListModel, filePathKey } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+const { FileListModel, filePathKey, defaultFileListView, fileListNavigationIndex } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
 const names = model => model.entries.map(entry => entry.name);
 const selected = model => model.entries.filter(entry => model.selected.has(entry.id)).map(entry => entry.name);
 
@@ -120,4 +120,23 @@ test("selection and sorting remain correct for a large list without opening file
   assert.equal(model.selected.size, 5000);
   model.clear();
   assert.equal(model.entries.length, 0);
+});
+
+
+test("position defaults choose multiple columns only for the bottom", () => {
+  assert.equal(defaultFileListView("bottom"), "columns");
+  assert.equal(defaultFileListView("parameters"), "single");
+  assert.equal(defaultFileListView("opposite"), "single");
+});
+
+test("multi-column keyboard movement follows visual rows and clamps boundaries", () => {
+  assert.equal(fileListNavigationIndex(4, "ArrowDown", 3, 8), 7);
+  assert.equal(fileListNavigationIndex(4, "ArrowUp", 3, 8), 1);
+  assert.equal(fileListNavigationIndex(4, "ArrowLeft", 3, 8), 3);
+  assert.equal(fileListNavigationIndex(4, "ArrowRight", 3, 8), 5);
+  assert.equal(fileListNavigationIndex(7, "ArrowDown", 3, 8), 7);
+  assert.equal(fileListNavigationIndex(-1, "ArrowDown", 3, 8), 0);
+  assert.equal(fileListNavigationIndex(4, "Home", 3, 8), 0);
+  assert.equal(fileListNavigationIndex(4, "End", 3, 8), 7);
+  assert.equal(fileListNavigationIndex(0, "ArrowDown", 3, 0), -1);
 });

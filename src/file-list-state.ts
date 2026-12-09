@@ -1,5 +1,19 @@
 export type FileListSort = "name" | "path" | "extension" | "added" | "size" | "modified";
-export type FileListDockLocation = "parameters" | "statistics" | "bottom";
+export type FileListDockLocation = "parameters" | "opposite" | "bottom";
+export type FileListViewMode = "single" | "columns";
+
+export function defaultFileListView(location: FileListDockLocation): FileListViewMode {
+  return location === "bottom" ? "columns" : "single";
+}
+
+export function fileListNavigationIndex(current: number, key: string, columns: number, count: number): number {
+  if (count === 0) return -1;
+  if (current < 0) return key === "End" || key === "ArrowUp" ? count - 1 : 0;
+  const step = Math.max(1, columns);
+  const next = key === "Home" ? 0 : key === "End" ? count - 1 : key === "ArrowDown" ? current + step
+    : key === "ArrowUp" ? current - step : key === "ArrowRight" ? current + 1 : key === "ArrowLeft" ? current - 1 : current;
+  return Math.max(0, Math.min(count - 1, next));
+}
 
 export interface FileListEntry {
   id: number;
