@@ -100,6 +100,42 @@ async function openStatistics() {
   }
 }
 function near(actual, expected) { assert.ok(Math.abs(actual-expected)<2, `${actual} should be ${expected}`); }
+async function fileListToolbarMetrics() {
+  return execute('const toolbar=document.querySelector(".file-list-toolbar"),r=toolbar.getBoundingClientRect(),style=getComputedStyle(toolbar);const number=value=>parseFloat(value)||0;const controls=Array.from(toolbar.querySelectorAll("select"),select=>{const box=select.getBoundingClientRect(),s=getComputedStyle(select),probe=document.createElement("span");Object.assign(probe.style,{position:"fixed",visibility:"hidden",whiteSpace:"pre",fontFamily:s.fontFamily,fontSize:s.fontSize,fontWeight:s.fontWeight,letterSpacing:s.letterSpacing});document.body.append(probe);const labels=select.id==="file-list-view"?Array.from(select.options,option=>option.text):[select.options[0].text];let labelWidth=0;for(const label of labels){probe.textContent=label;labelWidth=Math.max(labelWidth,probe.getBoundingClientRect().width)}probe.remove();const chrome=number(s.paddingLeft)+number(s.paddingRight)+number(s.borderLeftWidth)+number(s.borderRightWidth);return {left:box.left,right:box.right,top:box.top,bottom:box.bottom,width:box.width,height:box.height,desired:parseFloat(select.style.width),fits:labelWidth<=box.width-chrome+1}});const count=toolbar.querySelector("span").getBoundingClientRect();return {available:toolbar.clientWidth-number(style.paddingLeft)-number(style.paddingRight),gap:number(style.columnGap),controls,inside:controls.every(box=>box.left>=r.left-1&&box.right<=r.right+1)&&count.left>=r.left-1&&count.right<=r.right+1,overflow:toolbar.scrollWidth>toolbar.clientWidth+1}');
+}
+async function fileListToolbarTypography() {
+  const results=[];
+  assert.equal(await execute('return Array.from(document.querySelectorAll(".file-list-toolbar select")).every(select=>getComputedStyle(select).appearance==="none")'), true);
+  for (const language of ["en","zh-CN","zh-TW","ja","es","fr","de"]) {
+    await execute('document.querySelector("#language-button").click();document.querySelector(`[data-language-value="${arguments[0]}"]`).click()',[language]);
+    for (const size of ["standard","large","extraLarge"]) {
+      await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value=arguments[0];document.querySelector("#confirm-settings").click()', [size]);
+      const metrics=await fileListToolbarMetrics();
+      assert.equal(await execute('return document.querySelector(".file-list-toolbar select").options.length===13&&Array.from(document.querySelector(".file-list-toolbar select").options).every(option=>!/[↑↓]/.test(option.text))'),true);
+      assert.ok(metrics.inside&&!metrics.overflow,`${language}/${size}: toolbar remains inside the side panel`);
+      assert.ok(metrics.controls.every(control=>control.fits),`${language}/${size}: labels fit their controls at default panel width`);
+      near(metrics.controls[0].height,metrics.controls[1].height);
+      near(metrics.controls[0].top,metrics.controls[1].top);
+      if (metrics.controls.reduce((sum,control)=>sum+control.desired,metrics.gap)<=metrics.available) near(metrics.controls[0].top,metrics.controls[1].top);
+      results.push({language,size,...metrics});
+      if ((language==="zh-CN"&&(size==="standard"||size==="extraLarge"))||(size==="standard"&&["en","de"].includes(language))) await screenshot(`compact-file-list-${language}-${size}-280.png`);
+      if (language==="zh-CN"&&size==="standard") {
+        assert.equal(await execute('const options=document.querySelector(".file-list-toolbar select").options;return options[1].text==="文件名升序"&&options[2].text==="文件名降序"'),true);
+      }
+    }
+  }
+  await writeFile(join(output,"file-list-toolbar-metrics.json"),JSON.stringify(results,null,2));
+  await execute('document.querySelector("#language-button").click();document.querySelector("[data-language-value=zh-CN]").click();document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value="standard";document.querySelector("#confirm-settings").click()');
+  await execute('for(let i=0;i<8;i++)document.querySelector(".file-list-side-resizer").dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}))');
+  near((await dimensions()).files.width,200);
+  let narrow=await fileListToolbarMetrics();
+  assert.ok(narrow.inside&&!narrow.overflow);
+  near(narrow.controls[0].top,narrow.controls[1].top);
+  assert.ok(narrow.controls.every(control=>control.fits));
+  await screenshot("compact-file-list-zh-CN-minimum-200.png");
+  await execute('document.querySelector(".file-list-side-resizer").dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}));document.querySelector("#language-button").click();document.querySelector("[data-language-value=en]").click()');
+  near((await dimensions()).files.width,280);
+}
 async function assertStatisticsToolbarFits() {
   assert.equal(await execute('const panel=document.querySelector("#statistics-panel"),toolbar=panel.querySelector(".statistics-toolbar"),bounds=toolbar.getBoundingClientRect();const buttons=Array.from(toolbar.querySelectorAll("button"));return buttons.length===4&&toolbar.scrollWidth<=toolbar.clientWidth+1&&buttons.every(button=>{const r=button.getBoundingClientRect();return getComputedStyle(button).whiteSpace==="nowrap"&&button.scrollWidth<=button.clientWidth+1&&r.left>=bounds.left-1&&r.right<=bounds.right+1&&r.top>=bounds.top&&r.bottom<=bounds.bottom})&&panel.querySelector(".statistics-body").getBoundingClientRect().top>=bounds.bottom-1'), true, "statistics actions stay complete and inside the toolbar");
 }
@@ -152,6 +188,7 @@ try {
   await waitFor(async()=>{try{await request("GET","/status");return true}catch{return false}}, "driver");
   await startSession();
   await request("POST", `/session/${session}/window/rect`, {width:1440,height:900});
+  await fileListToolbarTypography();
   assert.equal(await execute('return document.querySelector("#open-button").nextElementSibling.id'), "export-control");
   assert.equal(await execute('return document.querySelector("#file-list-button").previousElementSibling.id'), "panel-button");
   assert.equal(await execute('return document.querySelector("#statistics-dock").hidden'), true);
@@ -212,7 +249,11 @@ try {
     await execute('document.querySelector("#settings-button").click();document.querySelector("#setting-font-size").value=arguments[0];document.querySelector("#confirm-settings").click()', [size]);
     await waitFor(() => execute('const select=document.querySelector(".file-list-toolbar select"),style=getComputedStyle(select);const lineHeight=parseFloat(style.lineHeight)||parseFloat(style.fontSize)*1.4;return select.getBoundingClientRect().height>=lineHeight+parseFloat(style.paddingTop)+parseFloat(style.paddingBottom)+2'), `sort text height ${size}`);
     assert.ok(await execute('return Array.from(document.querySelectorAll(".file-list-toolbar select")).every(select=>select.getBoundingClientRect().width<=240)'));
-    assert.equal(await execute('const controls=Array.from(document.querySelectorAll(".file-list-toolbar select"));return controls.length===2&&controls.every(select=>Math.abs(select.getBoundingClientRect().height-controls[0].getBoundingClientRect().height)<1&&Math.abs(select.getBoundingClientRect().width-controls[0].getBoundingClientRect().width)<1)'), true);
+    const toolbarMetrics=await fileListToolbarMetrics();
+    assert.ok(toolbarMetrics.inside&&!toolbarMetrics.overflow);
+    near(toolbarMetrics.controls[0].height,toolbarMetrics.controls[1].height);
+    near(toolbarMetrics.controls[0].top,toolbarMetrics.controls[1].top);
+    assert.ok(toolbarMetrics.controls.every(control=>Math.abs(control.width-control.desired)<2));
     assert.equal(await execute('return parseFloat(getComputedStyle(document.querySelector(".file-list-toolbar select")).fontSize)'), {standard:13,large:15,extraLarge:17}[size]);
     await waitFor(() => execute('return Array.from(document.querySelectorAll(".file-list-name")).every(name=>name.scrollWidth<=name.clientWidth+1)'), `automatic widths ${size}`);
   }
@@ -274,7 +315,7 @@ try {
   near((await dimensions()).files.width,280);
   assert.equal(await execute('return document.querySelector("#file-list-panel").dataset.viewMode'), "single");
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
-  console.log("Layout: button placement, independent visibility, statistics toolbar at minimum width in seven languages/three font sizes, native view select, bounded bottom width, full-height sidebars, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
+  console.log("Layout: button placement, independent visibility, statistics toolbar at minimum width in seven languages/three font sizes, content-sized paired selects at normal sidebar width, native view select, bounded bottom width, full-height sidebars, column-first flow, fitted/manual widths, sort typography, per-position defaults, restart persistence, no saved entries, and immediate reset of all panel dimensions passed");
 } catch(error) {
   if(session) {try {await screenshot("layout-failure.png")}catch{}}
   throw error;

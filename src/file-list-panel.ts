@@ -23,6 +23,7 @@ export class FileListPanel {
   private readonly menu = document.createElement("div");
   private readonly remove = document.createElement("button");
   private readonly view = document.createElement("select");
+  private readonly sizingCanvas = document.createElement("canvas");
   private viewMode: FileListViewMode = "single";
   private currentPath: string | null = null;
   private openingPath: string | null = null;
@@ -101,6 +102,7 @@ export class FileListPanel {
       if (!this.menu.contains(event.target)) this.menu.hidden = true;
     });
     window.addEventListener("blur", () => this.closeMenu());
+    void document.fonts?.ready.then(() => this.fitToolbarControls());
     this.localize();
   }
 
@@ -133,6 +135,7 @@ export class FileListPanel {
     this.root.dataset.viewMode = mode;
     this.columns.setEnabled(mode === "columns");
     this.updateViewSelect();
+    this.fitToolbarControls();
     this.closeMenu();
     if (changed && notify) this.options.onViewModeChange(mode);
   }
@@ -141,6 +144,22 @@ export class FileListPanel {
     this.view.value = this.viewMode;
     this.view.title = t("fileList.viewMode");
     this.view.setAttribute("aria-label", this.view.title);
+  }
+
+  private fitToolbarControls(): void {
+    if (!this.root.isConnected) return;
+    const context = this.sizingCanvas.getContext("2d");
+    if (!context) return;
+    for (const control of [this.sort, this.view]) {
+      const style = getComputedStyle(control);
+      context.font = `${style.fontWeight} ${style.fontSize} ${style.fontFamily}`;
+      const labels = control === this.sort ? [t("fileList.sort")] : Array.from(control.options, option => option.text);
+      const spacing = Number.parseFloat(style.letterSpacing) || 0;
+      const textWidth = Math.max(0, ...labels.map(label => context.measureText(label).width + Math.max(0, Array.from(label).length - 1) * spacing));
+      const chrome = [style.paddingLeft, style.paddingRight, style.borderLeftWidth, style.borderRightWidth]
+        .reduce((sum, value) => sum + (Number.parseFloat(value) || 0), 0);
+      control.style.width = `${Math.ceil(textWidth + chrome + 2)}px`;
+    }
   }
 
   containsDrop(x: number, y: number): boolean {
@@ -164,10 +183,11 @@ export class FileListPanel {
     const keys: FileListSort[] = ["name", "path", "extension", "added", "size", "modified"];
     for (const key of keys) {
       const name = key === "name" ? t("fileList.byName") : key === "path" ? t("fileList.byPath") : key === "extension" ? t("fileList.byExtension") : key === "added" ? t("fileList.byAdded") : key === "size" ? t("fileList.bySize") : t("fileList.byModified");
-      this.sort.add(new Option(`${name} ↑`, `${key}:asc`));
-      this.sort.add(new Option(`${name} ↓`, `${key}:desc`));
+      this.sort.add(new Option(t("fileList.ascending", { key: name }), `${key}:asc`));
+      this.sort.add(new Option(t("fileList.descending", { key: name }), `${key}:desc`));
     }
     this.render();
+    this.fitToolbarControls();
   }
 
   private row(target: EventTarget | null): HTMLElement | null {

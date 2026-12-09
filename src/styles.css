@@ -1714,7 +1714,7 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 .file-list-heading button { padding: 3px 7px; color: var(--muted); background: var(--soft-fill); border: 1px solid var(--border); border-radius: 4px; cursor: pointer; }
 .file-list-heading button:hover { color: var(--text); background: var(--soft-hover); }
 .file-list-toolbar { display: flex; flex: 0 0 auto; flex-wrap: wrap; align-items: center; gap: 6px 8px; padding: 8px 12px; }
-.file-list-toolbar select { flex: 0 1 220px; width: 220px; max-width: 100%; min-width: 0; height: 32px; min-height: calc(1.4em + 8px); padding: 0 26px 0 10px; font: inherit; line-height: 1.4; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; }
+.file-list-toolbar select { appearance: none; flex: 0 0 auto; width: auto; max-width: 100%; min-width: 0; height: 32px; min-height: calc(1.4em + 8px); padding: 0 8px; cursor: pointer; font: inherit; line-height: 1.4; color: var(--text); background: var(--surface-2); border: 1px solid var(--border); border-radius: 4px; }
 .file-list-toolbar > span { margin-left: auto; max-width: 100%; overflow: hidden; color: var(--muted); font-size: var(--font-sm); text-align: right; white-space: nowrap; text-overflow: ellipsis; }
 .file-list-items { flex: 1 1 0; min-height: 0; min-width: 0; overflow: auto; outline-offset: -2px; user-select: none; }
 .file-list-items.file-list-columns { display: flex; align-items: flex-start; overflow-x: auto; overflow-y: hidden; }

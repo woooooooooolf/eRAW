@@ -250,6 +250,8 @@ const CATALOG = {
   "fileList.remove": message("Remove selected items ({count})", "从列表移除选中项（{count}）", "從清單移除所選項目（{count}）", "選択項目を一覧から削除（{count}）", "Quitar elementos seleccionados ({count})", "Retirer les éléments sélectionnés ({count})", "Ausgewählte Einträge entfernen ({count})"),
   "fileList.count": message("{count} files · {selected} selected", "{count} 项 · 已选 {selected}", "{count} 項 · 已選 {selected}", "{count} 件 · {selected} 件選択", "{count} archivos · {selected} seleccionados", "{count} fichiers · {selected} sélectionnés", "{count} Dateien · {selected} ausgewählt"),
   "fileList.sort": message("Sort…", "排序…", "排序…", "並べ替え…", "Ordenar…", "Trier…", "Sortieren…"),
+  "fileList.ascending": message("{key} ascending", "{key}升序", "{key}升冪", "{key}（昇順）", "{key}: ascendente", "{key} croissant", "{key} aufsteigend"),
+  "fileList.descending": message("{key} descending", "{key}降序", "{key}降冪", "{key}（降順）", "{key}: descendente", "{key} décroissant", "{key} absteigend"),
   "fileList.byName": message("File name", "文件名", "檔案名稱", "ファイル名", "Nombre", "Nom du fichier", "Dateiname"),
   "fileList.byPath": message("Full path", "完整路径", "完整路徑", "フルパス", "Ruta completa", "Chemin complet", "Vollständiger Pfad"),
   "fileList.byExtension": message("Extension", "扩展名", "副檔名", "拡張子", "Extensión", "Extension", "Dateiendung"),
