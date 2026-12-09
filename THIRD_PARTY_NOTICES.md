@@ -65,13 +65,13 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | napi-windows-process-start-time | 0.1.0 | development | MIT |
 | picocolors | 1.1.1 | development | ISC |
 | picomatch | 4.0.7 | development | MIT |
-| postcss | 8.5.33 | development | MIT |
+| postcss | 8.5.34 | development | MIT |
 | rolldown | 1.3.4 | development | MIT |
-| source-map-js | 1.2.4 | development | BSD-3-Clause |
+| source-map-js | 1.3.0 | development | BSD-3-Clause |
 | tinyglobby | 0.2.17 | development | MIT |
 | tslib | 2.3.0 | runtime | 0BSD |
 | typescript | 6.0.3 | development | Apache-2.0 |
-| vite | 8.4.0 | development | MIT |
+| vite | 8.4.1 | development | MIT |
 | zrender | 6.1.0 | runtime | BSD-3-Clause |
 
 ## Cargo dependencies (509)
