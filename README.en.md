@@ -37,6 +37,7 @@ Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each wit
 - Supports Mono, four Bayer patterns, and four Quad CFA patterns.
 - Configurable active size, file-header offset, row/frame stride and alignment, with multi-frame navigation.
 - RAW intensity, CFA, Remosaic, Demosaic, and individual R/G/B channel views.
+- Display white balance offers manual R/B gains, neutral-patch picking and one-shot ROI/full-frame estimation. Gains persist across files, frames and format changes; PNG captures include the effect while DN, statistics and data exports stay unchanged (development source; not released yet).
 - Hierarchical tiled rendering, LOD, and a GPU tile cache for large images.
 - Zooming, panning, pixel inspection, raw CFA channel identification, and DN readout.
 - Nine UI themes and seven interface languages, switchable at runtime.
@@ -117,7 +118,7 @@ See the [engineering documentation index](docs/README.md) for product decisions,
 
 ## Current scope
 
-- eRAW diagnoses raw sensor data; it does not perform photo enhancement such as denoising, sharpening, color correction, or bad-pixel repair.
+- eRAW diagnoses raw sensor data; it does not perform photo enhancement such as denoising, sharpening, sensor color calibration, or bad-pixel repair.
 - Demosaic currently uses a bilinear algorithm.
 - Rectangular ROI selection, coordinate entry, and region statistics over L0 raw CFA DN are supported.
 - There is no general-purpose batch-processing workflow.

@@ -1747,3 +1747,19 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 .file-list-docking-target.target-bottom { left: 210px; right: 210px; bottom: 0; height: 100px; }
 .file-list-docking-overlay.sidebar-right .target-parameters { left: auto; right: 0; }
 .file-list-docking-overlay.sidebar-right .target-opposite { right: auto; left: 0; }
+
+/* Display white balance stays within its own presentation module. */
+.presentation-white-balance { min-width: 0; display: grid; gap: 5px; font-size: var(--font-md); container-type: inline-size; }
+.presentation-white-balance.presentation-disabled { opacity: .46; }
+.presentation-white-balance-row { grid-template-columns: minmax(0, .72fr) minmax(0, 1fr); gap: 8px; }
+.presentation-white-balance-control { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 5px; min-width: 0; }
+.presentation-white-balance-control > label { display: flex; align-items: center; gap: 4px; min-width: 0; }
+.presentation-white-balance-control b { flex: 0 0 auto; color: var(--muted); font-family: var(--font-mono); font-size: var(--font-xs); }
+.presentation-white-balance-control input { min-width: 0; width: 100%; padding: 0 4px; font-family: var(--font-mono); }
+.presentation-white-balance-actions { display: flex; flex-wrap: wrap; }
+.presentation-white-balance-actions > button { flex: 1 0 auto; overflow: visible; text-overflow: clip; }
+.presentation-white-balance-actions > button.active { color: var(--text); border-color: rgb(var(--accent-rgb) / .55); background: rgb(var(--accent-rgb) / .16); }
+.raw-canvas.white-balance-picking { cursor: crosshair; }
+@container (max-width: 19em) {
+  .presentation-white-balance-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
+}

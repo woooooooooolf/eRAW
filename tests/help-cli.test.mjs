@@ -71,3 +71,21 @@ test("all manuals expose the complete file-list workflow outside the CLI article
     assert.equal(catalog.sections.length, 15);
   }
 });
+
+test("all seven runtime manuals include display white balance without changing the article or formula structure", () => {
+  const headings = new Set();
+  for (const locale of ["en", "zh-CN", "zh-TW", "ja", "es", "fr", "de"]) {
+    const catalog = getHelpCatalog(locale);
+    const page = catalog.sections.find(section => section.id === "rendering");
+    assert.ok(page.body.includes("data-help-white-balance"));
+    assert.deepEqual([...page.body.matchAll(/data-white-balance-topic="([^"]+)"/g)].map(match => match[1]),
+      ["controls", "sampling", "boundaries"]);
+    assert.ok(page.body.includes("0.01") && page.body.includes("32×32") && page.body.includes("1,048,576"));
+    const title = page.body.match(/data-white-balance-topic="controls"><h3>([^<]+)<\/h3>/)?.[1];
+    assert.ok(title?.trim());
+    headings.add(title);
+    assert.equal(catalog.sections.length, 15);
+    assert.ok(catalog.sections.find(section => section.id === "workflow").body.includes("R/B"));
+  }
+  assert.equal(headings.size, 7);
+});

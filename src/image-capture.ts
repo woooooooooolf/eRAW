@@ -12,6 +12,7 @@ import {
 import type {
   DisplayMode,
   DisplayWindow,
+  DisplayWhiteBalance,
   ProcessingSettings,
   TileRequest,
 } from "./types";
@@ -38,6 +39,7 @@ export interface PreviewCaptureSnapshot {
   mode: DisplayMode;
   processing: ProcessingSettings;
   displayWindow: DisplayWindow;
+  whiteBalance: DisplayWhiteBalance;
   channelRendering: ChannelRenderingMode;
   displayExposure: number;
   missingPixelAppearance: MissingPixelAppearance;
@@ -170,6 +172,7 @@ export async function renderPreviewCanvas(
           mode: snapshot.mode,
           processing: snapshot.processing,
           displayWindow: snapshot.displayWindow,
+          whiteBalance: snapshot.whiteBalance,
         });
         job?.check();
         if (failed) return;

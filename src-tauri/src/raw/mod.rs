@@ -438,6 +438,48 @@ pub struct DisplayWindow {
     pub white_point: u16,
 }
 
+/// Preview-only gains. Processing, pixel inspection and data export never use them.
+#[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
+#[serde(rename_all = "camelCase")]
+pub struct DisplayWhiteBalance {
+    pub red: f64,
+    pub blue: f64,
+}
+
+impl Default for DisplayWhiteBalance {
+    fn default() -> Self {
+        Self {
+            red: 1.0,
+            blue: 1.0,
+        }
+    }
+}
+
+impl DisplayWhiteBalance {
+    pub fn validate(self) -> Result<Self, String> {
+        if [self.red, self.blue]
+            .iter()
+            .all(|gain| gain.is_finite() && (0.01..=16.0).contains(gain))
+        {
+            Ok(self)
+        } else {
+            Err("white_balance_invalid_gain".into())
+        }
+    }
+
+    fn gains(self, cfa: CfaPattern, mode: DisplayMode) -> [f64; 3] {
+        if cfa == CfaPattern::Mono {
+            return [1.0; 3];
+        }
+        match mode {
+            DisplayMode::Demosaic => [self.red, 1.0, self.blue],
+            DisplayMode::Red => [self.red; 3],
+            DisplayMode::Blue => [self.blue; 3],
+            _ => [1.0; 3],
+        }
+    }
+}
+
 #[derive(Debug, Clone, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub struct TileRequest {
@@ -451,6 +493,8 @@ pub struct TileRequest {
     pub mode: DisplayMode,
     pub processing: ProcessingSettings,
     pub display_window: DisplayWindow,
+    #[serde(default)]
+    pub white_balance: DisplayWhiteBalance,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -662,6 +706,16 @@ pub fn shifted_cfa(pattern: CfaPattern, x: u32, y: u32) -> CfaPattern {
         ] => CfaPattern::Gbrg,
         _ => CfaPattern::Grbg,
     }
+}
+
+fn normalize_with_gain(value: u16, low: u16, high: u16, gain: f64) -> u8 {
+    // Preserve the original integer rounding exactly at neutral white balance.
+    if gain == 1.0 {
+        return normalize(value, low, high);
+    }
+    let signal = (f64::from(value) - f64::from(low)).max(0.0);
+    let span = f64::from(high.saturating_sub(low).max(1));
+    (signal * gain * 255.0 / span).clamp(0.0, 255.0).round() as u8
 }
 
 fn normalize(value: u16, low: u16, high: u16) -> u8 {
@@ -1216,6 +1270,7 @@ pub fn render_tile_cancellable(
         .and_then(|v| v.checked_mul(u64::from(scale)))
         .ok_or("瓦片坐标溢出")?;
     let (display_black, display_white) = resolve_display_window(d, &request.display_window)?;
+    let gains = request.white_balance.validate()?.gains(d.cfa, request.mode);
     let mut output = vec![0u8; tile_size as usize * tile_size as usize * 4];
     for oy in 0..tile_size {
         if !is_current() {
@@ -1275,9 +1330,11 @@ pub fn render_tile_cancellable(
                 )
             };
             if let Some(rgb) = rgba {
-                output[index] = normalize(rgb[0], display_black, display_white);
-                output[index + 1] = normalize(rgb[1], display_black, display_white);
-                output[index + 2] = normalize(rgb[2], display_black, display_white);
+                output[index] = normalize_with_gain(rgb[0], display_black, display_white, gains[0]);
+                output[index + 1] =
+                    normalize_with_gain(rgb[1], display_black, display_white, gains[1]);
+                output[index + 2] =
+                    normalize_with_gain(rgb[2], display_black, display_white, gains[2]);
                 output[index + 3] = 255;
             } else {
                 // Alpha 254 is an internal preview marker. The WebGL shader

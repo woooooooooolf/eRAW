@@ -137,3 +137,10 @@ Existing windows keep their own documents and views; shared defaults affect futu
 launches. A second invocation of `--check`/open rechecks the source because it may
 have changed between processes. The desktop viewer requires a working Windows
 interactive session and WebView2; preflight alone does not establish desktop support.
+
+
+## Display white balance in the GUI
+
+Display white balance is a GUI-only preview control; there are no white-balance CLI flags. A new process starts with R/B = 1 and G is fixed at 1. Manual gains, neutral-patch picking and one-shot ROI/full-frame estimation are available in Demosaic and reconstructed R/G/B views. Applied gains persist across file, frame, mode and format changes in that process; only the dedicated white-balance reset or restarting restores them to 1. Cancelling an unfinished estimate preserves the already applied gains.
+
+PNG captures include the display effect. Pixel DN, statistics, RAW/Remosaic/RGB48 data export and CLI preflight remain unchanged. Opening files, showing help or running --check never starts white-balance estimation.

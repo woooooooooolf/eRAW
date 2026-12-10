@@ -12,22 +12,24 @@ const {normalizeDisplayExposure}=await import(url(await compile("display-adjustm
 const {channelTint}=await import(url(await compile("channel-rendering")));
 const {normalizeMissingPixelColor}=await import(url(await compile("missing-pixel-rendering")));
 const {coordinateHighlightEnabled}=await import(url(await compile("statistics-link")));
+const {hasExceededRoiDragThreshold}=await import(url(await compile("roi-selection")));
 let renderer;
-globalThis.__captureTest={ImageCaptureSession,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor,coordinateHighlightEnabled,
+globalThis.__captureTest={ImageCaptureSession,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor,coordinateHighlightEnabled,hasExceededRoiDragThreshold,
   renderTile:request=>renderer(request),renderCaptureTile:request=>renderer(request)};
 const capture=await import(url(`const {renderTile,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor}=globalThis.__captureTest;\n${await compile("image-capture",true)}`));
 globalThis.__captureTest.renderPreviewCanvas=capture.renderPreviewCanvas;
-const {RawViewport}=await import(url(`const {ImageCaptureSession,normalizeDisplayExposure,renderCaptureTile,renderPreviewCanvas,coordinateHighlightEnabled}=globalThis.__captureTest;\n${await compile("viewport",true)}`));
+const {RawViewport}=await import(url(`const {ImageCaptureSession,normalizeDisplayExposure,renderCaptureTile,renderPreviewCanvas,coordinateHighlightEnabled,hasExceededRoiDragThreshold}=globalThis.__captureTest;\n${await compile("viewport",true)}`));
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 let painted;
-globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({putImageData(){painted++;}})})};
+let paintedPixels = [];
+globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({putImageData(image){painted++;paintedPixels.push([...image.data.slice(0,4)]);}})})};
 globalThis.ImageData=class{constructor(data,width,height){Object.assign(this,{data,width,height});}};
 const bytes=()=>{const result=new Uint8Array(256*256*4);for(let i=3;i<result.length;i+=4)result[i]=255;return result;};
 function viewport(){
   const result=Object.create(RawViewport.prototype),noOp=()=>{};
   Object.assign(result,{
     captureSession:new ImageCaptureSession(),document:{generation:1,descriptor:{width:512,height:4},layout:{frameCount:2}},
-    frame:0,renderRevision:7,inFlight:new Map(),settings:{mode:"demosaic",processing:{demosaicAlgorithm:"bilinear",remosaic:{sameColorReconstruction:false}},displayWindow:{blackPoint:0,whitePoint:255}},
+    frame:0,renderRevision:7,inFlight:new Map(),settings:{mode:"demosaic",processing:{demosaicAlgorithm:"bilinear",remosaic:{sameColorReconstruction:false}},displayWindow:{blackPoint:0,whitePoint:255},whiteBalance:{red:1,blue:1}},
     channelRendering:"color",displayExposure:0,missingPixelAppearance:{pattern:"solid",color:"#101010"},
     transform:{zoom:1,cameraX:0,cameraY:0},canvas:{classList:{remove:noOp}},overlayLayer:{clearSelection:noOp,hide:noOp},
     callbacks:{onSelectionChange:noOp,onSampleChange:noOp,onPointerPixelChange:noOp,onZoomChange:noOp,onRenderStats:noOp},
@@ -45,6 +47,7 @@ test("real viewport semantic changes reject a late last tile before painting or 
   const changes=[v=>v.setFrame(1),v=>v.setDisplayExposure(1),v=>v.setChannelRendering("grayscale"),
     v=>v.setMissingPixelAppearance({pattern:"solid",color:"#ffffff"}),v=>v.setDisplay({...v.settings,mode:"red"}),
     v=>v.setDisplay({...v.settings,displayWindow:{blackPoint:1,whitePoint:255}}),
+    v=>v.setDisplay({...v.settings,whiteBalance:{red:2,blue:4}}),
     v=>v.setDisplay({...v.settings,processing:{...v.settings.processing,remosaic:{sameColorReconstruction:true}}}),
     v=>v.setDocument({...v.document,generation:2},true),v=>v.clearDocument()];
   for(const change of changes){
@@ -90,4 +93,56 @@ test("native save starts only after the final check and later changes do not rol
   writes=0;pngOperation=defer();const cancellations=[],session=new ImageCaptureSession(r=>cancellations.push(r)),job=session.begin();
   const saved=output.saveCanvasPng({},"unused.png",job);pngOperation.resolve({arrayBuffer:async()=>new ArrayBuffer(4)});await saved;
   session.invalidate();assert.equal(writes,1);assert.deepEqual(cancellations,[]);job.finish();
+});
+
+test("full-preview requests freeze white balance once and do not apply gains again to RGBA8", async () => {
+  const view = viewport();
+  view.setDisplay({ ...view.settings, whiteBalance: { red: 2, blue: 4 } });
+  const requests = [];
+  painted = 0;
+  paintedPixels = [];
+  renderer = async request => {
+    requests.push(request);
+    const data = bytes();
+    data.set([128, 128, 128, 255]);
+    return data;
+  };
+  const job = view.beginImageCapture();
+  await view.captureFullPreview(job);
+  assert.equal(requests.length, 2);
+  assert.ok(requests.every(request => request.whiteBalance.red === 2 && request.whiteBalance.blue === 4));
+  assert.notEqual(requests[0].whiteBalance, view.settings.whiteBalance);
+  assert.deepEqual(paintedPixels, [[128, 128, 128, 255], [128, 128, 128, 255]]);
+  job.finish();
+});
+
+test("white-balance picking remembers a drag that returns to its start, including coalesced motion", () => {
+  for (const coalesced of [false, true]) {
+    const view = viewport();
+    const picked = [];
+    view.document.descriptor.height = 256;
+    Object.assign(view, {
+      whiteBalancePicker: true,
+      whiteBalancePickPointer: { id: 7, start: { x: 100, y: 100 }, dragged: false },
+      whiteBalancePickSuppressedUntil: 0,
+      canvas: { hasPointerCapture: () => true, releasePointerCapture() {} },
+      eventPoint: event => ({ x: event.clientX, y: event.clientY }),
+      updateCrosshair: () => null,
+    });
+    view.callbacks.onWhiteBalancePick = point => picked.push(point);
+    view.transform.screenToImage = point => point;
+    if (coalesced) {
+      view.onPointerMove({ pointerId: 7, clientX: 100, clientY: 100,
+        getCoalescedEvents: () => [{ clientX: 115, clientY: 115 }] });
+    } else {
+      view.onPointerMove({ pointerId: 7, clientX: 115, clientY: 115 });
+      view.onPointerMove({ pointerId: 7, clientX: 100, clientY: 100 });
+    }
+    view.onPointerUp({ pointerId: 7, clientX: 100, clientY: 100 });
+    assert.deepEqual(picked, []);
+    assert.equal(view.whiteBalancePicker, true);
+    view.whiteBalancePickPointer = { id: 8, start: { x: 100, y: 100 }, dragged: false };
+    view.onPointerUp({ pointerId: 8, clientX: 100, clientY: 100 });
+    assert.deepEqual(picked, [{ x: 100, y: 100 }]);
+  }
 });

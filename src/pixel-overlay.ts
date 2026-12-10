@@ -15,10 +15,12 @@ import {
 import {
   displayValueToUnit,
 } from "./display-adjustment";
+import { whiteBalanceGains } from "./display-white-balance";
 import type {
   DemosaicPixelValueMode,
   DisplayMode,
   DisplayWindow,
+  DisplayWhiteBalance,
   DocumentInfo,
   PixelInspectionRequest,
   ProcessingSettings,
@@ -51,6 +53,7 @@ export interface PixelOverlayView {
   displayMode: DisplayMode;
   processing: ProcessingSettings;
   displayWindow: DisplayWindow;
+  whiteBalance: DisplayWhiteBalance;
   displayExposure: number;
   transform: ViewportTransform;
   width: number;
@@ -252,10 +255,12 @@ export class PixelValueOverlay {
     this.context.textAlign = "center";
     this.context.textBaseline = "middle";
     this.context.lineJoin = "round";
-    const normalize = (value: number) => displayValueToUnit(
+    const gains = whiteBalanceGains(view.whiteBalance, view.document.descriptor.cfa, view.displayMode);
+    const normalize = (value: number, channel = 1) => displayValueToUnit(
       value,
       view.displayWindow,
       view.displayExposure,
+      gains[channel],
     );
     const linearize = (value: number) => value <= 0.04045
       ? value / 12.92
@@ -273,9 +278,9 @@ export class PixelValueOverlay {
         const blue = this.readU16(cache.bytes, offset + 8);
         const rgbValid = (flags & 0b10) !== 0;
         const luminance = rgbValid
-          ? 0.2126 * linearize(normalize(red))
+          ? 0.2126 * linearize(normalize(red, 0))
             + 0.7152 * linearize(normalize(green))
-            + 0.0722 * linearize(normalize(blue))
+            + 0.0722 * linearize(normalize(blue, 2))
           : linearize(normalize(raw));
         const lightBackground = luminance > 0.179;
         this.context.strokeStyle = lightBackground ? "rgba(255,255,255,.58)" : "rgba(0,0,0,.72)";

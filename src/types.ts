@@ -21,6 +21,29 @@ export interface DisplayWindow {
   whitePoint: number;
 }
 
+export interface DisplayWhiteBalance {
+  red: number;
+  blue: number;
+}
+
+export interface WhiteBalanceRequest {
+  generation: number;
+  whiteBalanceRevision: number;
+  frame: number;
+  blackPoint: number;
+  roi: AnalysisRect | null;
+}
+
+export interface WhiteBalanceResult {
+  generation: number;
+  whiteBalanceRevision: number;
+  frame: number;
+  roi: AnalysisRect;
+  whiteBalance: DisplayWhiteBalance;
+  sampledPixels: number;
+  validSamples: [number, number, number];
+}
+
 export interface RemosaicOptions {
   sameColorReconstruction: boolean;
 }
@@ -94,6 +117,7 @@ export interface TileRequest {
   mode: DisplayMode;
   processing: ProcessingSettings;
   displayWindow: DisplayWindow;
+  whiteBalance: DisplayWhiteBalance;
 }
 
 export interface PixelInspectionRequest {

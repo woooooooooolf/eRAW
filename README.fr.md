@@ -37,6 +37,7 @@ Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun
 - Prise en charge de Mono, de quatre motifs Bayer et de quatre motifs Quad CFA.
 - Taille active, décalage d’en-tête, stride et alignement des lignes/trames configurables, avec navigation multiframe.
 - Affichages de l’intensité RAW, du CFA, du Remosaic, du Demosaic et des canaux R/G/B individuels.
+- La balance des blancs d’affichage propose des gains R/B manuels, un échantillon neutre et une estimation ponctuelle du ROI ou de l’image entière. Les gains persistent entre fichiers, images et formats ; les PNG incluent l’effet, tandis que DN, statistiques et données exportées restent inchangés (source de développement, non publiée).
 - Rendu hiérarchique par tuiles, LOD et cache de tuiles GPU pour les grandes images.
 - Zoom, déplacement, inspection des pixels, identification du canal CFA d’origine et lecture du DN.
 - Neuf thèmes d’interface et sept langues, commutables pendant l’exécution.
@@ -117,7 +118,7 @@ Consultez l’[index de la documentation technique](docs/README.md) pour les dé
 
 ## Périmètre actuel
 
-- eRAW sert au diagnostic des données brutes du capteur ; il n’effectue pas d’amélioration photographique telle que la réduction du bruit, l’accentuation, la correction des couleurs ou la réparation des pixels défectueux.
+- eRAW sert au diagnostic des données brutes du capteur ; il n’effectue pas d’amélioration photographique telle que la réduction du bruit, l’accentuation, l’étalonnage colorimétrique du capteur ou la réparation des pixels défectueux.
 - Le Demosaic utilise actuellement un algorithme bilinéaire.
 - La sélection d’un ROI rectangulaire, la saisie de coordonnées et les statistiques de région sur les DN CFA RAW L0 sont prises en charge.
 - Aucun traitement par lots générique n’est proposé.

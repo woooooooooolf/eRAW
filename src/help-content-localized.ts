@@ -712,7 +712,7 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
       {
         "id": "parameters",
         "title": "共享参数、切换失败与恢复默认",
-        "text": "切换使用当前 RAW 描述符、处理配置和可用显示模式。位深相同时保留 EV 与黑白点；尺寸也相同时保留 ROI、缩放和观察中心，其它情况按正常初始化规则处理。每个已查看文件在进程内记住帧号。打开选中项前先关闭当前文件，关闭被阻止则停止；目标打开失败时保留列表并显示错误，不自动跳过。恢复默认设置立即应用并关闭弹窗，重置各模块面板尺寸，保留图像、列表与模块显隐。"
+        "text": "切换使用当前 RAW 描述符、处理配置和可用显示模式。位深相同时保留 EV 与黑白点；尺寸也相同时保留 ROI、缩放和观察中心，其它情况按正常初始化规则处理。每个已查看文件在进程内记住帧号。打开选中项前先关闭当前文件，关闭被阻止则停止；目标打开失败时保留列表并显示错误，不自动跳过。恢复默认设置立即应用并关闭弹窗，重置各模块面板尺寸，保留图像、列表与模块显隐。 白平衡 R/B 独立于这些兼容条件，跨文件、帧和格式变化保留，只有白平衡自身重置或重启才恢复为 1。"
       }
     ]
   },
@@ -739,7 +739,7 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
       {
         "id": "parameters",
         "title": "Shared parameters, failures, and defaults",
-        "text": "Switching uses the current RAW descriptor, processing, and available display mode. Matching bit depth retains EV and black/white points; matching dimensions as well retains ROI, zoom, and viewing center. Other cases use normal initialization. Visited files remember their frame during this process. The current file closes before the selected one opens; a blocked close stops the switch. An open failure keeps the list and reports the error without skipping ahead. Restore defaults applies immediately and closes Settings, resetting panel dimensions while retaining the image, list, and module visibility."
+        "text": "Switching uses the current RAW descriptor, processing, and available display mode. Matching bit depth retains EV and black/white points; matching dimensions as well retains ROI, zoom, and viewing center. Other cases use normal initialization. Visited files remember their frame during this process. The current file closes before the selected one opens; a blocked close stops the switch. An open failure keeps the list and reports the error without skipping ahead. Restore defaults applies immediately and closes Settings, resetting panel dimensions while retaining the image, list, and module visibility. White-balance R/B is independent of those compatibility rules and persists across files, frames and formats; only its own reset or restarting restores 1."
       }
     ]
   },
@@ -766,7 +766,7 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
       {
         "id": "parameters",
         "title": "共用參數、切換失敗與預設值",
-        "text": "切換使用目前 RAW 描述符、處理設定與可用顯示模式。位深相同時保留 EV 與黑白點；尺寸也相同時保留 ROI、縮放與觀察中心，其它情況依正常規則初始化。已查看檔案在程序內記住影格。先關閉目前檔案再開啟選定項目；關閉受阻即停止，開啟失敗則保留清單並報錯，不自動跳項。還原預設設定立即生效並關閉彈窗，重設面板尺寸，保留影像、清單和模組顯隱。"
+        "text": "切換使用目前 RAW 描述符、處理設定與可用顯示模式。位深相同時保留 EV 與黑白點；尺寸也相同時保留 ROI、縮放與觀察中心，其它情況依正常規則初始化。已查看檔案在程序內記住影格。先關閉目前檔案再開啟選定項目；關閉受阻即停止，開啟失敗則保留清單並報錯，不自動跳項。還原預設設定立即生效並關閉彈窗，重設面板尺寸，保留影像、清單和模組顯隱。 白平衡 R/B 獨立於這些相容條件，跨檔案、幀與格式變更保留，只有白平衡自身重設或重新啟動才恢復為 1。"
       }
     ]
   },
@@ -793,7 +793,7 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
       {
         "id": "parameters",
         "title": "共通設定・失敗・既定値",
-        "text": "切替では現在の RAW descriptor、処理、対応する表示モードを使います。同じビット深度なら EV と黒白点を保ち、寸法も同じなら ROI・倍率・表示中心を保ちます。それ以外は通常の初期化に従います。表示済みファイルの frame はプロセス内で記憶します。現在のファイルを閉じてから対象を開き、閉じられなければ停止します。開けない場合は一覧を残してエラーを示し、自動で次へ進みません。既定値の復元は即時適用して設定を閉じ、画像・一覧・各表示状態を残したままパネル寸法を戻します。"
+        "text": "切替では現在の RAW descriptor、処理、対応する表示モードを使います。同じビット深度なら EV と黒白点を保ち、寸法も同じなら ROI・倍率・表示中心を保ちます。それ以外は通常の初期化に従います。表示済みファイルの frame はプロセス内で記憶します。現在のファイルを閉じてから対象を開き、閉じられなければ停止します。開けない場合は一覧を残してエラーを示し、自動で次へ進みません。既定値の復元は即時適用して設定を閉じ、画像・一覧・各表示状態を残したままパネル寸法を戻します。 ホワイトバランス R/B はこれらの互換条件と独立し、ファイル・フレーム・形式変更後も保持され、専用リセットまたは再起動でのみ 1 に戻ります。"
       }
     ]
   },
@@ -820,7 +820,7 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
       {
         "id": "parameters",
         "title": "Parámetros, fallos y valores iniciales",
-        "text": "El cambio usa el descriptor RAW actual, el procesamiento y un modo compatible. Con igual profundidad conserva EV y puntos negro/blanco; si también coinciden las dimensiones, conserva ROI, zoom y centro. Otros casos siguen la inicialización normal. Los archivos visitados recuerdan su frame en este proceso. Se cierra el actual antes de abrir el seleccionado; si el cierre está bloqueado se detiene. Un fallo conserva la lista y muestra el error sin saltar al siguiente. Restaurar aplica de inmediato, cierra Ajustes y restablece tamaños sin vaciar imagen/lista ni cambiar la visibilidad de módulos."
+        "text": "El cambio usa el descriptor RAW actual, el procesamiento y un modo compatible. Con igual profundidad conserva EV y puntos negro/blanco; si también coinciden las dimensiones, conserva ROI, zoom y centro. Otros casos siguen la inicialización normal. Los archivos visitados recuerdan su frame en este proceso. Se cierra el actual antes de abrir el seleccionado; si el cierre está bloqueado se detiene. Un fallo conserva la lista y muestra el error sin saltar al siguiente. Restaurar aplica de inmediato, cierra Ajustes y restablece tamaños sin vaciar imagen/lista ni cambiar la visibilidad de módulos. R/B de balance es independiente de esas reglas y persiste entre archivos, fotogramas y formatos; solo su propio reinicio o reiniciar el programa restaura 1."
       }
     ]
   },
@@ -847,7 +847,7 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
       {
         "id": "parameters",
         "title": "Paramètres partagés, erreurs et valeurs par défaut",
-        "text": "Le changement utilise le descripteur RAW actuel, le traitement et un mode compatible. Une profondeur identique conserve EV et niveaux noir/blanc ; si les dimensions correspondent aussi, ROI, zoom et centre sont conservés. Sinon, les règles normales d’initialisation s’appliquent. Les fichiers visités mémorisent leur frame dans le processus. Le fichier actif est fermé avant l’ouverture ; un blocage arrête le changement. Un échec conserve la liste et affiche une erreur sans passer au suivant. Rétablir applique immédiatement et ferme les paramètres, remet les dimensions par défaut et conserve image, liste et visibilité des modules."
+        "text": "Le changement utilise le descripteur RAW actuel, le traitement et un mode compatible. Une profondeur identique conserve EV et niveaux noir/blanc ; si les dimensions correspondent aussi, ROI, zoom et centre sont conservés. Sinon, les règles normales d’initialisation s’appliquent. Les fichiers visités mémorisent leur frame dans le processus. Le fichier actif est fermé avant l’ouverture ; un blocage arrête le changement. Un échec conserve la liste et affiche une erreur sans passer au suivant. Rétablir applique immédiatement et ferme les paramètres, remet les dimensions par défaut et conserve image, liste et visibilité des modules. R/B de balance est indépendant de ces règles et persiste entre fichiers, images et formats ; seule sa réinitialisation dédiée ou un redémarrage rétablit 1."
       }
     ]
   },
@@ -874,10 +874,132 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
       {
         "id": "parameters",
         "title": "Gemeinsame Parameter, Fehler und Standards",
-        "text": "Wechsel verwenden den aktuellen RAW-Descriptor, die Verarbeitung und einen unterstützten Modus. Gleiche Bittiefe behält EV und Schwarz-/Weißpunkte; passen auch die Abmessungen, bleiben ROI, Zoom und Bildmitte erhalten. Sonst gelten die normalen Initialisierungsregeln. Besuchte Dateien merken sich ihren Frame im Prozess. Zuerst wird die aktuelle Datei geschlossen; ein blockiertes Schließen stoppt den Wechsel. Fehler behalten die Liste und melden sich ohne automatisches Überspringen. Zurücksetzen gilt sofort und schließt die Einstellungen, setzt Bereichsgrößen zurück und behält Bild, Liste und Modulsichtbarkeit."
+        "text": "Wechsel verwenden den aktuellen RAW-Descriptor, die Verarbeitung und einen unterstützten Modus. Gleiche Bittiefe behält EV und Schwarz-/Weißpunkte; passen auch die Abmessungen, bleiben ROI, Zoom und Bildmitte erhalten. Sonst gelten die normalen Initialisierungsregeln. Besuchte Dateien merken sich ihren Frame im Prozess. Zuerst wird die aktuelle Datei geschlossen; ein blockiertes Schließen stoppt den Wechsel. Fehler behalten die Liste und melden sich ohne automatisches Überspringen. Zurücksetzen gilt sofort und schließt die Einstellungen, setzt Bereichsgrößen zurück und behält Bild, Liste und Modulsichtbarkeit. Weißabgleich R/B ist von diesen Regeln unabhängig und bleibt über Dateien, Frames und Formate erhalten; nur sein eigener Reset oder Neustart setzt auf 1."
       }
     ]
   }
+};
+
+const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string; title: string; text: string }[]>> = {
+  "zh-CN": [
+    {
+      "id": "controls",
+      "title": "显示增益与会话保持",
+      "text": "画面呈现在显示自动归一化下方提供白平衡 R/B，G 固定为 1。范围 0.01～16，显示三位小数，回车或失焦提交；空值或无效输入恢复最后有效值。仅 Demosaic 和 R/G/B 重建视图应用，RAW 强度、CFA 点阵、Remosaic 和 MONO 不应用。已应用增益跨文件、关闭/打开图像、帧、模式、位深和其他格式变化持续保留；只有白平衡自身重置或重启恢复为 1。曝光与黑白点重置不清除白平衡。"
+    },
+    {
+      "id": "sampling",
+      "title": "中性取样与单次估计",
+      "text": "点选取样后左键单击中性灰或白色区域，读取附近 32×32 个 L0 源像素，边缘约束在图像内；拖动不提交，Esc、右键或再次点击取样按钮取消，不改变 ROI。单次自动估计优先使用当前 ROI，否则使用当前整帧。估计按 CFA/Phase 识别通道，以当前显示黑点为零点，按有效样本数合并 Gr/Gb，并用 G 均值与 R、B 均值之比求增益。完整 CFA 小块均匀抽样，最多 1,048,576 个源像素，剔除缺失、近黑和近满量程块。灰世界假设在明显单色场景可能偏差；样本不足或增益越界时保留原增益。"
+    },
+    {
+      "id": "boundaries",
+      "title": "显示、数据与任务边界",
+      "text": "增益在预览转为 8-bit 之前应用，当前画面、完整预览 PNG 和图像剪贴板包含效果；不改变高倍率 DN、图像统计、RAW/Remosaic/RGB48 数据导出或重建算法。取样读取未叠加白平衡和曝光的原始数据。文件、帧、ROI、显示黑点或格式变化以及手动输入会废弃尚未完成的旧估计，防止覆盖新状态；取消任务不会清除已应用增益。"
+    }
+  ],
+  "en": [
+    {
+      "id": "controls",
+      "title": "Display gains and session lifetime",
+      "text": "Presentation provides R/B white balance below display auto normalization; G is fixed at 1. The range is 0.01–16 with three decimal places; Enter or leaving the field commits, while empty or invalid input restores the last valid gain. Applies only to Demosaic and reconstructed R/G/B views, not RAW intensity, CFA, Remosaic or MONO. Applied gains survive files, image close/open, frames, modes, bit depth and other format changes. Only the dedicated white-balance reset or restarting restores 1; exposure and black/white-point reset preserves white balance."
+    },
+    {
+      "id": "sampling",
+      "title": "Neutral picking and one-shot estimation",
+      "text": "Pick neutral reads a 32×32 L0 source-pixel patch around a left-clicked neutral gray/white area, kept inside image boundaries. Dragging does not submit; Esc, right-click or the picker button cancels without changing the ROI. Estimate once uses the current ROI, otherwise the current whole frame. It recognizes CFA/Phase channels, subtracts the display black point, merges Gr/Gb by valid sample counts and derives R/B gains from G-to-channel mean ratios. Complete CFA blocks are sampled evenly, up to 1,048,576 source pixels; missing, near-black and near-full-scale blocks are rejected. The gray-world assumption can be biased by dominant colors. Insufficient samples or out-of-range gains preserve existing values."
+    },
+    {
+      "id": "boundaries",
+      "title": "Display, data and pending operations",
+      "text": "Gains apply before preview 8-bit quantization and appear in current-view/full-preview PNG and image clipboard output. High-zoom DN, statistics, RAW/Remosaic/RGB48 data export and reconstruction algorithms stay unchanged. Sampling reads original data without display white balance or exposure. File, frame, ROI, display black point or format changes and manual edits invalidate unfinished estimates so late results cannot overwrite newer state; cancelling does not clear applied gains."
+    }
+  ],
+  "zh-TW": [
+    {
+      "id": "controls",
+      "title": "顯示增益與工作階段保持",
+      "text": "畫面呈現在顯示自動正規化下方提供白平衡 R/B，G 固定為 1。範圍 0.01～16，顯示三位小數，Enter 或失去焦點後提交；空值或無效輸入恢復最後有效值。僅 Demosaic 與 R/G/B 重建檢視套用，RAW 強度、CFA 點陣、Remosaic 與 MONO 不套用。已套用增益跨檔案、關閉/開啟影像、幀、模式、位深與其他格式變更持續保留；只有白平衡自身重設或重新啟動才恢復為 1。曝光與黑白點重設不清除白平衡。"
+    },
+    {
+      "id": "sampling",
+      "title": "中性取樣與單次估計",
+      "text": "點選取樣後以左鍵點選中性灰或白色區域，讀取附近 32×32 個 L0 來源像素，邊緣限制於影像內；拖曳不提交，Esc、右鍵或再次點選取樣按鈕可取消，不改變 ROI。單次自動估計優先使用目前 ROI，否則使用目前整幀。依 CFA/Phase 辨識通道，以顯示黑點為零點，按有效樣本數合併 Gr/Gb，再以 G 均值與 R、B 均值之比求增益。完整 CFA 區塊均勻取樣，最多 1,048,576 個來源像素，剔除缺失、近黑與接近滿量程區塊。灰世界假設在明顯單色場景可能偏差；樣本不足或增益越界時保留原增益。"
+    },
+    {
+      "id": "boundaries",
+      "title": "顯示、資料與待完成工作",
+      "text": "增益在預覽轉為 8-bit 之前套用，目前畫面、完整預覽 PNG 與影像剪貼簿包含效果；不改變高倍率 DN、影像統計、RAW/Remosaic/RGB48 資料匯出或重建演算法。取樣讀取未疊加白平衡及曝光的原始資料。檔案、幀、ROI、顯示黑點或格式變更以及手動輸入會捨棄未完成的舊估計，避免覆蓋新狀態；取消工作不會清除已套用增益。"
+    }
+  ],
+  "ja": [
+    {
+      "id": "controls",
+      "title": "表示ゲインとセッション保持",
+      "text": "画面表示の自動正規化の下に R/B ホワイトバランスがあり、G は 1 固定です。範囲 0.01～16、表示は小数点以下三桁。Enter またはフォーカス移動で確定し、空欄や無効値は直前の有効値に戻ります。Demosaic と再構成 R/G/B 表示だけに適用し、RAW 強度・CFA・Remosaic・MONO は対象外です。ゲインはファイル、画像の開閉、フレーム、モード、ビット深度などの形式変更後も保持します。専用リセットまたは再起動だけが 1 に戻し、露出・黒点/白点リセットでは消えません。"
+    },
+    {
+      "id": "sampling",
+      "title": "中性領域の指定と単発推定",
+      "text": "中性色指定後に灰色・白色の中性領域を左クリックすると周囲 32×32 の L0 元画素を読み、端では画像内に収めます。ドラッグでは確定せず、Esc・右クリック・指定ボタンの再クリックで ROI を変えずに取消できます。単発推定は現在の ROI、なければ全フレームを使用します。CFA/Phase から色を識別し、表示黒点を差し引き、Gr/Gb を有効画素数で重み付けして統合し、G と各 R/B の平均比から求めます。完全な CFA ブロックを均等に最大 1,048,576 元画素まで抽出し、欠損・黒付近・フルスケール付近を除外します。単色が支配的な場面では灰色世界仮説が偏る場合があり、サンプル不足や範囲外の推定は既存ゲインを保ちます。"
+    },
+    {
+      "id": "boundaries",
+      "title": "表示・データ・未完了処理",
+      "text": "ゲインはプレビューの 8-bit 量子化前に適用され、現在画面・全体プレビュー PNG と画像クリップボードに反映します。高倍率 DN、統計、RAW/Remosaic/RGB48 出力、再構成処理は変更しません。サンプリングは表示ホワイトバランスや露出を加えていない元データを読みます。ファイル、フレーム、ROI、表示黒点、形式変更や手入力は未完了の推定を無効化し、遅延結果による上書きを防ぎます。取消しても適用済みゲインは消えません。"
+    }
+  ],
+  "es": [
+    {
+      "id": "controls",
+      "title": "Ganancias y duración de la sesión",
+      "text": "Presentación ofrece R/B bajo la normalización automática, con G fijo en 1. Rango 0.01–16 y tres decimales; Enter o salir del campo confirma, y una entrada vacía o inválida restaura el último valor válido. Solo se aplica en Demosaic y R/G/B reconstruidos, no en intensidad RAW, CFA, Remosaic ni MONO. Persiste entre archivos, cierre/apertura de imágenes, fotogramas, modos, profundidad y otros formatos. Solo su propio reinicio o reiniciar el programa devuelve 1; restablecer exposición y puntos negro/blanco conserva el balance."
+    },
+    {
+      "id": "sampling",
+      "title": "Muestra neutra y estimación única",
+      "text": "Tras Tomar muestra, un clic izquierdo en una zona gris/blanca neutra lee 32×32 píxeles fuente L0 dentro de la imagen. Arrastrar no confirma; Esc, clic derecho o el mismo botón cancela sin cambiar el ROI. Estimar una vez usa el ROI actual o todo el fotograma. Identifica canales CFA/Phase, resta el punto negro, combina Gr/Gb según muestras válidas y calcula R/B con la razón de medias de G y cada canal. Muestrea uniformemente bloques CFA completos hasta 1,048,576 píxeles; excluye bloques incompletos, muy oscuros o próximos al máximo. Un color dominante puede sesgar la hipótesis del mundo gris; si faltan muestras o la ganancia sale del rango, conserva los valores anteriores."
+    },
+    {
+      "id": "boundaries",
+      "title": "Visualización, datos y operaciones pendientes",
+      "text": "Las ganancias se aplican antes de cuantizar la vista a 8 bits e intervienen en PNG de vista actual/completa y portapapeles de imagen. DN ampliado, estadísticas, exportación RAW/Remosaic/RGB48 y algoritmos no cambian. Lee datos originales sin balance ni exposición de visualización. Cambiar archivo, fotograma, ROI, punto negro o formato, o editar manualmente, invalida estimaciones pendientes para evitar sobrescrituras tardías; cancelar no borra ganancias aplicadas."
+    }
+  ],
+  "fr": [
+    {
+      "id": "controls",
+      "title": "Gains et durée de la session",
+      "text": "Présentation propose R/B sous la normalisation automatique, avec G fixé à 1. Plage 0.01–16, trois décimales ; Entrée ou quitter le champ valide, une entrée vide ou invalide rétablit la dernière valeur valide. S’applique seulement à Demosaic et R/G/B reconstruits, pas à l’intensité RAW, CFA, Remosaic ou MONO. Les gains persistent entre fichiers, fermeture/ouverture d’images, images, modes, profondeur et formats. Seule la réinitialisation dédiée ou un redémarrage rétablit 1 ; réinitialiser l’exposition et les points noir/blanc conserve la balance."
+    },
+    {
+      "id": "sampling",
+      "title": "Échantillon neutre et estimation ponctuelle",
+      "text": "Après Échantillonner, cliquez à gauche sur une zone grise/blanche neutre : 32×32 pixels source L0 sont lus à l’intérieur de l’image. Glisser ne valide pas ; Échap, clic droit ou le même bouton annule sans changer le ROI. Estimer une fois utilise le ROI courant, sinon l’image entière. Identifie les canaux CFA/Phase, soustrait le point noir, combine Gr/Gb selon leurs effectifs valides et calcule R/B par les rapports des moyennes de G et de chaque canal. Échantillonne uniformément des blocs CFA complets, jusqu’à 1,048,576 pixels ; rejette les blocs manquants, trop sombres ou proches du maximum. Une couleur dominante peut biaiser l’hypothèse du monde gris ; un échantillon insuffisant ou un gain hors plage conserve les valeurs antérieures."
+    },
+    {
+      "id": "boundaries",
+      "title": "Affichage, données et opérations en cours",
+      "text": "Les gains précèdent la quantification 8 bits de l’aperçu et apparaissent dans les PNG de la vue actuelle/complète et le presse-papiers d’image. DN à fort zoom, statistiques, export RAW/Remosaic/RGB48 et algorithmes restent inchangés. Lit le brut sans balance ni exposition d’affichage. Changer fichier, image, ROI, point noir ou format, ou saisir manuellement, invalide les estimations en cours pour empêcher un résultat tardif de remplacer l’état récent ; annuler n’efface pas les gains appliqués."
+    }
+  ],
+  "de": [
+    {
+      "id": "controls",
+      "title": "Anzeigeverstärkung und Sitzung",
+      "text": "Darstellung bietet R/B unter der automatischen Normalisierung; G bleibt 1. Bereich 0.01–16 mit drei Nachkommastellen. Enter oder Verlassen des Felds übernimmt, leere oder ungültige Eingaben stellen den letzten gültigen Wert wieder her. Wirkt nur in Demosaic und rekonstruierten R/G/B-Ansichten, nicht in RAW-Intensität, CFA, Remosaic oder MONO. Die Werte bleiben über Dateien, Bildschließen/-öffnen, Frames, Modi, Bittiefe und Formatwechsel erhalten. Nur der eigene Reset oder Neustart setzt auf 1; Belichtungs- und Schwarz-/Weißpunkt-Reset behält den Weißabgleich."
+    },
+    {
+      "id": "sampling",
+      "title": "Neutrale Messfläche und einmalige Schätzung",
+      "text": "Nach Graupunkt liest ein Linksklick auf eine neutrale graue/weiße Fläche 32×32 L0-Quellpixel innerhalb des Bildes. Ziehen übernimmt nicht; Esc, Rechtsklick oder dieselbe Schaltfläche bricht ohne ROI-Änderung ab. Einmal schätzen verwendet den aktuellen ROI, sonst das ganze Bild. CFA/Phase bestimmt die Kanäle; der Schwarzpunkt wird abgezogen, Gr/Gb werden nach gültigen Anzahlen zusammengeführt und R/B aus den Mittelwertverhältnissen zu G berechnet. Vollständige CFA-Blöcke werden gleichmäßig bis zu 1,048,576 Quellpixeln ausgewählt; fehlende, sehr dunkle oder nahezu übersteuerte Blöcke entfallen. Dominante Farben können die Grauweltannahme verfälschen; zu wenige Werte oder Verstärkung außerhalb des Bereichs behalten alte Werte."
+    },
+    {
+      "id": "boundaries",
+      "title": "Anzeige, Daten und ausstehende Vorgänge",
+      "text": "Die Verstärkung wirkt vor der 8-Bit-Vorschauquantisierung und erscheint in PNG der aktuellen/gesamten Vorschau sowie der Bildzwischenablage. DN bei hohem Zoom, Statistik, RAW/Remosaic/RGB48-Export und Rekonstruktion bleiben unverändert. Gemessen werden Rohwerte ohne Anzeige-Weißabgleich oder Belichtung. Datei-, Frame-, ROI-, Schwarzpunkt- oder Formatwechsel sowie manuelle Eingaben verwerfen ausstehende Schätzungen, damit späte Antworten keinen neueren Zustand überschreiben; Abbruch löscht keine angewendeten Werte."
+    }
+  ]
 };
 
 const MANUAL_UPDATE_NOTES: Readonly<Record<ResolvedLocale, string>> = {
@@ -916,7 +1038,11 @@ export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
         section.id === "workflow" ? MANUAL_UPDATE_NOTES[locale] : ""].filter(Boolean);
       const guide = section.id === "workflow" ? FILE_LIST_GUIDE[locale] : null;
       const fileList = guide ? `<div data-help-file-list>${guide.blocks.map((block) => `<div class="help-prose" data-file-list-topic="${block.id}"><h3>${block.title}</h3><p>${block.text}</p></div>`).join("")}</div>` : "";
-      return paragraphs.length || guide ? { ...section, ...(guide ? { title: guide.title, summary: guide.summary, readingTime: guide.readingTime } : {}), body: `<div class="help-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>${section.body}${fileList}` } : section;
+      const whiteBalanceGuide = section.id === "rendering" ? WHITE_BALANCE_GUIDE[locale] : null;
+      const whiteBalanceBody = whiteBalanceGuide ? '<div data-help-white-balance>' + whiteBalanceGuide.map((block) =>
+        '<div class="help-prose" data-white-balance-topic="' + block.id + '"><h3>' + block.title + '</h3><p>' + block.text + '</p></div>',
+      ).join("") + '</div>' : "";
+      return paragraphs.length || guide || whiteBalanceGuide ? { ...section, ...(guide ? { title: guide.title, summary: guide.summary, readingTime: guide.readingTime } : {}), body: `<div class="help-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>${section.body}${fileList}${whiteBalanceBody}` } : section;
     }) };
   };
   if (locale === "zh-CN") return withCli({ groups: HELP_GROUPS, sections: HELP_SECTIONS, ui: ZH_CN_UI });

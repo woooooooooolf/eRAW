@@ -262,7 +262,7 @@ fn group_indices(site: CfaSite) -> &'static [usize] {
     }
 }
 
-fn validated_roi(
+pub(crate) fn validated_roi(
     descriptor: &RawDescriptor,
     roi: Option<AnalysisRect>,
 ) -> Result<AnalysisRect, String> {

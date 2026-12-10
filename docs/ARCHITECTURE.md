@@ -94,6 +94,12 @@ RAW 强度、CFA 点阵、Remosaic、Demosaic 和 R/G/B 通道共享一组仅属
 
 自动归一化不复用完整图像统计任务。`analysis/mod.rs` 使用独立 `displayRangeRevision` 顺序扫描当前整帧 L0 原始 All DN，只累积一个精确 Histogram 和有效/缺失计数，返回 Min/Max/P1/P99；前端优先采用 `P1 < P99`，否则回退到 `Min < Max`，平坦或全缺失帧不修改现有窗口。结果作为所有显示模式共用的窗口；切换模式不会取消任务，换帧、修改描述符或关闭文件会协作取消旧任务，完成结果还必须匹配 generation、revision 与 frame。该扫描不读取 ROI、处理后 DN，也不生成语义通道、Profile 或原子平面。
 
+## 显示白平衡
+
+白平衡独立于 ProcessingSettings，R/B 由主应用保存为会话状态，G 固定为 1；文件、帧、位深和 CFA 等变化不恢复默认。它只在 Demosaic/RGB 通道的预览量化前应用，进入 TileRequest、前后端缓存键及抓拍快照；像素检查、统计、Remosaic/Demosaic 算法和数据导出不接收显示增益。抓拍复用同一瓦片结果，不在前端重复乘增益；高倍率 DN 原值保留，只联动文字对比度。
+
+独立 white_balance.rs 从原始 CFA 小块计算有界灰世界估计，复用 CFA/Phase 识别和 ROI 校验。commands.rs 为其维护 white_balance_revision，任务复制快照后释放会话锁，再到后台运行；前后端同时复核 generation/revision/frame，前端另校验黑点。取消只废弃旧任务，不清空已应用增益。完整约束见[显示白平衡](DISPLAY_WHITE_BALANCE.md)。
+
 ## 图像统计边界
 
 [图像统计设计](IMAGE_STATISTICS.md)以当前文档、当前帧和 L0 原始 CFA DN 为唯一数据源。独立 Rust `analysis` 领域模块通过内存映射扫描整帧或矩形 ROI；`app.ts` 负责任务编排，`viewport.ts` 只维护与统计窗口无关的主窗口 ROI。

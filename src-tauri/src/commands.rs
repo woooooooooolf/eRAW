@@ -7,6 +7,9 @@ use crate::raw::{
     RawWarning, TileRequest, calculate_layout, cfa_name_at, export_raw_cancellable, inspect_pixels,
     read_pixel, render_tile_cancellable, write_output_bytes,
 };
+use crate::white_balance::{
+    WhiteBalanceRequest, WhiteBalanceResult, estimate_white_balance as estimate_white_balance_impl,
+};
 use memmap2::{Mmap, MmapOptions};
 use serde::Serialize;
 use std::{
@@ -80,6 +83,13 @@ impl From<String> for CommandError {
             "analysis_invalid_frame" => "analysis_invalid_frame",
             "display_range_invalid_frame" => "display_range_invalid_frame",
             "display_invalid_window" => "display_invalid_window",
+            "stale_white_balance" => "stale_white_balance",
+            "white_balance_invalid_gain" => "white_balance_invalid_gain",
+            "white_balance_mono" => "white_balance_mono",
+            "white_balance_invalid_frame" => "white_balance_invalid_frame",
+            "white_balance_invalid_roi" => "white_balance_invalid_roi",
+            "white_balance_invalid_black_point" => "white_balance_invalid_black_point",
+            "white_balance_insufficient_samples" => "white_balance_insufficient_samples",
             "裁剪宽度和高度必须大于 0" => "export_invalid_crop",
             "裁剪区域超出有效图像范围" => "export_crop_outside",
             "输出位深必须在 8 到 16 bit 之间" => "export_invalid_depth",
@@ -165,6 +175,7 @@ pub struct AppState {
     capture_revision: Arc<AtomicU64>,
     analysis_revision: Arc<AtomicU64>,
     display_range_revision: Arc<AtomicU64>,
+    white_balance_revision: Arc<AtomicU64>,
     export_revision: Arc<AtomicU64>,
     preview_cache: Arc<Mutex<PreviewCache>>,
 }
@@ -178,6 +189,7 @@ impl Default for AppState {
             capture_revision: Arc::new(AtomicU64::new(0)),
             analysis_revision: Arc::new(AtomicU64::new(0)),
             display_range_revision: Arc::new(AtomicU64::new(0)),
+            white_balance_revision: Arc::new(AtomicU64::new(0)),
             export_revision: Arc::new(AtomicU64::new(0)),
             preview_cache: Arc::new(Mutex::new(PreviewCache::default())),
         }
@@ -384,13 +396,15 @@ pub async fn render_raw_tile(
         return Err(CommandError::new("stale_generation"));
     }
     let cache_key = format!(
-        "{}:{}:{:?}:{:?}:{}:{}:{}:{}:{}:{}",
+        "{}:{}:{:?}:{:?}:{}:{}:{}:{}:{}:{}:{}:{}",
         request.generation,
         request.frame,
         request.mode,
         request.processing,
         request.display_window.black_point,
         request.display_window.white_point,
+        request.white_balance.red.to_bits(),
+        request.white_balance.blue.to_bits(),
         request.level,
         request.tile_x,
         request.tile_y,
@@ -648,6 +662,63 @@ pub fn cancel_raw_display_range(display_range_revision: u64, state: State<'_, Ap
     state
         .display_range_revision
         .fetch_max(display_range_revision, Ordering::AcqRel);
+}
+
+#[tauri::command]
+pub async fn estimate_raw_white_balance(
+    request: WhiteBalanceRequest,
+    state: State<'_, AppState>,
+) -> Result<WhiteBalanceResult, CommandError> {
+    let previous_revision = state
+        .white_balance_revision
+        .fetch_max(request.white_balance_revision, Ordering::AcqRel);
+    if previous_revision > request.white_balance_revision {
+        return Err(CommandError::new("stale_white_balance"));
+    }
+    let (map, descriptor, layout, generation) = {
+        let guard = lock_document(&state)?;
+        let document = guard
+            .as_ref()
+            .ok_or_else(|| CommandError::new("document_not_open"))?;
+        (
+            document.map.clone(),
+            document.descriptor.clone(),
+            document.layout,
+            document.generation,
+        )
+    };
+    if request.generation != generation {
+        return Err(CommandError::new("stale_generation"));
+    }
+    let generation_clock = state.generation_clock.clone();
+    let white_balance_revision = state.white_balance_revision.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        let bytes: &[u8] = match map.as_ref() {
+            Some(value) => value.as_ref(),
+            None => &[],
+        };
+        let result = estimate_white_balance_impl(bytes, &descriptor, &layout, &request, || {
+            generation_clock.load(Ordering::Acquire) == request.generation
+                && white_balance_revision.load(Ordering::Acquire) == request.white_balance_revision
+        })
+        .map_err(CommandError::from)?;
+        if generation_clock.load(Ordering::Acquire) != request.generation {
+            return Err(CommandError::new("stale_generation"));
+        }
+        if white_balance_revision.load(Ordering::Acquire) != request.white_balance_revision {
+            return Err(CommandError::new("stale_white_balance"));
+        }
+        Ok(result)
+    })
+    .await
+    .map_err(|error| CommandError::new("white_balance_task_failed").with_cause(error))?
+}
+
+#[tauri::command]
+pub fn cancel_raw_white_balance(white_balance_revision: u64, state: State<'_, AppState>) {
+    state
+        .white_balance_revision
+        .fetch_max(white_balance_revision, Ordering::AcqRel);
 }
 
 #[tauri::command]

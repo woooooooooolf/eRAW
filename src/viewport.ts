@@ -28,6 +28,7 @@ import {
   type DemosaicPixelValueMode,
   type DisplayMode,
   type DisplayWindow,
+  type DisplayWhiteBalance,
   type DocumentInfo,
   type ProcessingSettings,
   type TileRequest,
@@ -52,6 +53,7 @@ interface DisplaySettings {
   mode: DisplayMode;
   processing: ProcessingSettings;
   displayWindow: DisplayWindow;
+  whiteBalance: DisplayWhiteBalance;
 }
 
 interface TextureEntry {
@@ -90,6 +92,7 @@ export interface ViewportCallbacks {
   onPointerPixelChange(sample: ImagePoint | null): void;
   onRenderStats(levelLabel: string, loaded: number, pending: number, timing: TileTimingStats): void;
   onSelectionChange(selection: ImageRect | null): void;
+  onWhiteBalancePick(point: ImagePoint | null): void;
   onError(error: unknown, messageKey: MessageKey, scope: ViewportDiagnosticScope): void;
   onDiagnosticClear(scope: ViewportDiagnosticScope): void;
 }
@@ -214,6 +217,7 @@ export class RawViewport {
     mode: "bayer",
     processing: DEFAULT_PROCESSING_SETTINGS,
     displayWindow: { blackPoint: 0, whitePoint: 1023 },
+    whiteBalance: { red: 1, blue: 1 },
   };
   private textures = new Map<string, TextureEntry>();
   private inFlight = new Map<string, number>();
@@ -231,6 +235,9 @@ export class RawViewport {
   private selectionContextMenuAlreadySuppressed = false;
   private suppressContextMenuUntil = 0;
   private interactionMode: "pan" | "select" = "pan";
+  private whiteBalancePicker = false;
+  private whiteBalancePickPointer: { id: number; start: ImagePoint; dragged: boolean } | null = null;
+  private whiteBalancePickSuppressedUntil = 0;
   private dragX = 0;
   private dragY = 0;
   private dragCameraX = 0;
@@ -340,6 +347,7 @@ export class RawViewport {
       this.updatePointerPosition(null);
     });
     this.canvas.addEventListener("dblclick", () => {
+      if (this.whiteBalancePicker || performance.now() < this.whiteBalancePickSuppressedUntil) return;
       if (Math.abs(this.zoom - this.fitScale) < 0.001) this.actualSize(); else this.fit();
     });
     this.bindScrollbar(this.horizontalScrollbar, this.horizontalThumb, "x");
@@ -439,6 +447,8 @@ export class RawViewport {
       settings.mode === this.settings.mode
       && settings.displayWindow.blackPoint === this.settings.displayWindow.blackPoint
       && settings.displayWindow.whitePoint === this.settings.displayWindow.whitePoint
+      && settings.whiteBalance.red === this.settings.whiteBalance.red
+      && settings.whiteBalance.blue === this.settings.whiteBalance.blue
       && settings.processing.demosaicAlgorithm === this.settings.processing.demosaicAlgorithm
       && settings.processing.remosaic.sameColorReconstruction
         === this.settings.processing.remosaic.sameColorReconstruction
@@ -447,6 +457,20 @@ export class RawViewport {
     this.settings = settings;
     this.clearTextures();
     this.requestDraw();
+  }
+
+  setWhiteBalancePicker(enabled: boolean): void {
+    this.whiteBalancePicker = enabled && Boolean(this.document);
+    if (this.whiteBalancePickPointer) {
+      const id = this.whiteBalancePickPointer.id;
+      if (this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
+      this.whiteBalancePickPointer = null;
+    }
+    this.canvas.classList.toggle("white-balance-picking", this.whiteBalancePicker);
+    if (this.whiteBalancePicker) {
+      this.canvas.tabIndex = -1;
+      this.canvas.focus({ preventScroll: true });
+    }
   }
 
   setPreferences(preferences: { wheelSensitivity: number; maxTextures: number }): void {
@@ -548,6 +572,7 @@ export class RawViewport {
         remosaic: { ...this.settings.processing.remosaic },
       },
       displayWindow: { ...this.settings.displayWindow },
+      whiteBalance: { ...this.settings.whiteBalance },
       channelRendering: this.channelRendering,
       displayExposure: this.displayExposure,
       missingPixelAppearance: { ...this.missingPixelAppearance },
@@ -875,6 +900,17 @@ export class RawViewport {
   private onPointerDown(event: PointerEvent): void {
     if (!this.document) return;
     const point = this.eventPoint(event);
+    if (this.whiteBalancePicker) {
+      event.preventDefault();
+      if (event.button === 2) {
+        this.suppressContextMenuUntil = performance.now() + 750;
+        this.callbacks.onWhiteBalancePick(null);
+      } else if (event.button === 0) {
+        this.whiteBalancePickPointer = { id: event.pointerId, start: { x: event.clientX, y: event.clientY }, dragged: false };
+        this.canvas.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
     if (this.interactionMode === "select" && event.button === 2) {
       this.selectionBeforeInteraction = this.overlayLayer.selection.rect;
       this.selectionPointerId = event.pointerId;
@@ -897,6 +933,15 @@ export class RawViewport {
 
   private onPointerMove(event: PointerEvent): void {
     if (!this.document) return;
+    if (this.whiteBalancePickPointer?.id === event.pointerId) {
+      const gesture = this.whiteBalancePickPointer;
+      const samples = [event, ...(event.getCoalescedEvents?.() ?? [])];
+      gesture.dragged ||= samples.some((sample) => hasExceededRoiDragThreshold(
+        gesture.start, { x: sample.clientX, y: sample.clientY },
+      ));
+      this.updatePointerPosition(this.updateCrosshair(event));
+      return;
+    }
     if (
       this.selectionPointerId === event.pointerId
       && this.selectionStartClient
@@ -937,6 +982,20 @@ export class RawViewport {
   }
 
   private onPointerUp(event: PointerEvent): void {
+    if (this.whiteBalancePickPointer?.id === event.pointerId) {
+      const gesture = this.whiteBalancePickPointer;
+      this.whiteBalancePickPointer = null;
+      if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+      if (this.whiteBalancePicker && !gesture.dragged && !hasExceededRoiDragThreshold(gesture.start, { x: event.clientX, y: event.clientY })) {
+        const point = this.transform.screenToImage(this.eventPoint(event));
+        if (this.document && point.x >= 0 && point.y >= 0
+          && point.x < this.document.descriptor.width && point.y < this.document.descriptor.height) {
+          this.whiteBalancePickSuppressedUntil = performance.now() + 750;
+          this.callbacks.onWhiteBalancePick({ x: Math.floor(point.x), y: Math.floor(point.y) });
+        }
+      }
+      return;
+    }
     if (this.selectionPointerId === event.pointerId) {
       const completedSelection = this.selecting;
       if (completedSelection) {
@@ -959,6 +1018,11 @@ export class RawViewport {
   }
 
   private onPointerCancel(event: PointerEvent): void {
+    if (this.whiteBalancePickPointer?.id === event.pointerId) {
+      if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+      this.whiteBalancePickPointer = null;
+      return;
+    }
     if (this.selectionPointerId === event.pointerId) {
       this.abortSelectionGesture();
       return;
@@ -1132,7 +1196,10 @@ export class RawViewport {
 
   private tileKey(level: number, x: number, y: number): string {
     if (!this.document) return "";
-    return `${this.document.generation}:${this.frame}:${this.settings.mode}:${this.settings.processing.demosaicAlgorithm}:${this.settings.processing.remosaic.sameColorReconstruction}:${this.settings.displayWindow.blackPoint}:${this.settings.displayWindow.whitePoint}:${level}:${x}:${y}`;
+    return [this.document.generation, this.frame, this.settings.mode,
+      this.settings.processing.demosaicAlgorithm, this.settings.processing.remosaic.sameColorReconstruction,
+      this.settings.displayWindow.blackPoint, this.settings.displayWindow.whitePoint,
+      this.settings.whiteBalance.red, this.settings.whiteBalance.blue, level, x, y].join(":");
   }
 
   private visibleTiles(level: number): Array<{ x: number; y: number }> {
@@ -1223,6 +1290,7 @@ export class RawViewport {
       displayMode: this.settings.mode,
       processing: this.settings.processing,
       displayWindow: this.settings.displayWindow,
+      whiteBalance: this.settings.whiteBalance,
       displayExposure: this.displayExposure,
       transform: this.transform,
       width: this.width,
@@ -1281,6 +1349,7 @@ export class RawViewport {
       mode: this.settings.mode,
       processing: this.settings.processing,
       displayWindow: this.settings.displayWindow,
+      whiteBalance: this.settings.whiteBalance,
     };
     void renderTile(request).then((bytes) => {
       if (!this.document || revision !== this.renderRevision || key !== this.tileKey(level, tileX, tileY)) return;
