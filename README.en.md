@@ -121,7 +121,7 @@ See the [engineering documentation index](docs/README.md) for product decisions,
 
 - eRAW diagnoses raw sensor data; it does not perform photo enhancement such as denoising, sharpening, sensor color calibration, or bad-pixel repair.
 - Demosaic currently uses a bilinear algorithm.
-- Rectangular ROI selection, coordinate entry, and region statistics over L0 raw CFA DN are supported. A selected ROI shows theme-aware coordinates and dimensions at the preview’s top-right; the hint is hidden without a selection (development source; not released yet).
+- Rectangular ROI selection, coordinate entry, and region statistics over L0 raw CFA DN are supported. A selected ROI shows theme-aware coordinates and dimensions at the preview’s top-right; the hint is hidden without a selection (development source; not released yet). Mouse ROI selection and its boundary work in every available display mode, including Demosaic, R/G/B and Remosaic. Mode changes preserve the selection and mouse-selection state. Coordinates always refer to the source image, and statistics still read L0 raw CFA DN.
 - There is no general-purpose batch-processing workflow.
 
 ## Maintenance and contributions

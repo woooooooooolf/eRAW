@@ -249,7 +249,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       <div class="help-card-grid">
         <article><h3>高倍率像素值</h3><p>RAW、CFA 和 Remosaic 显示当前站点的单个 DN；R/G/B 显示对应重建通道；Demosaic 可按设置显示原始站点 DN 或三行 R/G/B 重建值。</p></article>
         <article><h3>网格与数值分离</h3><p>关闭像素值会停止额外 DN 检查请求并隐藏文字，但像素网格仍可保留。网格颜色和通道着色只影响画面呈现。</p></article>
-        <article><h3>鼠标 ROI</h3><p>按 <kbd>R</kbd> 后持续使用右键拖动。短距离右键仍打开主画布菜单；拖动可从图像外开始，端点会钳制到图像边缘。</p></article>
+        <article><h3>鼠标 ROI</h3><p>所有可用显示模式均可按 <kbd>R</kbd> 后持续右键拖动，切换模式保留框选状态和边框。短距离右键仍打开主画布菜单；拖动可从图像外开始，端点会钳制到图像边缘。ROI 始终使用原图坐标，统计读取原始 CFA DN。</p></article>
         <article><h3>坐标 ROI</h3><p><kbd>Shift</kbd><kbd>R</kbd> 输入左上和右下端点。坐标从 (0,0) 开始，两端均包含；反向、非整数或越界坐标会被拒绝。</p></article>
       </div>
       ${equation("包含式端点转矩形", String.raw`\begin{aligned}W_{\mathrm{ROI}}&=x_1-x_0+1,\quad 0\le x_0\le x_1<W\\H_{\mathrm{ROI}}&=y_1-y_0+1,\quad 0\le y_0\le y_1<H\end{aligned}`)}

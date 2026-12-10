@@ -94,6 +94,7 @@ export interface ViewportCallbacks {
   onSampleChange(sample: ImagePoint | null): void;
   onPointerPixelChange(sample: ImagePoint | null): void;
   onRenderStats(levelLabel: string, loaded: number, pending: number, timing: TileTimingStats): void;
+  onSelectionStart?(): void;
   onSelectionChange(selection: ImageRect | null): void;
   onWhiteBalancePick(point: ImagePoint | null): void;
   onError(error: unknown, messageKey: MessageKey, scope: ViewportDiagnosticScope): void;
@@ -1004,6 +1005,7 @@ export class RawViewport {
           this.document.descriptor.height,
         );
         this.canvas.classList.add("selecting");
+        this.callbacks.onSelectionStart?.();
       }
       if (!this.selecting) return;
       this.overlayLayer.updateSelection(

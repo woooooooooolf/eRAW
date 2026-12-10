@@ -72,10 +72,13 @@ bash scripts/setup-linux.sh deps
 bash scripts/setup-linux.sh webdriver
 xvfb-run -a node tests/linux-webdriver.mjs
 xvfb-run -a node tests/help-localization-webdriver.mjs
+xvfb-run -a node tests/roi-modes-webdriver.mjs
 ```
 
-共享依赖脚本同时安装 Fontconfig 工具及系统字体。帮助/字体回归不使用 Windows 字体覆盖，检查七语实际文本的字形覆盖、首屏、全部 15 篇切换、语言/主题同步与关闭重开；仅检测 DOM 元素存在不能排除窗口空白。
+共享依赖脚本同时安装 Fontconfig 工具、系统字体及 ROI 回归使用的 xdotool。帮助/字体回归不使用 Windows 字体覆盖，检查七语实际文本的字形覆盖、首屏、全部 15 篇切换、语言/主题同步与关闭重开；仅检测 DOM 元素存在不能排除窗口空白。
 
 测试启动真实 Release ELF，使用隔离的 XDG 用户目录和合成 RAW，覆盖两帧渲染、语言、最小窗口、独立手册及关闭文档，保存截图至 `artifacts/linux-smoke`，并在结束时关闭测试进程。WSLg 可直接运行 `node tests/linux-webdriver.mjs`。仅在 root 测试环境因 WebKit 沙箱限制无法启动时，为该次测试进程设置 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`；正式程序与工作流不设置该变量。
 
 WSL/WSLg 和 Xvfb 验证不能替代原生 GNOME 的 Wayland/X11、显卡驱动、系统文件对话框、图像剪贴板与多显示器验收。没有为未复现的问题全局关闭 GPU 加速或添加渲染兼容开关。正式发布前，应明确保留尚未覆盖的验收项，不能将本轮自动化结果宣传为所有 Linux 环境均已通过。
+
+鼠标 ROI 专项回归使用隔离 Xvfb 内的 X11/XTEST 输入，覆盖真实按下、移动和释放；WebDriver 负责页面状态检查。该测试将 GDK 后端限定为 X11，避免 WSLg 的 Wayland 环境绕过 Xvfb；不改变正式程序的后端选择，也不据此宣称原生 Wayland 输入已验收。

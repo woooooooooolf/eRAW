@@ -396,6 +396,7 @@ export class ErawApp {
       onRenderStats: (levelLabel, loaded, pending, timing) => {
         this.updateRenderStatus(levelLabel, loaded, pending, timing);
       },
+      onSelectionStart: () => this.setCanvasContextMenuOpen(false),
       onSelectionChange: (selection) => this.onRoiSelectionChange(selection),
       onWhiteBalancePick: (point) => this.onWhiteBalancePick(point),
       onError: (error, messageKey, scope) => this.reportRuntimeError(error, messageKey, 5000, scope),
@@ -2526,6 +2527,7 @@ export class ErawApp {
   }
 
   private onRoiSelectionChange(_selection: ImageRect | null): void {
+    this.setCanvasContextMenuOpen(false);
     this.cancelWhiteBalanceOperation();
     if (_selection && this.viewport.getInteractionMode() === "select") this.roiSource = "mouse";
     if (!_selection) this.roiSource = null;
@@ -2908,11 +2910,8 @@ export class ErawApp {
   }
 
   private beginMouseRoiSelection(): void {
-    if (!this.document) return;
-    if (!["raw", "bayer"].includes(this.displayMode)) {
-      this.showToast(t("roi.mouseUnavailable"), "error");
-      return;
-    }
+    if (!this.document?.layout.frameCount) return;
+    this.cancelWhiteBalanceOperation();
     this.roiSource = "mouse";
     this.viewport.setSelectionVisible(true);
     this.viewport.setInteractionMode("select");
@@ -3012,11 +3011,7 @@ export class ErawApp {
     const mouseButton = this.get<HTMLButtonElement>("roi-mouse-button");
     const coordinatesButton = this.get<HTMLButtonElement>("roi-coordinates-button");
     const available = Boolean(this.document?.layout.frameCount);
-    const supportsMouseSelection = ["raw", "bayer"].includes(this.displayMode);
-    if (!supportsMouseSelection && this.viewport.getInteractionMode() === "select") {
-      this.viewport.setInteractionMode("pan");
-    }
-    mouseButton.disabled = !available || !supportsMouseSelection;
+    mouseButton.disabled = !available;
     coordinatesButton.disabled = !available;
     const mouseActive = this.roiSource === "mouse";
     const coordinatesActive = this.roiSource === "coordinates";
@@ -3036,7 +3031,7 @@ export class ErawApp {
     readout.querySelector("strong")!.textContent = summary;
     readout.setAttribute("aria-label", summary ? `${t("roi.menuTitle")}: ${summary}` : "");
     readout.setAttribute("aria-description", t("roi.dialogHint"));
-    const selectionVisible = supportsMouseSelection
+    const selectionVisible = available
       && (Boolean(selection) || this.viewport.getInteractionMode() === "select");
     this.viewport.setSelectionVisible(selectionVisible);
   }
@@ -3064,6 +3059,7 @@ export class ErawApp {
     if (event.defaultPrevented) return;
     if (event.key === "Escape" && this.viewport.cancelSelection()) {
       event.preventDefault();
+      this.setCanvasContextMenuOpen(false);
       this.updateRoiPresentation();
     }
     else if (event.key === "Escape" && this.shortcutMenuIsOpen()) {

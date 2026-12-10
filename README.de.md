@@ -121,7 +121,7 @@ Im [Index der technischen Dokumentation](docs/README.md) finden Sie Produktentsc
 
 - eRAW dient der Diagnose roher Sensordaten; Fotoverbesserungen wie Rauschreduzierung, Schärfung, Farbkalibrierung des Sensors oder Reparatur defekter Pixel werden nicht durchgeführt.
 - Demosaic verwendet derzeit einen bilinearen Algorithmus.
-- Rechteckige ROI-Auswahl, Koordinateneingabe und Bereichsstatistiken über rohe L0-CFA-DN werden unterstützt. Ein ausgewählter ROI zeigt themengerechte Koordinaten und Abmessungen rechts oben in der Vorschau; ohne Auswahl bleibt der Hinweis verborgen (Entwicklungsstand, noch nicht veröffentlicht).
+- Rechteckige ROI-Auswahl, Koordinateneingabe und Bereichsstatistiken über rohe L0-CFA-DN werden unterstützt. Ein ausgewählter ROI zeigt themengerechte Koordinaten und Abmessungen rechts oben in der Vorschau; ohne Auswahl bleibt der Hinweis verborgen (Entwicklungsstand, noch nicht veröffentlicht). Maus-ROI und Auswahlrahmen funktionieren in allen verfügbaren Anzeigemodi, einschließlich Demosaic, R/G/B und Remosaic. Ein Moduswechsel behält ROI und Auswahlzustand bei. Die Koordinaten beziehen sich auf das Quellbild; die Statistik liest weiterhin rohe L0-CFA-DN.
 - Es gibt keinen allgemeinen Stapelverarbeitungsablauf.
 
 ## Wartung und Beiträge

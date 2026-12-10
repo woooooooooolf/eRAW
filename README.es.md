@@ -121,7 +121,7 @@ Consulta el [índice de documentación técnica](docs/README.md) para conocer la
 
 - eRAW diagnostica datos sin procesar del sensor; no realiza mejoras fotográficas como reducción de ruido, enfoque, calibración de color del sensor o reparación de píxeles defectuosos.
 - Demosaic utiliza actualmente un algoritmo bilineal.
-- Se admiten la selección de ROI rectangular, la entrada de coordenadas y las estadísticas regionales sobre DN CFA RAW de nivel L0. El ROI seleccionado muestra coordenadas y dimensiones adaptadas al tema arriba a la derecha de la vista previa; sin selección se oculta (código en desarrollo, aún no publicado).
+- Se admiten la selección de ROI rectangular, la entrada de coordenadas y las estadísticas regionales sobre DN CFA RAW de nivel L0. El ROI seleccionado muestra coordenadas y dimensiones adaptadas al tema arriba a la derecha de la vista previa; sin selección se oculta (código en desarrollo, aún no publicado). La selección de ROI con el ratón y su borde funcionan en todos los modos disponibles, incluidos Demosaic, R/G/B y Remosaic. Cambiar de modo conserva el ROI y el estado de selección. Las coordenadas pertenecen a la imagen de origen y las estadísticas leen DN CFA originales de L0.
 - No hay un flujo de procesamiento por lotes de propósito general.
 
 ## Mantenimiento y contribuciones
