@@ -21,7 +21,6 @@
 
 ![eRAW main window in English](docs/images/readme-main-en.png)
 
-Current source interface; consult the matching release notes for shipped capabilities.
 
 ## Download
 
@@ -39,6 +38,7 @@ Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each wit
 - RAW intensity, CFA, Remosaic, Demosaic, and individual R/G/B channel views.
 - Display white balance offers manual R/B gains, neutral-patch picking and one-shot ROI/full-frame estimation. Gains persist across files, frames and format changes; PNG captures include the effect while DN, statistics and data exports stay unchanged (development source; not released yet). Display keeps 16-bit DN until final output and reserves common brightness headroom for white-balance gains; the image may darken and EV adjusts brightness.
 - Global offset adds/clamps integer DN before preview reconstruction for simple manual black subtraction. One input; enter 0 to clear. Statistics and RAW/RGB48 data exports always use source data (development source; not released yet).
+- Parameters are grouped into Image processing and Image presentation. Focused numeric inputs support plain vertical wheel stepping within their bounds (development source; not released yet).
 - Hierarchical tiled rendering, LOD, and a GPU tile cache for large images.
 - Zooming, panning, pixel inspection, raw CFA channel identification, and DN readout.
 - Nine UI themes and seven interface languages, switchable at runtime.

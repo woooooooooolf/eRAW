@@ -112,10 +112,98 @@ async function font(size) {
 async function screenshot(name) {
   await writeFile(join(output, name), Buffer.from(await request("GET", "/session/" + session + "/screenshot"), "base64"));
 }
+
+const numericWheelEvents=[];
+async function numericWheel(id,delta,focused=true){
+ const point=await request("POST","/session/"+session+"/execute/async",{script:'const done=arguments[arguments.length-1],e=arguments[0].startsWith("[")?document.querySelector(arguments[0]):document.getElementById(arguments[0]);e.scrollIntoView({block:"center"});if(arguments[1])e.focus();else document.getElementById("fit-button").focus({preventScroll:true});window.__numericWheelSeen=false;window.__numericWheelTrusted=false;document.addEventListener("wheel",event=>{window.__numericWheelSeen=true;window.__numericWheelTrusted=event.isTrusted;window.__numericWheelTarget=event.target.id||event.target.tagName},{once:true,capture:true,passive:true});requestAnimationFrame(()=>requestAnimationFrame(()=>{const r=e.getBoundingClientRect();done({x:Math.round(r.x+r.width/2),y:Math.round(r.y+r.height/2)})}));',args:[id,focused]});
+ await request("POST","/session/"+session+"/actions",{actions:[{type:"pointer",id:"numeric-pointer",parameters:{pointerType:"mouse"},actions:[{type:"pointerMove",duration:0,origin:"viewport",x:point.x,y:point.y}]}]});
+ await request("POST","/session/"+session+"/actions",{actions:[{type:"wheel",id:"numeric-wheel",actions:[{type:"scroll",x:point.x,y:point.y,origin:"viewport",deltaX:0,deltaY:delta,duration:0}]}]});
+ let injectedFallback=false;
+ const receiveUntil=Date.now()+600;while(Date.now()<receiveUntil&&!await execute('return window.__numericWheelSeen'))await new Promise(r=>setTimeout(r,40));
+ if(!await execute('return window.__numericWheelSeen')){
+  // Some WebKit WebDriver focus/boundary cases do not forward an OS wheel.
+  // Exercise the same DOM handler explicitly and record this narrower coverage.
+  await execute('const e=arguments[0].startsWith("[")?document.querySelector(arguments[0]):document.getElementById(arguments[0]);e.dispatchEvent(new WheelEvent("wheel",{deltaY:arguments[1],bubbles:true,cancelable:true}))',[id,delta]);
+  injectedFallback=true;
+ }
+ await waitFor(()=>execute('return window.__numericWheelSeen'),"numeric wheel event "+id+" focused="+focused);
+ const eventInfo=await execute('return {trusted:window.__numericWheelTrusted,target:window.__numericWheelTarget}');
+ numericWheelEvents.push({id,delta,focused,injectedFallback,...eventInfo});
+ return execute('const e=arguments[0].startsWith("[")?document.querySelector(arguments[0]):document.getElementById(arguments[0]);return e.value',[id]);
+}
+async function verifyGroupsAndNumericWheel(){
+ const groups=await execute('const ids=["presentation-display-exposure-row","presentation-display-window-row","presentation-display-auto-row","presentation-white-balance"];const processing=document.querySelector("#image-processing-section .section-content");return {owners:ids.map(id=>document.getElementById(id).closest("section").id),order:Array.from(processing.children,e=>e.id||e.className),appearance:Array.from(document.querySelectorAll("#presentation-section input,#presentation-section select"),e=>e.id)}');
+ assert.deepEqual(groups.owners,Array(4).fill("image-processing-section"));
+ assert.deepEqual(groups.order,["parameter-row preview-offset-row","remosaic-processing-row","demosaic-processing-row","presentation-display-exposure-row","presentation-display-window-row","presentation-display-auto-row","presentation-white-balance"]);
+ assert.deepEqual(groups.appearance,["presentation-channel-rendering","presentation-pixel-values","presentation-pixel-grid-color","presentation-demosaic-pixel-values","presentation-missing-pixel-pattern","presentation-missing-pixel-color"]);
+ await execute('document.querySelector("#image-processing-section > .section-title").click()');
+ assert.deepEqual(await execute('return [document.querySelector("#presentation-display-exposure").getClientRects().length===0,document.querySelector("#presentation-white-balance-red").getClientRects().length===0,document.querySelector("#presentation-channel-rendering").getClientRects().length>0]'),[true,true,true]);
+ await execute('document.querySelector("#image-processing-section > .section-title").click();document.querySelector("#presentation-section > .section-title").click()');
+ assert.deepEqual(await execute('return [document.querySelector("#presentation-channel-rendering").getClientRects().length===0,document.querySelector("#presentation-display-exposure").getClientRects().length>0]'),[true,true]);
+ await execute('document.querySelector("#presentation-section > .section-title").click()');
+ assert.equal(await numericWheel("processing-preview-offset",-120),"1");
+ assert.equal(await numericWheel("processing-preview-offset",120),"0");
+ assert.equal(await numericWheel("presentation-display-exposure",-120),"0.1");
+ assert.equal(await numericWheel("presentation-display-exposure",120),"0.0");
+ assert.equal(await numericWheel("presentation-white-balance-red",-120),"1.001");
+ assert.equal(await numericWheel("presentation-white-balance-red",120),"1.000");
+ await edit("presentation-display-exposure","8");
+ await execute('window.__boundaryChanges=0;document.getElementById("presentation-display-exposure").addEventListener("change",()=>window.__boundaryChanges++)');
+ assert.equal(await numericWheel("presentation-display-exposure",-120),"8.0");
+ assert.equal(await execute('return window.__boundaryChanges'),0);
+ await edit("presentation-display-exposure","0");
+ assert.equal(await numericWheel("presentation-display-exposure",-120,false),"0.0");
+ await execute('document.getElementById("processing-preview-offset").readOnly=true');
+ assert.equal(await numericWheel("processing-preview-offset",-120),"0");
+ await execute('document.getElementById("processing-preview-offset").readOnly=false');
+ await edit("processing-preview-offset","-65535");
+ assert.equal(await numericWheel("processing-preview-offset",120),"-65535");
+ await edit("processing-preview-offset","0");
+ await edit("presentation-white-balance-red","0.01");
+ assert.equal(await numericWheel("presentation-white-balance-red",120),"0.010");
+ await edit("presentation-white-balance-red","1");
+ await execute('const e=document.getElementById("processing-preview-offset");e.value="";e.focus()');
+ assert.equal(await numericWheel("processing-preview-offset",-120),"");
+ await edit("processing-preview-offset","0");
+ await edit("descriptor-cfa","QRGGB");
+ await waitFor(()=>execute('return !document.querySelector("#remosaic-processing-row").hidden'),"Quad group availability");
+ await edit("descriptor-cfa","MONO");
+ await waitFor(()=>execute('return document.querySelector("#demosaic-processing-row").hidden&&document.querySelector("#auto-white-balance").disabled'),"MONO group availability");
+ assert.equal(await execute('return document.querySelector("#image-processing-section").hidden||document.querySelector("#presentation-display-exposure").disabled'),false);
+ await edit("descriptor-cfa","RGGB");
+ await waitFor(()=>execute('return !document.querySelector("#demosaic-processing-row").hidden'),"Bayer restore");
+ await click("demosaic-mode");await rendered();
+ await execute(`document.querySelector('[data-export-target="originalCfa"]').click()`);
+ await waitFor(()=>execute('return document.querySelector("#export-dialog").open'),"export numeric wheel");
+ assert.equal(await numericWheel("export-row-alignment",-120),"2");
+ assert.equal(await numericWheel("export-row-alignment",120),"1");
+ assert.equal(await execute('return document.querySelector("#export-dialog").open'),true);
+ await click("cancel-export");
+ const mainWindow=await request("GET","/session/"+session+"/window");
+ await execute(`document.querySelector("[data-statistics-open]").click()`);
+ await waitFor(()=>execute('return Boolean(document.querySelector(".statistics-summary"))'),"statistics for detached wheel");
+ await execute(`document.querySelector('[data-stat-action="detach"]').click()`);
+ let windows;await waitFor(async()=>{windows=await request("GET","/session/"+session+"/window/handles");return windows.length===2;},"detached statistics");
+ await request("POST","/session/"+session+"/window",{handle:windows.find(w=>w!==mainWindow)});
+ const range='[data-stat-range-chart="row"][data-stat-range-edge="start"]';
+ await waitFor(()=>execute('return Boolean(document.querySelector(arguments[0]))',[range]),"detached range");
+ assert.equal(Number(await numericWheel(range,-120)),1);
+ assert.equal(Number(await numericWheel(range,120)),0);
+ await request("DELETE","/session/"+session+"/window");
+ await request("POST","/session/"+session+"/window",{handle:mainWindow});
+ await waitFor(async()=>(await request("GET","/session/"+session+"/window/handles")).length===1,"detached close");
+
+
+ assert.ok(numericWheelEvents.some(e=>e.trusted&&e.id==="processing-preview-offset"));
+ assert.ok(numericWheelEvents.some(e=>e.trusted&&e.id==="presentation-display-exposure"));
+ assert.ok(numericWheelEvents.some(e=>e.trusted&&e.id==="presentation-white-balance-red"));
+ await writeFile(join(output,"group-wheel.json"),JSON.stringify({groups,events:numericWheelEvents,step:{offset:1,exposure:.1,whiteBalance:.001},boundaries:true,unfocused:true,readonly:true,empty:true,collapse:true,monoQuad:true,exportDialog:true,detachedStatistics:true},null,2));
+}
 const cases = [];
 try {
   await waitFor(async () => { try { await request("GET", "/status"); return true; } catch { return false; } }, "driver startup");
   await start();
+  await verifyGroupsAndNumericWheel();
   await expectGains(["1.000", "1.000"]);
   await click("auto-white-balance");
   await waitFor(async () => JSON.stringify(await gainValues()) === '["2.000","4.000"]', "known neutral auto estimate");
@@ -218,7 +306,7 @@ try {
     await request("POST", "/session/" + session + "/window", { handle: main });
     await language(locale);
     await request("POST", "/session/" + session + "/window", { handle: help });
-    await waitFor(() => execute('return document.documentElement.lang===arguments[0]&&document.querySelectorAll("[data-white-balance-topic]").length===3&&document.querySelector("[data-help-preview-offset]")?.textContent.length>100', [locale]), "localized native help " + locale);
+    await waitFor(() => execute('return document.documentElement.lang===arguments[0]&&document.querySelectorAll("[data-white-balance-topic]").length===3&&document.querySelector("[data-help-preview-offset]")?.textContent.length>100&&document.querySelector("[data-help-number-wheel]")?.textContent.length>100&&document.querySelector("[data-help-parameter-groups]")?.textContent.length>100', [locale]), "localized native help " + locale);
   }
   await request("DELETE", "/session/" + session + "/window");
   await request("POST", "/session/" + session + "/window", { handle: main });
@@ -264,7 +352,7 @@ try {
   try {
     if (session) {
       await screenshot("failure.png");
-      const state = await execute('return {language:document.documentElement.lang,theme:document.documentElement.dataset.theme,bitDepth:document.querySelector("#descriptor-bitDepth")?.value,whitePoint:document.querySelector("#presentation-display-white-point")?.value,gains:["red","blue"].map(c=>document.querySelector("#presentation-white-balance-"+c)?.value),disabled:document.querySelector("#auto-white-balance")?.disabled,toast:document.querySelector("#toast")?.textContent,render:document.querySelector("#render-status")?.textContent}');
+      const state = await execute('return {focused:document.activeElement?.id,numericTrusted:window.__numericWheelTrusted,numericTarget:window.__numericWheelTarget,offset:document.getElementById("processing-preview-offset")?.value,language:document.documentElement.lang,theme:document.documentElement.dataset.theme,bitDepth:document.querySelector("#descriptor-bitDepth")?.value,whitePoint:document.querySelector("#presentation-display-white-point")?.value,gains:["red","blue"].map(c=>document.querySelector("#presentation-white-balance-"+c)?.value),disabled:document.querySelector("#auto-white-balance")?.disabled,toast:document.querySelector("#toast")?.textContent,render:document.querySelector("#render-status")?.textContent}');
       await writeFile(join(output, "failure-state.json"), JSON.stringify(state, null, 2));
     }
   } catch {}

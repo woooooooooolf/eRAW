@@ -68,6 +68,7 @@ import {
   whiteBalanceAvailable,
   whiteBalanceSampleRect,
 } from "./display-white-balance";
+import { bindNumberInputWheel } from "./number-input-wheel";
 import { MIN_PREVIEW_OFFSET, MAX_PREVIEW_OFFSET, normalizePreviewOffset } from "./preview-offset";
 import { ExportDialog, exportDialogTemplate } from "./export-dialog";
 import { cyclePrimaryDisplayMode, matchesShortcut } from "./keyboard-shortcuts";
@@ -552,24 +553,14 @@ export class ErawApp {
                     <span class="field-label" data-i18n="processing.previewOffset" data-i18n-help="processing.previewOffsetHint">整体偏置</span>
                     <div class="number-input"><input id="processing-preview-offset" type="number" min="${MIN_PREVIEW_OFFSET}" max="${MAX_PREVIEW_OFFSET}" step="1" value="0" data-i18n-aria-label="processing.previewOffset"/><b>DN</b></div>
                   </label>
-                  <div class="parameter-row" id="demosaic-processing-row">
-                    <span class="field-label" data-help="当前彩色 CFA 的 Demosaic 使用双线性插值；后续算法将在此扩展。">Demosaic 算法</span>
-                    <span class="processing-value">双线性</span>
-                  </div>
                   <label class="parameter-row processing-toggle-row" id="remosaic-processing-row" hidden>
                     <span class="field-label" data-help="按目标 Bayer 站点从相同颜色的 QCFA 样本进行双线性重建。相比仅重排需要更多 CPU 计算，超大图像或频繁缩放时，瓦片完成时间可能明显增加。">同色双线性重建（高计算量）</span>
                     <input id="processing-same-color-reconstruction" type="checkbox" role="switch"/>
                   </label>
-                </div>
-              </section>
-
-              <section class="parameter-section open" id="presentation-section">
-                <button class="section-title"><span>画面呈现</span><i>−</i></button>
-                <div class="section-content field-grid">
-                  <label class="parameter-row">
-                    <span class="field-label" data-help="仅改变 R/G/B 通道视图的着色，不改变重建 DN 或导出数据">RGB 通道渲染</span>
-                    <select id="presentation-channel-rendering"><option value="color">通道颜色</option><option value="grayscale">灰度（仅强度）</option></select>
-                  </label>
+                  <div class="parameter-row" id="demosaic-processing-row">
+                    <span class="field-label" data-help="当前彩色 CFA 的 Demosaic 使用双线性插值；后续算法将在此扩展。">Demosaic 算法</span>
+                    <span class="processing-value">双线性</span>
+                  </div>
                   <div class="parameter-row presentation-exposure-row presentation-disabled" id="presentation-display-exposure-row">
                     <span class="field-label" data-help="对所有显示模式及 PNG 抓拍应用同一亮度增益，不改变 DN、统计、处理或导出">显示曝光</span>
                     <div class="stepper-control presentation-exposure-control">
@@ -587,7 +578,7 @@ export class ErawApp {
                     </div>
                   </div>
                   <div class="parameter-row presentation-disabled" id="presentation-display-auto-row">
-                    <span class="field-label" data-help="精确扫描当前整帧全部 L0 原始 DN，忽略缺失像素，并将 All 组 P1/P99 作为所有显示模式共用的黑点与白点">显示自动归一化</span>
+                    <span class="field-label" data-help="精确扫描当前整帧经整体偏置后的 L0 CFA DN，忽略缺失像素，并将 All 组 P1/P99 作为所有显示模式共用的黑点与白点">显示自动归一化</span>
                     <div class="presentation-window-actions">
                       <button id="auto-normalize-display" type="button">P1–P99</button>
                       <button id="reset-display-adjustment" type="button">重置</button>
@@ -607,6 +598,16 @@ export class ErawApp {
                       <button id="reset-white-balance" type="button">重置</button>
                     </div>
                   </div>
+                </div>
+              </section>
+
+              <section class="parameter-section open" id="presentation-section">
+                <button class="section-title"><span>画面呈现</span><i>−</i></button>
+                <div class="section-content field-grid">
+                  <label class="parameter-row">
+                    <span class="field-label" data-help="仅改变 R/G/B 通道视图的着色，不改变重建 DN 或导出数据">RGB 通道渲染</span>
+                    <select id="presentation-channel-rendering"><option value="color">通道颜色</option><option value="grayscale">灰度（仅强度）</option></select>
+                  </label>
                   <label class="parameter-row processing-toggle-row">
                     <span class="field-label" data-help="RAW 强度与 Bayer 点阵始终显示原始 DN">高倍率显示像素值</span>
                     <input id="presentation-pixel-values" type="checkbox" role="switch"/>
@@ -1152,6 +1153,7 @@ export class ErawApp {
   }
 
   private bindEvents(): void {
+    bindNumberInputWheel(this.root);
     this.get("file-list-button").addEventListener("click", () => this.fileListDock.toggle());
     this.get("open-button").addEventListener("click", () => void this.toggleFile());
     this.get("empty-open-button").addEventListener("click", () => void this.openFile());

@@ -880,6 +880,51 @@ const FILE_LIST_GUIDE: Readonly<Record<ResolvedLocale, { title: string; summary:
   }
 };
 
+const INPUT_CONTROLS_GUIDE: Readonly<Record<ResolvedLocale, { wheelTitle: string; wheel: string; groupTitle: string; group: string }>> = {
+  "zh-CN": {
+    "wheelTitle": "数字输入框的滚轮步进",
+    "wheel": "先点击或用 Tab 聚焦数字输入框，将指针留在框内，普通竖向滚轮向上增加、向下减少，按字段自身步长增减并遵守上下界。例如整体偏置为 1 DN、显示曝光为 0.1 EV、白平衡为 0.001。数值变化沿用既有校验和提交；有“确定/应用”的对话框仍需确认。到达边界不额外提交；空值、无有效数字或无固定步长时不执行固定步进。未聚焦的框不执行此应用层修改，侧栏滚动、画布缩放及统计图 Ctrl/Shift 滚轮规则分别保留。画布滚轮速度设置不改变数字步长。",
+    "groupTitle": "参数分组与顺序",
+    "group": "图像处理依次放置整体偏置、Quad CFA 同色重建、Demosaic 算法、显示曝光、显示黑白点、显示自动归一化及白平衡；重建项按 CFA 显示。画面呈现保留通道着色、像素数值、网格颜色、Demosaic 数值内容及缺失数据外观。折叠分组保留数值；归组不改变数据边界，偏置、曝光、黑白点和白平衡仍不进入原始统计或 RAW/Remosaic/RGB48 数据导出。"
+  },
+  "en": {
+    "wheelTitle": "Mouse-wheel stepping in numeric fields",
+    "wheel": "Click or Tab to focus a numeric input and keep the pointer inside it. Plain vertical wheel up increases and down decreases by the field’s own step, within its bounds: for example 1 DN for global offset, 0.1 EV for exposure and 0.001 for white balance. Changes use the existing validation and commit path; dialogs with Apply/OK still require confirmation. A boundary does not cause another commit; empty, invalid or fields without a fixed increment do not perform fixed stepping. Unfocused fields do not receive this application-level change. Sidebar scrolling, canvas zoom and chart Ctrl/Shift wheel actions remain separate. Canvas wheel-speed settings do not change numeric steps.",
+    "groupTitle": "Parameter groups and ordering",
+    "group": "Image processing contains global offset, Quad CFA same-color reconstruction, Demosaic algorithm, display exposure, black/white points, auto normalization and white balance, in that order; reconstruction rows follow CFA availability. Image presentation keeps channel tint, pixel values, grid color, Demosaic value content and missing-data appearance. Collapsing a group retains values. Grouping does not change data boundaries: offset, exposure, display points and white balance stay out of source statistics and RAW/Remosaic/RGB48 data exports."
+  },
+  "zh-TW": {
+    "wheelTitle": "數字輸入框的滾輪步進",
+    "wheel": "先點擊或用 Tab 聚焦數字輸入框，指標留在框內，一般垂直滾輪向上增加、向下減少，依欄位自身步長並遵守上下限。例如整體偏置為 1 DN、顯示曝光為 0.1 EV、白平衡為 0.001。數值變更沿用既有驗證及提交；有「確定/套用」的對話框仍須確認。到達邊界不額外提交；空白、無有效數字或無固定步長時不執行固定步進。未聚焦欄位不套用此應用層修改；側欄捲動、畫布縮放及統計圖 Ctrl/Shift 滾輪各自保留。畫布滾輪速度不改變數字步長。",
+    "groupTitle": "參數分組與順序",
+    "group": "影像處理依序放置整體偏置、Quad CFA 同色重建、Demosaic 演算法、顯示曝光、黑白點、自動正規化及白平衡；重建項依 CFA 顯示。畫面呈現保留通道著色、像素數值、網格顏色、Demosaic 數值內容及缺失資料外觀。摺疊保留數值；分組不改變資料邊界，偏置、曝光、顯示黑白點與白平衡仍不進入原始統計或 RAW/Remosaic/RGB48 資料匯出。"
+  },
+  "ja": {
+    "wheelTitle": "数値入力欄のホイール操作",
+    "wheel": "クリックまたは Tab で数値欄にフォーカスし、ポインターを欄内に置きます。修飾キーなしの縦ホイールは上で増加、下で減少し、欄ごとの刻み幅と上下限に従います。例：全体オフセット 1 DN、表示露出 0.1 EV、ホワイトバランス 0.001。既存の検証・確定処理を使い、適用/OK があるダイアログは確認が必要です。上限・下限では再確定せず、空欄・無効値・固定の刻み幅がない欄は固定刻みで変更しません。非フォーカス欄はこの処理の対象外です。サイドバーのスクロール、画面ズーム、統計の Ctrl/Shift ホイール操作は独立します。画面用ホイール速度は数値の刻みを変えません。",
+    "groupTitle": "パラメーターのグループと順序",
+    "group": "画像処理は全体オフセット、Quad CFA 同色再構成、Demosaic アルゴリズム、表示露出、黒点/白点、自動正規化、ホワイトバランスの順です。再構成項目は CFA に応じて表示します。画面表示にはチャンネル着色、画素値、グリッド色、Demosaic 値、欠損表示を残します。折り畳んでも値を保持します。分類してもデータ境界は変わらず、オフセット・表示露出・黒点/白点・ホワイトバランスは元統計や RAW/Remosaic/RGB48 データ出力に入りません。"
+  },
+  "es": {
+    "wheelTitle": "Rueda en campos numéricos",
+    "wheel": "Enfoque el campo numérico con un clic o Tab y mantenga el puntero dentro. La rueda vertical sin modificadores aumenta hacia arriba y disminuye hacia abajo según el incremento y los límites del campo: 1 DN de desplazamiento, 0.1 EV de exposición o 0.001 de balance. Se aplican la validación y confirmación existentes; los diálogos con Aplicar/Aceptar aún requieren confirmación. En un límite no se vuelve a confirmar; los campos vacíos, inválidos o sin paso fijo no realizan pasos fijos. Los campos sin foco no reciben este cambio de la aplicación. Desplazamiento del panel, zoom del lienzo y Ctrl/Shift en gráficos son independientes. La velocidad de rueda del lienzo no cambia el paso numérico.",
+    "groupTitle": "Grupos y orden de parámetros",
+    "group": "Procesamiento de imagen contiene desplazamiento global, reconstrucción del mismo color Quad CFA, algoritmo Demosaic, exposición, puntos negro/blanco, normalización automática y balance, en ese orden; la reconstrucción depende del CFA. Presentación de imagen conserva color de canal, valores de píxel, color de cuadrícula, contenido Demosaic y apariencia de datos ausentes. Contraer conserva los valores. Agrupar no altera los límites: desplazamiento, exposición, puntos y balance no se aplican a estadísticas originales ni a exportación RAW/Remosaic/RGB48."
+  },
+  "fr": {
+    "wheelTitle": "Molette dans les champs numériques",
+    "wheel": "Cliquez ou utilisez Tab pour donner le focus au champ et gardez le pointeur dedans. La molette verticale sans modificateur augmente vers le haut et diminue vers le bas selon le pas et les limites du champ : 1 DN de décalage, 0.1 EV d’exposition, 0.001 de balance. La validation et la confirmation existantes sont conservées ; les dialogues Appliquer/OK doivent encore être confirmés. Une limite ne déclenche pas de nouvelle validation ; un champ vide, invalide ou sans pas fixe ne réalise pas de pas fixe. Un champ sans focus ne reçoit pas cette modification applicative. Défilement du panneau, zoom du canevas et Ctrl/Maj dans les graphiques restent distincts. La vitesse de molette du canevas ne change pas le pas numérique.",
+    "groupTitle": "Groupes et ordre des paramètres",
+    "group": "Traitement d’image contient décalage global, reconstruction Quad CFA de même couleur, algorithme Demosaic, exposition, points noir/blanc, normalisation automatique et balance, dans cet ordre ; les lignes de reconstruction dépendent du CFA. Présentation de l’image conserve couleur des canaux, valeurs de pixel, grille, contenu Demosaic et aspect des données manquantes. Replier conserve les valeurs. Le regroupement ne change pas les frontières : décalage, exposition, points et balance restent exclus des statistiques source et des exports RAW/Remosaic/RGB48."
+  },
+  "de": {
+    "wheelTitle": "Mausrad in Zahlenfeldern",
+    "wheel": "Fokussieren Sie das Zahlenfeld per Klick oder Tab und lassen Sie den Zeiger darin. Das vertikale Mausrad ohne Zusatztaste erhöht nach oben und verringert nach unten gemäß Schrittweite und Feldgrenzen: etwa 1 DN Versatz, 0.1 EV Belichtung oder 0.001 Weißabgleich. Bestehende Prüfung und Übernahme gelten weiter; Dialoge mit Anwenden/OK müssen weiterhin bestätigt werden. An Grenzen erfolgt keine erneute Übernahme; leere, ungültige Felder oder Felder ohne festen Schritt führen keine festen Schritte aus. Nicht fokussierte Felder erhalten diese Anwendungsänderung nicht. Seitenleisten-Scrollen, Bildzoom und Strg/Umschalt im Diagramm bleiben getrennt. Die Mausradgeschwindigkeit des Bildes verändert keine Zahlenschritte.",
+    "groupTitle": "Parametergruppen und Reihenfolge",
+    "group": "Bildverarbeitung enthält Gesamtversatz, Quad-CFA-Rekonstruktion gleicher Farbe, Demosaic-Algorithmus, Anzeigebelichtung, Schwarz-/Weißpunkte, automatische Normalisierung und Weißabgleich in dieser Reihenfolge; Rekonstruktionszeilen folgen dem CFA. Bilddarstellung behält Kanalfarbe, Pixelwerte, Rasterfarbe, Demosaic-Werte und Darstellung fehlender Daten. Einklappen behält Werte. Die Gruppierung ändert keine Datengrenzen: Versatz, Belichtung, Anzeigepunkte und Weißabgleich bleiben aus Quellstatistik und RAW/Remosaic/RGB48-Export ausgeschlossen."
+  }
+};
+
 const PREVIEW_OFFSET_GUIDE: Readonly<Record<ResolvedLocale, { title: string; text: string }>> = {
   "zh-CN": {
     "title": "整体偏置与手动减黑",
@@ -916,7 +961,7 @@ const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string
     {
       "id": "controls",
       "title": "显示增益与会话保持",
-      "text": "画面呈现在显示自动归一化下方提供白平衡 R/B，G 固定为 1。范围 0.01～16，显示三位小数，回车或失焦提交；空值或无效输入恢复最后有效值。仅 Demosaic 和 R/G/B 重建视图应用，RAW 强度、CFA 点阵、Remosaic 和 MONO 不应用。已应用增益跨文件、关闭/打开图像、帧、模式、位深和其他格式变化持续保留；只有白平衡自身重置或重启恢复为 1。曝光与黑白点重置不清除白平衡。"
+      "text": "图像处理组在显示自动归一化下方提供白平衡 R/B，G 固定为 1。范围 0.01～16，显示三位小数，回车或失焦提交；空值或无效输入恢复最后有效值。仅 Demosaic 和 R/G/B 重建视图应用，RAW 强度、CFA 点阵、Remosaic 和 MONO 不应用。已应用增益跨文件、关闭/打开图像、帧、模式、位深和其他格式变化持续保留；只有白平衡自身重置或重启恢复为 1。曝光与黑白点重置不清除白平衡。"
     },
     {
       "id": "sampling",
@@ -933,7 +978,7 @@ const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string
     {
       "id": "controls",
       "title": "Display gains and session lifetime",
-      "text": "Presentation provides R/B white balance below display auto normalization; G is fixed at 1. The range is 0.01–16 with three decimal places; Enter or leaving the field commits, while empty or invalid input restores the last valid gain. Applies only to Demosaic and reconstructed R/G/B views, not RAW intensity, CFA, Remosaic or MONO. Applied gains survive files, image close/open, frames, modes, bit depth and other format changes. Only the dedicated white-balance reset or restarting restores 1; exposure and black/white-point reset preserves white balance."
+      "text": "Image processing provides R/B white balance below display auto normalization; G is fixed at 1. The range is 0.01–16 with three decimal places; Enter or leaving the field commits, while empty or invalid input restores the last valid gain. Applies only to Demosaic and reconstructed R/G/B views, not RAW intensity, CFA, Remosaic or MONO. Applied gains survive files, image close/open, frames, modes, bit depth and other format changes. Only the dedicated white-balance reset or restarting restores 1; exposure and black/white-point reset preserves white balance."
     },
     {
       "id": "sampling",
@@ -950,7 +995,7 @@ const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string
     {
       "id": "controls",
       "title": "顯示增益與工作階段保持",
-      "text": "畫面呈現在顯示自動正規化下方提供白平衡 R/B，G 固定為 1。範圍 0.01～16，顯示三位小數，Enter 或失去焦點後提交；空值或無效輸入恢復最後有效值。僅 Demosaic 與 R/G/B 重建檢視套用，RAW 強度、CFA 點陣、Remosaic 與 MONO 不套用。已套用增益跨檔案、關閉/開啟影像、幀、模式、位深與其他格式變更持續保留；只有白平衡自身重設或重新啟動才恢復為 1。曝光與黑白點重設不清除白平衡。"
+      "text": "影像處理組在顯示自動正規化下方提供白平衡 R/B，G 固定為 1。範圍 0.01～16，顯示三位小數，Enter 或失去焦點後提交；空值或無效輸入恢復最後有效值。僅 Demosaic 與 R/G/B 重建檢視套用，RAW 強度、CFA 點陣、Remosaic 與 MONO 不套用。已套用增益跨檔案、關閉/開啟影像、幀、模式、位深與其他格式變更持續保留；只有白平衡自身重設或重新啟動才恢復為 1。曝光與黑白點重設不清除白平衡。"
     },
     {
       "id": "sampling",
@@ -967,7 +1012,7 @@ const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string
     {
       "id": "controls",
       "title": "表示ゲインとセッション保持",
-      "text": "画面表示の自動正規化の下に R/B ホワイトバランスがあり、G は 1 固定です。範囲 0.01～16、表示は小数点以下三桁。Enter またはフォーカス移動で確定し、空欄や無効値は直前の有効値に戻ります。Demosaic と再構成 R/G/B 表示だけに適用し、RAW 強度・CFA・Remosaic・MONO は対象外です。ゲインはファイル、画像の開閉、フレーム、モード、ビット深度などの形式変更後も保持します。専用リセットまたは再起動だけが 1 に戻し、露出・黒点/白点リセットでは消えません。"
+      "text": "画像処理の自動正規化の下に R/B ホワイトバランスがあり、G は 1 固定です。範囲 0.01～16、表示は小数点以下三桁。Enter またはフォーカス移動で確定し、空欄や無効値は直前の有効値に戻ります。Demosaic と再構成 R/G/B 表示だけに適用し、RAW 強度・CFA・Remosaic・MONO は対象外です。ゲインはファイル、画像の開閉、フレーム、モード、ビット深度などの形式変更後も保持します。専用リセットまたは再起動だけが 1 に戻し、露出・黒点/白点リセットでは消えません。"
     },
     {
       "id": "sampling",
@@ -984,7 +1029,7 @@ const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string
     {
       "id": "controls",
       "title": "Ganancias y duración de la sesión",
-      "text": "Presentación ofrece R/B bajo la normalización automática, con G fijo en 1. Rango 0.01–16 y tres decimales; Enter o salir del campo confirma, y una entrada vacía o inválida restaura el último valor válido. Solo se aplica en Demosaic y R/G/B reconstruidos, no en intensidad RAW, CFA, Remosaic ni MONO. Persiste entre archivos, cierre/apertura de imágenes, fotogramas, modos, profundidad y otros formatos. Solo su propio reinicio o reiniciar el programa devuelve 1; restablecer exposición y puntos negro/blanco conserva el balance."
+      "text": "Procesamiento de imagen ofrece R/B bajo la normalización automática, con G fijo en 1. Rango 0.01–16 y tres decimales; Enter o salir del campo confirma, y una entrada vacía o inválida restaura el último valor válido. Solo se aplica en Demosaic y R/G/B reconstruidos, no en intensidad RAW, CFA, Remosaic ni MONO. Persiste entre archivos, cierre/apertura de imágenes, fotogramas, modos, profundidad y otros formatos. Solo su propio reinicio o reiniciar el programa devuelve 1; restablecer exposición y puntos negro/blanco conserva el balance."
     },
     {
       "id": "sampling",
@@ -1001,7 +1046,7 @@ const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string
     {
       "id": "controls",
       "title": "Gains et durée de la session",
-      "text": "Présentation propose R/B sous la normalisation automatique, avec G fixé à 1. Plage 0.01–16, trois décimales ; Entrée ou quitter le champ valide, une entrée vide ou invalide rétablit la dernière valeur valide. S’applique seulement à Demosaic et R/G/B reconstruits, pas à l’intensité RAW, CFA, Remosaic ou MONO. Les gains persistent entre fichiers, fermeture/ouverture d’images, images, modes, profondeur et formats. Seule la réinitialisation dédiée ou un redémarrage rétablit 1 ; réinitialiser l’exposition et les points noir/blanc conserve la balance."
+      "text": "Traitement d’image propose R/B sous la normalisation automatique, avec G fixé à 1. Plage 0.01–16, trois décimales ; Entrée ou quitter le champ valide, une entrée vide ou invalide rétablit la dernière valeur valide. S’applique seulement à Demosaic et R/G/B reconstruits, pas à l’intensité RAW, CFA, Remosaic ou MONO. Les gains persistent entre fichiers, fermeture/ouverture d’images, images, modes, profondeur et formats. Seule la réinitialisation dédiée ou un redémarrage rétablit 1 ; réinitialiser l’exposition et les points noir/blanc conserve la balance."
     },
     {
       "id": "sampling",
@@ -1018,7 +1063,7 @@ const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string
     {
       "id": "controls",
       "title": "Anzeigeverstärkung und Sitzung",
-      "text": "Darstellung bietet R/B unter der automatischen Normalisierung; G bleibt 1. Bereich 0.01–16 mit drei Nachkommastellen. Enter oder Verlassen des Felds übernimmt, leere oder ungültige Eingaben stellen den letzten gültigen Wert wieder her. Wirkt nur in Demosaic und rekonstruierten R/G/B-Ansichten, nicht in RAW-Intensität, CFA, Remosaic oder MONO. Die Werte bleiben über Dateien, Bildschließen/-öffnen, Frames, Modi, Bittiefe und Formatwechsel erhalten. Nur der eigene Reset oder Neustart setzt auf 1; Belichtungs- und Schwarz-/Weißpunkt-Reset behält den Weißabgleich."
+      "text": "Bildverarbeitung bietet R/B unter der automatischen Normalisierung; G bleibt 1. Bereich 0.01–16 mit drei Nachkommastellen. Enter oder Verlassen des Felds übernimmt, leere oder ungültige Eingaben stellen den letzten gültigen Wert wieder her. Wirkt nur in Demosaic und rekonstruierten R/G/B-Ansichten, nicht in RAW-Intensität, CFA, Remosaic oder MONO. Die Werte bleiben über Dateien, Bildschließen/-öffnen, Frames, Modi, Bittiefe und Formatwechsel erhalten. Nur der eigene Reset oder Neustart setzt auf 1; Belichtungs- und Schwarz-/Weißpunkt-Reset behält den Weißabgleich."
     },
     {
       "id": "sampling",
@@ -1069,13 +1114,16 @@ export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
         section.id === "workflow" ? MANUAL_UPDATE_NOTES[locale] : ""].filter(Boolean);
       const guide = section.id === "workflow" ? FILE_LIST_GUIDE[locale] : null;
       const fileList = guide ? `<div data-help-file-list>${guide.blocks.map((block) => `<div class="help-prose" data-file-list-topic="${block.id}"><h3>${block.title}</h3><p>${block.text}</p></div>`).join("")}</div>` : "";
+      const inputGuide = INPUT_CONTROLS_GUIDE[locale];
+      const inputBody = section.id === "workflow" ? `<div class="help-prose" data-help-number-wheel><h3>${inputGuide.wheelTitle}</h3><p>${inputGuide.wheel}</p></div>`
+        : section.id === "rendering" ? `<div class="help-prose" data-help-parameter-groups><h3>${inputGuide.groupTitle}</h3><p>${inputGuide.group}</p></div>` : "";
       const offsetGuide = section.id === "rendering" ? PREVIEW_OFFSET_GUIDE[locale] : null;
       const offsetBody = offsetGuide ? `<div class="help-prose" data-help-preview-offset><h3>${offsetGuide.title}</h3><p>${offsetGuide.text}</p></div>` : "";
       const whiteBalanceGuide = section.id === "rendering" ? WHITE_BALANCE_GUIDE[locale] : null;
       const whiteBalanceBody = whiteBalanceGuide ? '<div data-help-white-balance>' + whiteBalanceGuide.map((block) =>
         '<div class="help-prose" data-white-balance-topic="' + block.id + '"><h3>' + block.title + '</h3><p>' + block.text + '</p></div>',
       ).join("") + '</div>' : "";
-      return paragraphs.length || guide || offsetGuide || whiteBalanceGuide ? { ...section, ...(guide ? { title: guide.title, summary: guide.summary, readingTime: guide.readingTime } : {}), body: `<div class="help-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>${section.body}${fileList}${offsetBody}${whiteBalanceBody}` } : section;
+      return paragraphs.length || guide || offsetGuide || whiteBalanceGuide ? { ...section, ...(guide ? { title: guide.title, summary: guide.summary, readingTime: guide.readingTime } : {}), body: `<div class="help-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>${section.body}${fileList}${inputBody}${offsetBody}${whiteBalanceBody}` } : section;
     }) };
   };
   if (locale === "zh-CN") return withCli({ groups: HELP_GROUPS, sections: HELP_SECTIONS, ui: ZH_CN_UI });

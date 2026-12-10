@@ -21,7 +21,6 @@
 
 ![Fenêtre principale d’eRAW en français](docs/images/readme-main-fr.png)
 
-Interface du code actuel ; les fonctions livrées sont précisées dans les notes de la version téléchargée.
 
 ## Téléchargement
 
@@ -39,6 +38,7 @@ Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun
 - Affichages de l’intensité RAW, du CFA, du Remosaic, du Demosaic et des canaux R/G/B individuels.
 - La balance des blancs d’affichage propose des gains R/B manuels, un échantillon neutre et une estimation ponctuelle du ROI ou de l’image entière. Les gains persistent entre fichiers, images et formats ; les PNG incluent l’effet, tandis que DN, statistiques et données exportées restent inchangés (source de développement, non publiée). L’affichage conserve les DN sur 16 bits jusqu’à la sortie finale et réserve une marge commune aux gains ; l’image peut s’assombrir et EV permet de régler la luminosité.
 - Le décalage global ajoute et limite des DN entiers avant la reconstruction de l’aperçu, pour soustraire un niveau noir commun. Un seul champ ; 0 annule. Statistiques et exports RAW/RGB48 utilisent toujours les données d’origine (développement, non publié).
+- Les paramètres séparent traitement et présentation. Les champs numériques ayant le focus prennent en charge la molette verticale sans modificateur selon leur pas et leurs limites (développement, non publié).
 - Rendu hiérarchique par tuiles, LOD et cache de tuiles GPU pour les grandes images.
 - Zoom, déplacement, inspection des pixels, identification du canal CFA d’origine et lecture du DN.
 - Neuf thèmes d’interface et sept langues, commutables pendant l’exécution.

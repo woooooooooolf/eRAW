@@ -7,6 +7,7 @@
 | [PRODUCT.md](PRODUCT.md) | 产品定位、交互原则、能力边界与阶段规划 |
 | [ARCHITECTURE.md](ARCHITECTURE.md) | 系统分层、模块职责、状态与并发模型 |
 | [RAW_FORMAT.md](RAW_FORMAT.md) | RAW 描述符、存储、CFA、容错与导出语义 |
+| [INPUT_CONTROLS.md](INPUT_CONTROLS.md) | 参数分组、数字滚轮交互与七语文档同步核对 |
 | [PREVIEW_OFFSET.md](PREVIEW_OFFSET.md) | 整体偏置、手动减黑、预览估计与源数据边界 |
 | [DISPLAY_WHITE_BALANCE.md](DISPLAY_WHITE_BALANCE.md) | 显示白平衡、取样/估计、会话保持与数据边界 |
 | [FILE_LIST.md](FILE_LIST.md) | 文件列表、选择/排序、拖入、停靠和共享查看状态 |

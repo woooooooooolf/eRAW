@@ -12,6 +12,7 @@ import {
   type StatisticsPanelState,
   type StatisticsWindowActionMessage,
 } from "./statistics-panel";
+import { bindNumberInputWheel } from "./number-input-wheel";
 import type { AppTheme } from "./theme-catalog";
 import type {
   StatisticsLinkedPixel,
@@ -29,6 +30,7 @@ export class StatisticsWindowApp {
   private readonly appWindow = getCurrentWindow();
 
   constructor(root: HTMLElement) {
+    bindNumberInputWheel(root);
     root.addEventListener("contextmenu", (event) => event.preventDefault());
     root.innerHTML = '<main id="statistics-window-panel" class="statistics-panel statistics-window-panel detached"></main>';
     this.panel = new StatisticsPanel(
