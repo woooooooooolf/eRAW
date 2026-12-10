@@ -53,6 +53,7 @@ export interface PixelOverlayView {
   frame: number;
   displayMode: DisplayMode;
   processing: ProcessingSettings;
+  previewOffset: number;
   displayWindow: DisplayWindow;
   whiteBalance: DisplayWhiteBalance;
   displayExposure: number;
@@ -170,7 +171,7 @@ export class PixelValueOverlay {
   }
 
   private key(view: PixelOverlayView): string {
-    return `${view.document.generation}:${view.frame}:${view.displayMode}:${view.processing.demosaicAlgorithm}:${view.processing.remosaic.sameColorReconstruction}`;
+    return `${view.document.generation}:${view.frame}:${view.displayMode}:${view.processing.demosaicAlgorithm}:${view.processing.remosaic.sameColorReconstruction}:${view.previewOffset}`;
   }
 
   private layout(view: PixelOverlayView): PixelOverlayLayout {
@@ -342,6 +343,7 @@ export class PixelValueOverlay {
       height: requestRect.height,
       mode: view.displayMode,
       processing: view.processing,
+      previewOffset: view.previewOffset,
     };
     void inspectPixels(request).then((bytes) => {
       if (revision !== this.revision || !this.currentView || baseKey !== this.key(this.currentView)) return;

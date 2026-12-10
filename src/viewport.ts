@@ -51,6 +51,7 @@ const KEEP_VISIBLE = 24;
 const MAX_ZOOM = 64;
 
 interface DisplaySettings {
+  previewOffset: number;
   mode: DisplayMode;
   processing: ProcessingSettings;
   displayWindow: DisplayWindow;
@@ -241,6 +242,7 @@ export class RawViewport {
   private document: DocumentInfo | null = null;
   private frame = 0;
   private settings: DisplaySettings = {
+    previewOffset: 0,
     mode: "bayer",
     processing: DEFAULT_PROCESSING_SETTINGS,
     displayWindow: { blackPoint: 0, whitePoint: 1023 },
@@ -478,6 +480,7 @@ export class RawViewport {
   setDisplay(settings: DisplaySettings): void {
     if (
       settings.mode === this.settings.mode
+      && settings.previewOffset === this.settings.previewOffset
       && settings.displayWindow.blackPoint === this.settings.displayWindow.blackPoint
       && settings.displayWindow.whitePoint === this.settings.displayWindow.whitePoint
       && settings.whiteBalance.red === this.settings.whiteBalance.red
@@ -486,7 +489,8 @@ export class RawViewport {
       && settings.processing.remosaic.sameColorReconstruction
         === this.settings.processing.remosaic.sameColorReconstruction
     ) return;
-    const dataChanged = settings.mode !== this.settings.mode
+    const dataChanged = settings.previewOffset !== this.settings.previewOffset
+      || settings.mode !== this.settings.mode
       || settings.processing.demosaicAlgorithm !== this.settings.processing.demosaicAlgorithm
       || settings.processing.remosaic.sameColorReconstruction !== this.settings.processing.remosaic.sameColorReconstruction;
     this.captureSession.invalidate();
@@ -603,6 +607,7 @@ export class RawViewport {
       imageWidth: this.document.descriptor.width,
       imageHeight: this.document.descriptor.height,
       mode: this.settings.mode,
+      previewOffset: this.settings.previewOffset,
       cfa: this.document.descriptor.cfa,
       processing: {
         ...this.settings.processing,
@@ -1238,7 +1243,7 @@ export class RawViewport {
     if (!this.document) return "";
     return [this.document.generation, this.frame, this.settings.mode,
       this.settings.processing.demosaicAlgorithm, this.settings.processing.remosaic.sameColorReconstruction,
-      level, x, y].join(":");
+      this.settings.previewOffset, level, x, y].join(":");
   }
 
   private visibleTiles(level: number): Array<{ x: number; y: number }> {
@@ -1335,6 +1340,7 @@ export class RawViewport {
       document: this.document,
       frame: this.frame,
       displayMode: this.settings.mode,
+      previewOffset: this.settings.previewOffset,
       processing: this.settings.processing,
       displayWindow: this.settings.displayWindow,
       whiteBalance: this.settings.whiteBalance,
@@ -1396,6 +1402,7 @@ export class RawViewport {
       tileSize: TILE_SIZE,
       mode: this.settings.mode,
       processing: this.settings.processing,
+      previewOffset: this.settings.previewOffset,
     };
     void renderTile(request).then((bytes) => {
       if (!this.document || revision !== this.renderRevision || key !== this.tileKey(level, tileX, tileY)) return;

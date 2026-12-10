@@ -389,6 +389,56 @@ pub fn read_pixel(
     Some(shifted & mask)
 }
 
+/// Preview-only DN shift; never part of the data-export processing configuration.
+#[derive(Debug, Clone, Copy)]
+pub struct PreviewOffset {
+    amount: i32,
+    full_scale: i32,
+}
+
+impl Default for PreviewOffset {
+    fn default() -> Self {
+        Self {
+            amount: 0,
+            full_scale: 65535,
+        }
+    }
+}
+
+impl PreviewOffset {
+    pub fn new(amount: i32, bit_depth: u8) -> Result<Self, String> {
+        if !(-65535..=65535).contains(&amount) {
+            return Err("preview_offset_invalid".into());
+        }
+        Ok(Self {
+            amount,
+            full_scale: (1i32 << bit_depth.clamp(1, 16)) - 1,
+        })
+    }
+
+    #[inline]
+    pub fn apply(self, value: u16) -> u16 {
+        if self.amount == 0 {
+            value
+        } else {
+            (i32::from(value) + self.amount).clamp(0, self.full_scale) as u16
+        }
+    }
+}
+
+#[inline]
+fn read_preview_pixel(
+    data: &[u8],
+    descriptor: &RawDescriptor,
+    layout: &RawLayout,
+    frame: u64,
+    x: u32,
+    y: u32,
+    offset: PreviewOffset,
+) -> Option<u16> {
+    read_pixel(data, descriptor, layout, frame, x, y).map(|value| offset.apply(value))
+}
+
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
 pub enum DisplayMode {
@@ -473,6 +523,8 @@ pub struct TileRequest {
     pub tile_size: u16,
     pub mode: DisplayMode,
     pub processing: ProcessingSettings,
+    #[serde(default)]
+    pub preview_offset: i32,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -486,6 +538,8 @@ pub struct PixelInspectionRequest {
     pub height: u32,
     pub mode: DisplayMode,
     pub processing: ProcessingSettings,
+    #[serde(default)]
+    pub preview_offset: i32,
 }
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize)]
@@ -767,10 +821,11 @@ fn reordered_pixel(
     frame: u64,
     x: u32,
     y: u32,
+    offset: PreviewOffset,
 ) -> Option<u16> {
     let source_x = reordered_source_coordinate(x, d.cfa_phase_x)?;
     let source_y = reordered_source_coordinate(y, d.cfa_phase_y)?;
-    read_pixel(data, d, l, frame, source_x, source_y)
+    read_preview_pixel(data, d, l, frame, source_x, source_y, offset)
 }
 
 fn site_axis_residues(d: &RawDescriptor, wanted: CfaSite, horizontal: bool) -> [bool; 4] {
@@ -807,10 +862,11 @@ fn same_site_bilinear_pixel(
     frame: u64,
     x: u32,
     y: u32,
+    offset: PreviewOffset,
 ) -> Option<u16> {
     let wanted = remosaic_output_site(d, x, y);
     if cfa_site(d, x, y) == wanted {
-        if let Some(value) = read_pixel(data, d, l, frame, x, y) {
+        if let Some(value) = read_preview_pixel(data, d, l, frame, x, y, offset) {
             return Some(value);
         }
     }
@@ -834,7 +890,8 @@ fn same_site_bilinear_pixel(
             if weight == 0 {
                 continue;
             }
-            if let Some(value) = read_pixel(data, d, l, frame, *sample_x, *sample_y) {
+            if let Some(value) = read_preview_pixel(data, d, l, frame, *sample_x, *sample_y, offset)
+            {
                 weighted_sum += u64::from(value) * weight;
                 total_weight += weight;
             }
@@ -855,14 +912,15 @@ fn remosaic_pixel(
     x: u32,
     y: u32,
     options: RemosaicOptions,
+    offset: PreviewOffset,
 ) -> Option<u16> {
     if !is_quad_cfa(d.cfa) {
-        return read_pixel(data, d, l, frame, x, y);
+        return read_preview_pixel(data, d, l, frame, x, y, offset);
     }
     if options.same_color_reconstruction {
-        same_site_bilinear_pixel(data, d, l, frame, x, y)
+        same_site_bilinear_pixel(data, d, l, frame, x, y, offset)
     } else {
-        reordered_pixel(data, d, l, frame, x, y)
+        reordered_pixel(data, d, l, frame, x, y, offset)
     }
 }
 
@@ -874,11 +932,12 @@ fn processed_bayer_value(
     x: u32,
     y: u32,
     processing: ProcessingSettings,
+    offset: PreviewOffset,
 ) -> Option<u16> {
     if is_quad_cfa(d.cfa) {
-        remosaic_pixel(data, d, l, frame, x, y, processing.remosaic)
+        remosaic_pixel(data, d, l, frame, x, y, processing.remosaic, offset)
     } else {
-        read_pixel(data, d, l, frame, x, y)
+        read_preview_pixel(data, d, l, frame, x, y, offset)
     }
 }
 
@@ -899,12 +958,13 @@ fn interpolate_processed_channel(
     y: u32,
     wanted: CfaChannel,
     processing: ProcessingSettings,
+    offset: PreviewOffset,
 ) -> Option<u16> {
     if d.cfa == CfaPattern::Mono {
-        return read_pixel(data, d, l, frame, x, y);
+        return read_preview_pixel(data, d, l, frame, x, y, offset);
     }
     if processed_bayer_channel(d, x, y) == wanted {
-        return processed_bayer_value(data, d, l, frame, x, y, processing);
+        return processed_bayer_value(data, d, l, frame, x, y, processing, offset);
     }
     let mut sum = 0u32;
     let mut count = 0u32;
@@ -921,7 +981,9 @@ fn interpolate_processed_channel(
             let nx = nx as u32;
             let ny = ny as u32;
             if processed_bayer_channel(d, nx, ny) == wanted {
-                if let Some(v) = processed_bayer_value(data, d, l, frame, nx, ny, processing) {
+                if let Some(v) =
+                    processed_bayer_value(data, d, l, frame, nx, ny, processing, offset)
+                {
                     sum += u32::from(v);
                     count += 1;
                 }
@@ -943,19 +1005,20 @@ fn sampled_rgb_l0(
     point: (u32, u32),
     mode: DisplayMode,
     processing: ProcessingSettings,
+    offset: PreviewOffset,
 ) -> Option<[u16; 3]> {
     let (x, y) = point;
     if d.cfa == CfaPattern::Mono {
-        let value = read_pixel(data, d, l, frame, x, y)?;
+        let value = read_preview_pixel(data, d, l, frame, x, y, offset)?;
         return Some([value; 3]);
     }
     match mode {
         DisplayMode::Raw => {
-            let value = read_pixel(data, d, l, frame, x, y)?;
+            let value = read_preview_pixel(data, d, l, frame, x, y, offset)?;
             Some([value; 3])
         }
         DisplayMode::Bayer => {
-            let value = read_pixel(data, d, l, frame, x, y)?;
+            let value = read_preview_pixel(data, d, l, frame, x, y, offset)?;
             match cfa_channel(d, x, y) {
                 CfaChannel::Red => Some([value, 0, 0]),
                 CfaChannel::Green => Some([0, value, 0]),
@@ -964,7 +1027,7 @@ fn sampled_rgb_l0(
             }
         }
         DisplayMode::Remosaic => {
-            let value = remosaic_pixel(data, d, l, frame, x, y, processing.remosaic)?;
+            let value = remosaic_pixel(data, d, l, frame, x, y, processing.remosaic, offset)?;
             match remosaic_output_channel(d, x, y) {
                 CfaChannel::Red => Some([value, 0, 0]),
                 CfaChannel::Green => Some([0, value, 0]),
@@ -973,9 +1036,39 @@ fn sampled_rgb_l0(
             }
         }
         DisplayMode::Demosaic => Some([
-            interpolate_processed_channel(data, d, l, frame, x, y, CfaChannel::Red, processing)?,
-            interpolate_processed_channel(data, d, l, frame, x, y, CfaChannel::Green, processing)?,
-            interpolate_processed_channel(data, d, l, frame, x, y, CfaChannel::Blue, processing)?,
+            interpolate_processed_channel(
+                data,
+                d,
+                l,
+                frame,
+                x,
+                y,
+                CfaChannel::Red,
+                processing,
+                offset,
+            )?,
+            interpolate_processed_channel(
+                data,
+                d,
+                l,
+                frame,
+                x,
+                y,
+                CfaChannel::Green,
+                processing,
+                offset,
+            )?,
+            interpolate_processed_channel(
+                data,
+                d,
+                l,
+                frame,
+                x,
+                y,
+                CfaChannel::Blue,
+                processing,
+                offset,
+            )?,
         ]),
         DisplayMode::Red => {
             let v = interpolate_processed_channel(
@@ -987,6 +1080,7 @@ fn sampled_rgb_l0(
                 y,
                 CfaChannel::Red,
                 processing,
+                offset,
             )?;
             Some([v; 3])
         }
@@ -1000,6 +1094,7 @@ fn sampled_rgb_l0(
                 y,
                 CfaChannel::Green,
                 processing,
+                offset,
             )?;
             Some([v; 3])
         }
@@ -1013,6 +1108,7 @@ fn sampled_rgb_l0(
                 y,
                 CfaChannel::Blue,
                 processing,
+                offset,
             )?;
             Some([v; 3])
         }
@@ -1067,6 +1163,7 @@ fn aggregate_structural_rgb(
     output_y: u32,
     mode: DisplayMode,
     processing: ProcessingSettings,
+    offset: PreviewOffset,
 ) -> Option<[u16; 3]> {
     let wanted = structural_preview_site(d, mode, output_x, output_y)?;
     let mut sum = 0u64;
@@ -1086,9 +1183,9 @@ fn aggregate_structural_rgb(
                 continue;
             }
             let value = if matches!(mode, DisplayMode::Remosaic) {
-                processed_bayer_value(data, d, l, frame, x, y, processing)
+                processed_bayer_value(data, d, l, frame, x, y, processing, offset)
             } else {
-                read_pixel(data, d, l, frame, x, y)
+                read_preview_pixel(data, d, l, frame, x, y, offset)
             };
             if let Some(value) = value {
                 sum += u64::from(value);
@@ -1097,7 +1194,7 @@ fn aggregate_structural_rgb(
         }
     }
     if count == 0 {
-        return sampled_rgb_l0(data, d, l, frame, (x0, y0), mode, processing);
+        return sampled_rgb_l0(data, d, l, frame, (x0, y0), mode, processing, offset);
     }
     let value = average(sum, count);
     if matches!(mode, DisplayMode::Raw) {
@@ -1122,6 +1219,7 @@ fn aggregate_rgb(
     y1: u32,
     mode: DisplayMode,
     processing: ProcessingSettings,
+    offset: PreviewOffset,
 ) -> Option<[u16; 3]> {
     let mut raw_sum = 0u64;
     let mut raw_count = 0u64;
@@ -1132,9 +1230,9 @@ fn aggregate_rgb(
             let processed_mode =
                 is_quad_cfa(d.cfa) && !matches!(mode, DisplayMode::Raw | DisplayMode::Bayer);
             let value = if processed_mode {
-                processed_bayer_value(data, d, l, frame, x, y, processing)
+                processed_bayer_value(data, d, l, frame, x, y, processing, offset)
             } else {
-                read_pixel(data, d, l, frame, x, y)
+                read_preview_pixel(data, d, l, frame, x, y, offset)
             };
             let Some(value) = value else {
                 continue;
@@ -1197,6 +1295,7 @@ pub fn render_tile_cancellable(
     request: &TileRequest,
     is_current: impl Fn() -> bool,
 ) -> Result<Vec<u8>, String> {
+    let offset = PreviewOffset::new(request.preview_offset, d.bit_depth)?;
     let tile_size = request.tile_size.clamp(64, 1024) as u32;
     let scale = 1u32
         .checked_shl(u32::from(request.level.min(30)))
@@ -1237,6 +1336,7 @@ pub fn render_tile_cancellable(
                     (x0, y0),
                     request.mode,
                     request.processing,
+                    offset,
                 )
             } else if uses_structural_lod(d, request.mode) {
                 let output_x = request.tile_x.saturating_mul(tile_size).saturating_add(ox);
@@ -1254,6 +1354,7 @@ pub fn render_tile_cancellable(
                     output_y,
                     request.mode,
                     request.processing,
+                    offset,
                 )
             } else {
                 aggregate_rgb(
@@ -1267,6 +1368,7 @@ pub fn render_tile_cancellable(
                     y0.saturating_add(scale).min(d.height),
                     request.mode,
                     request.processing,
+                    offset,
                 )
             };
             if let Some(rgb) = rgba {
@@ -1306,6 +1408,7 @@ pub fn inspect_pixels(
     l: &RawLayout,
     request: &PixelInspectionRequest,
 ) -> Result<Vec<u8>, String> {
+    let offset = PreviewOffset::new(request.preview_offset, d.bit_depth)?;
     const BYTES_PER_PIXEL: usize = 10;
     const MAX_INSPECTION_PIXELS: u64 = 65_536;
     let pixel_count = u64::from(request.width)
@@ -1330,7 +1433,16 @@ pub fn inspect_pixels(
                 .and_then(|value| value.checked_mul(BYTES_PER_PIXEL))
                 .ok_or("像素检查数据索引溢出")?;
             let raw = if is_quad_cfa(d.cfa) && matches!(request.mode, DisplayMode::Remosaic) {
-                remosaic_pixel(data, d, l, request.frame, x, y, request.processing.remosaic)
+                remosaic_pixel(
+                    data,
+                    d,
+                    l,
+                    request.frame,
+                    x,
+                    y,
+                    request.processing.remosaic,
+                    offset,
+                )
             } else {
                 read_pixel(data, d, l, request.frame, x, y)
             };
@@ -1342,6 +1454,7 @@ pub fn inspect_pixels(
                 (x, y),
                 request.mode,
                 request.processing,
+                offset,
             );
             if let Some(value) = raw {
                 output[index] |= 0b0000_0001;
@@ -1841,6 +1954,7 @@ pub fn export_raw_cancellable(
                         (x, y),
                         DisplayMode::Demosaic,
                         request.processing,
+                        PreviewOffset::default(),
                     )
                     .unwrap_or_else(|| {
                         filled.rgb += 1;
@@ -1877,6 +1991,7 @@ pub fn export_raw_cancellable(
                             x,
                             y,
                             request.processing.remosaic,
+                            PreviewOffset::default(),
                         ),
                         ExportTarget::Demosaic => unreachable!(),
                     };

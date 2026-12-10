@@ -68,6 +68,7 @@ import {
   whiteBalanceAvailable,
   whiteBalanceSampleRect,
 } from "./display-white-balance";
+import { MIN_PREVIEW_OFFSET, MAX_PREVIEW_OFFSET, normalizePreviewOffset } from "./preview-offset";
 import { ExportDialog, exportDialogTemplate } from "./export-dialog";
 import { cyclePrimaryDisplayMode, matchesShortcut } from "./keyboard-shortcuts";
 import { packingControlState } from "./packing-controls";
@@ -312,6 +313,7 @@ export class ErawApp {
   private savedSettings = { ...this.settings };
   private descriptor = loadDescriptor(this.settings.rememberDescriptor);
   private processing = loadProcessingSettings();
+  private previewOffset = 0;
   private document: DocumentInfo | null = null;
   private frame = 0;
   private displayMode: DisplayMode = "bayer";
@@ -546,6 +548,10 @@ export class ErawApp {
               <section class="parameter-section open" id="image-processing-section" hidden>
                 <button class="section-title"><span>图像处理</span><i>−</i></button>
                 <div class="section-content field-grid">
+                  <label class="parameter-row preview-offset-row">
+                    <span class="field-label" data-i18n="processing.previewOffset" data-i18n-help="processing.previewOffsetHint">整体偏置</span>
+                    <div class="number-input"><input id="processing-preview-offset" type="number" min="${MIN_PREVIEW_OFFSET}" max="${MAX_PREVIEW_OFFSET}" step="1" value="0" data-i18n-aria-label="processing.previewOffset"/><b>DN</b></div>
+                  </label>
                   <div class="parameter-row" id="demosaic-processing-row">
                     <span class="field-label" data-help="当前彩色 CFA 的 Demosaic 使用双线性插值；后续算法将在此扩展。">Demosaic 算法</span>
                     <span class="processing-value">双线性</span>
@@ -1323,6 +1329,14 @@ export class ErawApp {
       input.value = String(next);
       void this.commitDescriptor();
     }));
+    this.get<HTMLInputElement>("processing-preview-offset").addEventListener("change", (event) => {
+      this.setPreviewOffset((event.currentTarget as HTMLInputElement).value);
+    });
+    this.get<HTMLInputElement>("processing-preview-offset").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      this.setPreviewOffset((event.currentTarget as HTMLInputElement).value);
+    });
     this.get<HTMLInputElement>("processing-same-color-reconstruction").addEventListener("change", (event) => {
       this.processing = {
         ...this.processing,
@@ -2138,7 +2152,8 @@ export class ErawApp {
     const quad = isQuadCfa(cfa);
     const color = isColorCfa(cfa);
     this.get("cfa-phase-row").toggleAttribute("hidden", !quad);
-    this.get("image-processing-section").toggleAttribute("hidden", !color);
+    this.get("image-processing-section").hidden = false;
+    this.get("demosaic-processing-row").toggleAttribute("hidden", !color);
     this.get("cfa-mode").toggleAttribute("hidden", !color);
     this.get("remosaic-processing-row").toggleAttribute("hidden", !quad);
     this.get("remosaic-mode").toggleAttribute("hidden", !quad);
@@ -2704,6 +2719,7 @@ export class ErawApp {
     this.viewport.setDisplay({
       mode: this.displayMode,
       processing: this.processing,
+      previewOffset: this.previewOffset,
       displayWindow: normalizeDisplayWindow(this.displayWindow, bitDepth),
       whiteBalance: { ...this.whiteBalance },
     });
@@ -3355,16 +3371,18 @@ export class ErawApp {
     const info = this.document!;
     const frame = this.frame;
     const blackPoint = this.displayWindow.blackPoint;
+    const previewOffset = this.previewOffset;
     const revision = ++this.whiteBalanceRevision;
     this.whiteBalanceLoading = true;
     this.updateWhiteBalanceAvailability();
     try {
       const result = await estimateRawWhiteBalance({
-        generation: info.generation, whiteBalanceRevision: revision, frame, blackPoint,
+        generation: info.generation, whiteBalanceRevision: revision, frame, blackPoint, previewOffset,
         roi: roi ? { ...roi } : null,
       });
       if (revision !== this.whiteBalanceRevision || this.document?.generation !== info.generation
-        || this.frame !== frame || this.displayWindow.blackPoint !== blackPoint
+        || this.frame !== frame || this.displayWindow.blackPoint !== blackPoint || this.previewOffset !== previewOffset
+        || result.previewOffset !== previewOffset
         || result.generation !== info.generation || result.whiteBalanceRevision !== revision || result.frame !== frame) return;
       this.whiteBalance = { ...result.whiteBalance };
       this.writeWhiteBalanceControls();
@@ -3385,6 +3403,15 @@ export class ErawApp {
         this.updateWhiteBalanceAvailability();
       }
     }
+  }
+
+  private setPreviewOffset(value: unknown): void {
+    const offset = normalizePreviewOffset(value, this.previewOffset);
+    this.get<HTMLInputElement>("processing-preview-offset").value = String(offset);
+    if (offset === this.previewOffset) return;
+    this.cancelDisplayRangeCalculation();
+    this.previewOffset = offset;
+    this.updateDisplay();
   }
 
   private setDisplayExposure(value: number): void {
@@ -3429,6 +3456,7 @@ export class ErawApp {
     this.cancelWhiteBalanceOperation();
     const revision = ++this.displayRangeRevision;
     const frame = this.frame;
+    const previewOffset = this.previewOffset;
     this.displayRangeLoading = true;
     this.updatePresentationAvailability();
     try {
@@ -3436,11 +3464,13 @@ export class ErawApp {
         generation: info.generation,
         displayRangeRevision: revision,
         frame,
+        previewOffset,
       });
       if (
         revision !== this.displayRangeRevision
         || this.document?.generation !== info.generation
         || this.frame !== frame
+        || this.previewOffset !== previewOffset || result.previewOffset !== previewOffset
         || result.generation !== info.generation
         || result.displayRangeRevision !== revision
         || result.frame !== frame
@@ -3459,7 +3489,8 @@ export class ErawApp {
       }), "success");
     } catch (error) {
       const code = backendErrorCode(error);
-      if (code !== "stale_display_range" && code !== "stale_generation") {
+      if (revision === this.displayRangeRevision && this.previewOffset === previewOffset
+        && code !== "stale_display_range" && code !== "stale_generation") {
         this.reportRuntimeError(error, undefined, 5000, "display-range");
       }
     } finally {

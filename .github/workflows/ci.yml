@@ -137,6 +137,7 @@ jobs:
           xvfb-run -a node tests/file-list-layout-webdriver.mjs
           xvfb-run -a node tests/white-balance-webdriver.mjs
           xvfb-run -a node tests/display-pipeline-webdriver.mjs
+          xvfb-run -a node tests/preview-offset-webdriver.mjs
 
       - name: Preserve Linux smoke diagnostics
         if: always()

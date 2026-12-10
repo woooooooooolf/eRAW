@@ -63,6 +63,7 @@ HTTP 客户端使用系统原生 TLS 校验证书，并启用系统手动代理�
 | `src/i18n.ts` | 语言偏好、系统语言解析、七语文案目录、日期时间格式化和静态 DOM 翻译 |
 | `src/backend-error.ts` | 解析后端结构化错误码，并在当前语言下生成用户消息 |
 | `src/channel-rendering.ts` | 将显示模式与通道渲染偏好映射为纯 GPU 着色参数 |
+| `src/preview-offset.ts` | 预览偏置输入归一化；独立于源统计和数据导出配置 |
 | `src/display-pipeline.ts` / `src/display-white-balance.ts` | DN 瓦片布局校验、显示映射、白平衡比例与共同亮度补偿；不处理文件 DN |
 | `src/display-adjustment.ts` | 全显示链路共用的黑白点、曝光输入归一化与自动范围结果选择 |
 | `src/keyboard-shortcuts.ts` | 快捷键精确修饰键匹配，以及按 CFA 能力生成和循环主要显示模式的纯逻辑 |
@@ -93,7 +94,7 @@ CLI 可传多个有序路径；启动交接包含完整路径列表及已准备�
 
 RAW 强度、CFA 点阵、Remosaic、Demosaic 和 R/G/B 通道共享当前文件的黑点、白点与 EV。Rust 瓦片只传 u16 DN 与独立状态；黑白点、显示白平衡和 EV 由 `display-pipeline.ts` 定义共同呈现规则，WebGL 与 PNG 在最终 8-bit 输出前合并计算，调整均只重绘，不进入内容缓存键。此显示调整不参与 Remosaic/Demosaic 算法，也不改变检查 DN、统计或数据导出。
 
-自动归一化不复用完整图像统计任务。`analysis/mod.rs` 使用独立 `displayRangeRevision` 顺序扫描当前整帧 L0 原始 All DN，只累积一个精确 Histogram 和有效/缺失计数，返回 Min/Max/P1/P99；前端优先采用 `P1 < P99`，否则回退到 `Min < Max`，平坦或全缺失帧不修改现有窗口。结果作为所有显示模式共用的窗口；切换模式不会取消任务，换帧、修改描述符或关闭文件会协作取消旧任务，完成结果还必须匹配 generation、revision 与 frame。该扫描不读取 ROI、处理后 DN，也不生成语义通道、Profile 或原子平面。
+自动归一化不复用完整图像统计任务。`analysis/mod.rs` 使用独立 `displayRangeRevision` 顺序扫描当前整帧经预览偏置后的 L0 All DN，只累积一个精确 Histogram 和有效/缺失计数，返回 Min/Max/P1/P99；前端优先采用 `P1 < P99`，否则回退到 `Min < Max`，平坦或全缺失帧不修改现有窗口。结果作为所有显示模式共用的窗口；切换模式不会取消任务，换帧、修改描述符或关闭文件会协作取消旧任务，完成结果还必须匹配 generation、revision 与 frame。该扫描不读取 ROI、处理后 DN，也不生成语义通道、Profile 或原子平面。
 
 ## 显示白平衡
 
@@ -170,3 +171,9 @@ RawDocument
 - 不允许覆盖当前打开的源文件。
 - 先写同目录临时文件，再以可恢复方式替换目标，避免失败时留下半成品。
 - 导出窗口显示逐行进度并可取消；取消和写入失败均不提交临时输出。
+
+## 预览整体偏置隔离
+
+`previewOffset` 是独立的会话参数，不进入 `RawDescriptor`、数据导出的 `ProcessingSettings` 或永久偏好。源 `read_pixel` 和统计请求保持原契约；预览读取经 `PreviewOffset` 执行有符号加法/限幅，先于 Remosaic、Demosaic 和 LOD。数据导出重建显式使用零偏置，三类导出均不引入 EV/WB/偏置，填充值也不受影响。
+
+瓦片和像素检查的处理 RGB 携带偏置快照；原始 DN 字段保留源值，Remosaic DN 反映当前预览处理。白平衡和预览范围请求/结果回传偏置，并与独立 revision 共同隔离旧任务。修改偏置清理 GPU/检查缓存并取消旧估计和抓拍，不使源统计、ROI、帧或文件列表失效。详细规则见 [PREVIEW_OFFSET.md](PREVIEW_OFFSET.md)。

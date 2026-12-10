@@ -1763,3 +1763,5 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 @container (max-width: 19em) {
   .presentation-white-balance-row { grid-template-columns: minmax(0, 1fr); gap: 4px; }
 }
+
+.preview-offset-row .field-label { white-space: normal; overflow: visible; }

@@ -83,6 +83,7 @@ impl From<String> for CommandError {
             "analysis_invalid_frame" => "analysis_invalid_frame",
             "display_range_invalid_frame" => "display_range_invalid_frame",
             "display_invalid_window" => "display_invalid_window",
+            "preview_offset_invalid" => "preview_offset_invalid",
             "stale_white_balance" => "stale_white_balance",
             "white_balance_invalid_gain" => "white_balance_invalid_gain",
             "white_balance_mono" => "white_balance_mono",
@@ -403,11 +404,12 @@ pub async fn render_raw_tile(
         return Err(CommandError::new("stale_generation"));
     }
     let cache_key = format!(
-        "{}:{}:{:?}:{:?}:{}:{}:{}:{}",
+        "{}:{}:{:?}:{:?}:{}:{}:{}:{}:{}",
         request.generation,
         request.frame,
         request.mode,
         request.processing,
+        request.preview_offset,
         request.level,
         request.tile_x,
         request.tile_y,

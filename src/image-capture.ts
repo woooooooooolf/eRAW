@@ -40,6 +40,7 @@ export interface PreviewCaptureSnapshot {
   mode: DisplayMode;
   cfa: CfaPattern;
   processing: ProcessingSettings;
+  previewOffset: number;
   displayWindow: DisplayWindow;
   whiteBalance: DisplayWhiteBalance;
   channelRendering: ChannelRenderingMode;
@@ -187,6 +188,7 @@ export async function renderPreviewCanvas(
           tileSize: CAPTURE_TILE_SIZE,
           mode: snapshot.mode,
           processing: snapshot.processing,
+          previewOffset: snapshot.previewOffset,
         });
         job?.check();
         if (failed) return;

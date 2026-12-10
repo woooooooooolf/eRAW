@@ -1,6 +1,6 @@
 use crate::analysis::{AnalysisRect, validated_roi};
 use crate::raw::{
-    CfaPattern, CfaSite, DisplayWhiteBalance, RawDescriptor, RawLayout, cfa_period,
+    CfaPattern, CfaSite, DisplayWhiteBalance, PreviewOffset, RawDescriptor, RawLayout, cfa_period,
     cfa_site_with_phase, read_pixel,
 };
 use serde::{Deserialize, Serialize};
@@ -16,6 +16,8 @@ pub struct WhiteBalanceRequest {
     pub frame: u64,
     pub black_point: u16,
     pub roi: Option<AnalysisRect>,
+    #[serde(default)]
+    pub preview_offset: i32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -28,6 +30,7 @@ pub struct WhiteBalanceResult {
     pub white_balance: DisplayWhiteBalance,
     pub sampled_pixels: u64,
     pub valid_samples: [u64; 3],
+    pub preview_offset: i32,
 }
 
 /// Estimate display gains from unbalanced L0 CFA samples, never rendered pixels.
@@ -46,6 +49,7 @@ pub fn estimate_white_balance(
     if request.frame >= layout.frame_count {
         return Err("white_balance_invalid_frame".into());
     }
+    let offset = PreviewOffset::new(request.preview_offset, descriptor.bit_depth)?;
     let full_scale = (1u32 << descriptor.bit_depth.min(16)) - 1;
     if u32::from(request.black_point) >= full_scale {
         return Err("white_balance_invalid_black_point".into());
@@ -60,6 +64,7 @@ pub fn estimate_white_balance(
     let selected = blocks.min(MAX_WHITE_BALANCE_SAMPLES / block_pixels);
     let dark_limit = u32::from(request.black_point)
         + ((full_scale - u32::from(request.black_point)) / 1024).max(1);
+    let source_dark_limit = (full_scale / 1024).max(1);
     let clip_limit = full_scale.saturating_sub((full_scale / 1024).max(1));
     let mut sums = [0.0; 3];
     let mut counts = [0u64; 3];
@@ -83,7 +88,15 @@ pub fn estimate_white_balance(
                     valid = false;
                     continue;
                 };
-                if u32::from(value) <= dark_limit || u32::from(value) >= clip_limit {
+                // Source clipping stays invalid even if a negative shift lowers DN.
+                // Also reject new clipping/near-black signals caused by the shift.
+                let source_value = value;
+                let value = offset.apply(value);
+                if u32::from(source_value) <= source_dark_limit
+                    || u32::from(source_value) >= clip_limit
+                    || u32::from(value) <= dark_limit
+                    || u32::from(value) >= clip_limit
+                {
                     valid = false;
                     continue;
                 }
@@ -125,6 +138,7 @@ pub fn estimate_white_balance(
     }
     .validate()?;
     Ok(WhiteBalanceResult {
+        preview_offset: request.preview_offset,
         generation: request.generation,
         white_balance_revision: request.white_balance_revision,
         frame: request.frame,

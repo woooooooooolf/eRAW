@@ -31,6 +31,7 @@ fn fixture(cfa: CfaPattern, phase: (u8, u8), width: u32, height: u32) -> (RawDes
 
 fn request() -> WhiteBalanceRequest {
     WhiteBalanceRequest {
+        preview_offset: 0,
         generation: 7,
         white_balance_revision: 11,
         frame: 0,
@@ -221,4 +222,69 @@ fn nonfinite_and_out_of_range_manual_or_estimated_gains_are_rejected() {
         .validate()
         .is_ok()
     );
+}
+
+#[test]
+fn preview_offset_precedes_estimation_and_retains_black_point_semantics() {
+    let (d, data) = fixture(CfaPattern::Rggb, (0, 0), 16, 16);
+    let mut r = request();
+    r.black_point = 0;
+    r.preview_offset = -64;
+    let result = estimate(&d, &data, &r).unwrap();
+    assert_eq!(
+        result.white_balance,
+        DisplayWhiteBalance {
+            red: 2.0,
+            blue: 4.0
+        }
+    );
+    assert_eq!(result.preview_offset, -64);
+    r.preview_offset = 64;
+    assert_eq!(
+        estimate(&d, &data, &r).unwrap().white_balance,
+        DisplayWhiteBalance {
+            red: 1.439,
+            blue: 1.843
+        }
+    );
+    r.preview_offset = -64;
+    r.black_point = 64;
+    assert_eq!(
+        estimate(&d, &data, &r).unwrap_err(),
+        "white_balance_insufficient_samples"
+    );
+}
+
+#[test]
+fn preview_offset_cannot_make_source_dark_or_clipped_blocks_valid() {
+    let (d, mut data) = fixture(CfaPattern::Rggb, (0, 0), 16, 16);
+    for y in 0..16 {
+        for x in 0..16 {
+            if (x + y) % 2 == 1 {
+                let i = (y * 16 + x) * 2;
+                data[i..i + 2].copy_from_slice(&1023u16.to_le_bytes());
+            }
+        }
+    }
+    let mut r = request();
+    r.black_point = 0;
+    r.preview_offset = -64;
+    assert_eq!(
+        estimate(&d, &data, &r).unwrap_err(),
+        "white_balance_insufficient_samples"
+    );
+    data.fill(0);
+    r.preview_offset = 200;
+    assert_eq!(
+        estimate(&d, &data, &r).unwrap_err(),
+        "white_balance_insufficient_samples"
+    );
+    let (_, data) = fixture(CfaPattern::Rggb, (0, 0), 16, 16);
+    for offset in [-65535, 65535] {
+        r.preview_offset = offset;
+        assert_eq!(
+            estimate(&d, &data, &r).unwrap_err(),
+            "white_balance_insufficient_samples"
+        );
+    }
 }

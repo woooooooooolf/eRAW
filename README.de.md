@@ -38,6 +38,7 @@ Veröffentlicht werden eine eigenständige Windows-EXE und Linux-DEB/AppImage, j
 - Konfigurierbare aktive Größe, Datei-Header-Offset, Zeilen-/Frame-Stride und Ausrichtung mit Navigation durch mehrere Frames.
 - Ansichten für RAW-Intensität, CFA, Remosaic, Demosaic und einzelne R/G/B-Kanäle.
 - Der Anzeige-Weißabgleich bietet manuelle R/B-Verstärkung, einen neutralen Messpunkt und eine einmalige ROI-/Ganzbildschätzung. Die Werte bleiben über Datei-, Frame- und Formatwechsel erhalten; PNG enthält den Effekt, DN, Statistik und Datenexport bleiben unverändert (Entwicklungsstand, noch nicht veröffentlicht). Die Anzeige behält 16-Bit-DN bis zur finalen Ausgabe und schafft gemeinsame Helligkeitsreserve für die Verstärkung; das Bild kann dunkler werden, EV regelt die Helligkeit.
+- Der Gesamtversatz addiert und begrenzt ganzzahlige DN vor der Vorschau-Rekonstruktion und kann einen gemeinsamen Schwarzpegel abziehen. Ein Eingabefeld; 0 hebt den Versatz auf. Statistik und RAW/RGB48-Export verwenden stets Quelldaten (Entwicklungsstand, noch nicht veröffentlicht).
 - Hierarchisches Kachel-Rendering, LOD und GPU-Kachelcache für große Bilder.
 - Zoom, Verschieben, Pixelprüfung, Erkennung des ursprünglichen CFA-Kanals und DN-Anzeige.
 - Neun Oberflächenthemen und sieben Sprachen, die zur Laufzeit gewechselt werden können.

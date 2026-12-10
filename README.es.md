@@ -38,6 +38,7 @@ Se distribuyen un EXE independiente de Windows y DEB/AppImage de Linux, cada uno
 - Permite configurar el tamaño activo, el desplazamiento de cabecera y el stride y la alineación de filas y fotogramas, con navegación entre varios fotogramas.
 - Vistas de intensidad RAW, CFA, Remosaic, Demosaic y canales R/G/B individuales.
 - El balance de blancos de visualización ofrece ganancias R/B manuales, selección de una zona neutra y estimación única del ROI o fotograma completo. Las ganancias persisten entre archivos, fotogramas y formatos; PNG incluye el efecto, mientras DN, estadísticas y datos exportados no cambian (código de desarrollo; aún no publicado). La visualización conserva DN de 16 bits hasta la salida final y deja margen común para las ganancias; la imagen puede oscurecerse y EV permite ajustar el brillo.
+- El desplazamiento global suma y limita DN enteros antes de reconstruir la vista previa y permite restar un nivel negro común. Un solo campo; 0 lo anula. Estadísticas y exportaciones RAW/RGB48 siempre usan datos originales (desarrollo; aún no publicado).
 - Renderizado jerárquico por mosaicos, LOD y caché de mosaicos en la GPU para imágenes grandes.
 - Zoom, desplazamiento, inspección de píxeles, identificación del canal CFA original y lectura de DN.
 - Nueve temas de interfaz y siete idiomas que pueden cambiarse durante la ejecución.

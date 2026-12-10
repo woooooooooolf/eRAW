@@ -31,7 +31,7 @@ function viewport(){
   const result=Object.create(RawViewport.prototype),noOp=()=>{};
   Object.assign(result,{
     captureSession:new ImageCaptureSession(),document:{generation:1,descriptor:{width:512,height:4,cfa:"RGGB"},layout:{frameCount:2}},
-    frame:0,renderRevision:7,inFlight:new Map(),settings:{mode:"demosaic",processing:{demosaicAlgorithm:"bilinear",remosaic:{sameColorReconstruction:false}},displayWindow:{blackPoint:0,whitePoint:255},whiteBalance:{red:1,blue:1}},
+    frame:0,renderRevision:7,inFlight:new Map(),settings:{previewOffset:0,mode:"demosaic",processing:{demosaicAlgorithm:"bilinear",remosaic:{sameColorReconstruction:false}},displayWindow:{blackPoint:0,whitePoint:255},whiteBalance:{red:1,blue:1}},
     channelRendering:"color",displayExposure:0,missingPixelAppearance:{pattern:"solid",color:"#101010"},
     transform:{zoom:1,cameraX:0,cameraY:0},canvas:{classList:{remove:noOp}},overlayLayer:{clearSelection:noOp,hide:noOp},
     callbacks:{onSelectionChange:noOp,onSampleChange:noOp,onPointerPixelChange:noOp,onZoomChange:noOp,onRenderStats:noOp},
@@ -50,6 +50,7 @@ test("real viewport semantic changes reject a late last tile before painting or 
     v=>v.setMissingPixelAppearance({pattern:"solid",color:"#ffffff"}),v=>v.setDisplay({...v.settings,mode:"red"}),
     v=>v.setDisplay({...v.settings,displayWindow:{blackPoint:1,whitePoint:255}}),
     v=>v.setDisplay({...v.settings,whiteBalance:{red:2,blue:4}}),
+    v=>v.setDisplay({...v.settings,previewOffset:64}),
     v=>v.setDisplay({...v.settings,processing:{...v.settings.processing,remosaic:{sameColorReconstruction:true}}}),
     v=>v.setDocument({...v.document,generation:2},true),v=>v.clearDocument()];
   for(const change of changes){
@@ -187,4 +188,13 @@ test("texture cache enforces bytes and protects only the current visible working
   view.textureBytes=200*tileBytes;
   view.evictTextures();
   assert.equal(view.textureBytes,64*1024*1024,"adaptive retention is capped at twice the base budget");
+});
+
+test("full preview freezes its offset independently from source/data-export processing", async () => {
+  const view=viewport();view.setDisplay({...view.settings,previewOffset:-64});
+  const requests=[];renderer=async request=>{requests.push(request);view.settings.previewOffset=100;return bytes();};
+  const job=view.beginImageCapture();await view.captureFullPreview(job);job.finish();
+  assert.equal(requests.length,2);
+  assert.ok(requests.every(request=>request.previewOffset===-64));
+  assert.ok(requests.every(request=>!("previewOffset" in request.processing)));
 });

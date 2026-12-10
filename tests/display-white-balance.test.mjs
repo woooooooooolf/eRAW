@@ -88,7 +88,7 @@ function harness() {
   );
   const app = new Klass();
   Object.assign(app, {
-    whiteBalance: { red: 1, blue: 1 }, whiteBalanceRevision: 0, whiteBalanceLoading: false, whiteBalancePicking: false,
+    previewOffset: 0, whiteBalance: { red: 1, blue: 1 }, whiteBalanceRevision: 0, whiteBalanceLoading: false, whiteBalancePicking: false,
     document: { generation: 7, layout: { frameCount: 3 }, descriptor: { bitDepth: 10 } },
     descriptor: { cfa: "RGGB", bitDepth: 10 }, displayMode: "demosaic", frame: 0,
     displayWindow: { blackPoint: 64, whitePoint: 464 }, fileOperationInProgress: false, committing: false,
@@ -112,7 +112,7 @@ function harness() {
 }
 function result(request, gains = { red: 2, blue: 4 }) {
   return { generation: request.generation, whiteBalanceRevision: request.whiteBalanceRevision,
-    frame: request.frame, whiteBalance: gains };
+    previewOffset: request.previewOffset, frame: request.frame, whiteBalance: gains };
 }
 
 test("manual gain edits cancel only pending estimation and cannot be overwritten by its late result", async () => {
@@ -127,10 +127,11 @@ test("manual gain edits cancel only pending estimation and cannot be overwritten
   assert.equal(cancellations.length, 1);
 });
 
-test("stale file/frame/black-point results never replace already applied gains", async () => {
+test("stale file/frame/black-point/preview-offset results never replace already applied gains", async () => {
   for (const change of [
     app => { app.document = { ...app.document, generation: 8 }; },
     app => { app.frame = 1; },
+    app => { app.previewOffset = 17; },
     app => { app.displayWindow = { blackPoint: 65, whitePoint: 464 }; },
   ]) {
     const { app, requests } = harness();

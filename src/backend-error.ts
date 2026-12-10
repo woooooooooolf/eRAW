@@ -30,6 +30,7 @@ const ERROR_MESSAGES: Record<string, MessageKey> = {
   display_range_task_failed: "backend.displayRangeTaskFailed",
   display_range_invalid_frame: "backend.displayRangeInvalidFrame",
   display_invalid_window: "backend.displayInvalidWindow",
+  preview_offset_invalid: "backend.previewOffsetInvalid",
   white_balance_invalid_gain: "backend.whiteBalanceInvalidGain",
   white_balance_mono: "backend.whiteBalanceMono",
   white_balance_invalid_frame: "backend.whiteBalanceInvalidFrame",

@@ -218,7 +218,7 @@ try {
     await request("POST", "/session/" + session + "/window", { handle: main });
     await language(locale);
     await request("POST", "/session/" + session + "/window", { handle: help });
-    await waitFor(() => execute('return document.documentElement.lang===arguments[0]&&document.querySelectorAll("[data-white-balance-topic]").length===3', [locale]), "localized native help " + locale);
+    await waitFor(() => execute('return document.documentElement.lang===arguments[0]&&document.querySelectorAll("[data-white-balance-topic]").length===3&&document.querySelector("[data-help-preview-offset]")?.textContent.length>100', [locale]), "localized native help " + locale);
   }
   await request("DELETE", "/session/" + session + "/window");
   await request("POST", "/session/" + session + "/window", { handle: main });
@@ -228,6 +228,7 @@ try {
   assert.notEqual(sizing.delta, 0);
   sidebarGrowKey = sizing.delta > 0 ? "ArrowRight" : "ArrowLeft";
   const widths = [...new Set([sizing.minimum, sizing.value, Math.min(sizing.maximum, sizing.value + Math.abs(sizing.delta) * 5)])];
+  await edit("processing-preview-offset", "-65535");
   const capturedSchemes = new Set();
   for (const width of widths) {
     await setWidth(width);
@@ -237,9 +238,9 @@ try {
         await language(locale);
         for (const id of themes) {
           await theme(id);
-          const metrics = await execute('const root=document.querySelector("#presentation-white-balance");root.scrollIntoView({block:"center"});const box=root.getBoundingClientRect();const inputs=Array.from(root.querySelectorAll("input"));const buttons=Array.from(root.querySelectorAll("button"));const ctx=document.createElement("canvas").getContext("2d");const inputFits=inputs.every(input=>{const s=getComputedStyle(input);ctx.font=[s.fontStyle,s.fontWeight,s.fontSize,s.fontFamily].join(" ");return ctx.measureText("16.000").width<=input.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1});const inside=[...inputs,...buttons].every(e=>{const r=e.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1});const fullButtons=buttons.every(e=>e.scrollWidth<=e.clientWidth+1);const ref=getComputedStyle(document.querySelector("#auto-normalize-display")),actual=getComputedStyle(buttons[1]);return {inside,inputFits,fullButtons,overflow:root.scrollWidth>root.clientWidth+1,scheme:getComputedStyle(document.documentElement).colorScheme,themeMatches:actual.backgroundColor===ref.backgroundColor&&actual.color===ref.color&&actual.borderTopColor===ref.borderTopColor,inputFont:getComputedStyle(inputs[0]).fontSize,rootWidth:box.width}');
+          const metrics = await execute('const root=document.querySelector("#presentation-white-balance");root.scrollIntoView({block:"center"});const box=root.getBoundingClientRect();const inputs=Array.from(root.querySelectorAll("input"));const buttons=Array.from(root.querySelectorAll("button"));const ctx=document.createElement("canvas").getContext("2d");const inputFits=inputs.every(input=>{const s=getComputedStyle(input);ctx.font=[s.fontStyle,s.fontWeight,s.fontSize,s.fontFamily].join(" ");return ctx.measureText("16.000").width<=input.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1});const inside=[...inputs,...buttons].every(e=>{const r=e.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1});const fullButtons=buttons.every(e=>e.scrollWidth<=e.clientWidth+1);const ref=getComputedStyle(document.querySelector("#auto-normalize-display")),actual=getComputedStyle(buttons[1]);const offsetRow=document.querySelector(".preview-offset-row"),offsetInput=offsetRow.querySelector("input"),offsetStyle=getComputedStyle(offsetInput),offsetBox=offsetRow.getBoundingClientRect(),offsetRect=offsetInput.getBoundingClientRect();ctx.font=[offsetStyle.fontStyle,offsetStyle.fontWeight,offsetStyle.fontSize,offsetStyle.fontFamily].join(" ");const offsetFits=ctx.measureText("-65535").width<=offsetInput.clientWidth-parseFloat(offsetStyle.paddingLeft)-parseFloat(offsetStyle.paddingRight)+1;const offsetInside=offsetRect.left>=offsetBox.left-1&&offsetRect.right<=offsetBox.right+1&&offsetRow.querySelectorAll("input").length===1&&offsetRow.querySelectorAll("button").length===0;return {offsetFits,offsetInside,inside,inputFits,fullButtons,overflow:root.scrollWidth>root.clientWidth+1,scheme:getComputedStyle(document.documentElement).colorScheme,themeMatches:actual.backgroundColor===ref.backgroundColor&&actual.color===ref.color&&actual.borderTopColor===ref.borderTopColor,inputFont:getComputedStyle(inputs[0]).fontSize,rootWidth:box.width}');
           cases.push({ width, size, locale, theme: id, ...metrics });
-          assert.ok(metrics.inside && metrics.inputFits && metrics.fullButtons && !metrics.overflow && metrics.themeMatches, JSON.stringify(cases.at(-1)));
+          assert.ok(metrics.offsetFits && metrics.offsetInside && metrics.inside && metrics.inputFits && metrics.fullButtons && !metrics.overflow && metrics.themeMatches, JSON.stringify(cases.at(-1)));
           if (width === sizing.value && size === "standard" && locale === "zh-CN" && !capturedSchemes.has(metrics.scheme)) {
             capturedSchemes.add(metrics.scheme);
             await screenshot("wb-" + locale + "-" + id + ".png");
@@ -248,12 +249,14 @@ try {
       }
     }
   }
+  await edit("processing-preview-offset", "0");
   await expectGains(["2.000", "4.000"]);
   await edit("presentation-white-balance-red", "1.875");
   await request("DELETE", "/session/" + session);
   session = undefined;
   await start();
   await expectGains(["1.000", "1.000"]);
+  assert.equal(await execute('return document.getElementById("processing-preview-offset").value'),"0");
   await writeFile(join(output, "layout-matrix.json"), JSON.stringify(cases, null, 2));
   console.log("Display white balance: known auto/ROI/real point picking, drag/Esc/right cancel, late results, raw DN, independent resets, file/frame/bit-depth persistence and restart passed.");
   console.log("Native seven-language help and " + cases.length + " theme/language/font/sidebar layout cases passed.");
