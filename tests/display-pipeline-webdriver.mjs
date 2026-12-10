@@ -83,6 +83,17 @@ try{
   await waitFor(()=>execute('return Boolean(document.querySelector("#presentation-white-balance-red"))'),"UI");await settle();
   const environment=await execute('const g=document.querySelector(".raw-canvas").getContext("webgl2"),d=g.getExtension("WEBGL_debug_renderer_info");return {version:g.getParameter(g.VERSION),renderer:d?g.getParameter(d.UNMASKED_RENDERER_WEBGL):g.getParameter(g.RENDERER),vendor:d?g.getParameter(d.UNMASKED_VENDOR_WEBGL):g.getParameter(g.VENDOR)}');
   const precision = await verifyShaderPrecision();
+  // A fractional LOD transition must not blend the image with the theme surface.
+  await execute('document.getElementById("zoom-status").click();document.getElementById("zoom-input").value="75";document.getElementById("zoom-form").requestSubmit()');
+  await settle();
+  const blend=await execute('const g=document.querySelector(".raw-canvas").getContext("webgl2");return {source:g.getParameter(g.BLEND_SRC_ALPHA),one:g.ONE,destination:g.getParameter(g.BLEND_DST_ALPHA),expected:g.ONE_MINUS_SRC_ALPHA}');
+  assert.equal(blend.source,blend.one);assert.equal(blend.destination,blend.expected);
+  for(const theme of ["dark-ocean","light-frost"]){
+    await execute('document.getElementById("theme-button").click();Array.from(document.querySelectorAll("[data-theme-value]")).find(e=>e.dataset.themeValue===arguments[0]).click()',[theme]);
+    await settle();closeTo(await pixels([["presentation-display-exposure",.1],["presentation-display-exposure",0]]),[117,233,175,255],"opaque fractional LOD "+theme);
+  }
+  await execute(`document.getElementById("theme-button").click();document.querySelector('[data-theme-value="dark-ocean"]').click();document.getElementById("zoom-status").click();document.getElementById("zoom-input").value="100";document.getElementById("zoom-form").requestSubmit()`);
+  await settle();cases.push({name:"opaque fractional LOD across themes",blend});
   // Observe actual application uploads: presentation changes must use existing DN textures.
   await execute('window.__displayUploads=0;const original=WebGL2RenderingContext.prototype.texImage2D;WebGL2RenderingContext.prototype.texImage2D=function(...a){window.__displayUploads++;return original.apply(this,a)}');
   let result=await pixels([["presentation-display-exposure",0.1],["presentation-display-exposure",0]]);

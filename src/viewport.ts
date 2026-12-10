@@ -366,7 +366,8 @@ export class RawViewport {
     gl.useProgram(this.program);
     gl.uniform1i(gl.getUniformLocation(this.program, "u_texture"), 0);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // Keep fully covered image pixels opaque when a second LOD is blended.
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
   private bindEvents(): void {
