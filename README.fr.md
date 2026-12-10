@@ -121,7 +121,7 @@ Consultez l’[index de la documentation technique](docs/README.md) pour les dé
 
 - eRAW sert au diagnostic des données brutes du capteur ; il n’effectue pas d’amélioration photographique telle que la réduction du bruit, l’accentuation, l’étalonnage colorimétrique du capteur ou la réparation des pixels défectueux.
 - Le Demosaic utilise actuellement un algorithme bilinéaire.
-- La sélection d’un ROI rectangulaire, la saisie de coordonnées et les statistiques de région sur les DN CFA RAW L0 sont prises en charge.
+- La sélection d’un ROI rectangulaire, la saisie de coordonnées et les statistiques de région sur les DN CFA RAW L0 sont prises en charge. Le ROI sélectionné affiche ses coordonnées et dimensions adaptées au thème en haut à droite de l’aperçu ; sans sélection, l’indication est masquée (source en développement, non publié).
 - Aucun traitement par lots générique n’est proposé.
 
 ## Maintenance et contributions
@@ -137,3 +137,5 @@ eRAW est distribué sous la [GNU General Public License v3.0 or later](LICENSE).
 ## Prise en charge de Linux
 
 La première cible Linux est Ubuntu 24.04 LTS x64 (GNOME), avec DEB et AppImage et un fichier `.sha256` pour chacun. Après installation du DEB, utilisez `eraw` ; accordez le droit d’exécution à l’AppImage. Consultez le [guide Linux](docs/LINUX.md) pour la compilation, l’installation, les tests WSL/automatisés et les limites de validation du bureau natif.
+
+Linux utilise les polices système pour l’interface et le manuel. Si des caractères manquent sur un système minimal ou avec AppImage, installez `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math` ; le DEB local non publié déclare ces dépendances.

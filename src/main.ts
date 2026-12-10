@@ -1,7 +1,6 @@
 import "./styles.css";
-import { ErawApp } from "./app";
-import { t } from "./i18n";
-import { StatisticsWindowApp } from "./statistics-window";
+import { isLanguagePreference, setLanguagePreference, t } from "./i18n";
+import { isAppTheme } from "./theme-catalog";
 import { isTauri } from "@tauri-apps/api/core";
 import { getSystemUiLanguages, takeStartupDocument } from "./api";
 import { initializeSystemLanguage } from "./system-language";
@@ -23,20 +22,36 @@ function showFatalError(error: unknown): void {
   appRoot.replaceChildren(fatal);
 }
 
+function showHelpLoading(page: URLSearchParams): void {
+  if (page.get("help") !== "1") return;
+  const language = page.get("lang");
+  if (isLanguagePreference(language)) setLanguagePreference(language);
+  const theme = page.get("theme");
+  if (isAppTheme(theme)) document.documentElement.dataset.theme = theme;
+  document.title = `eRAW - ${t("helpWindow.title")}`;
+  const loading = document.createElement("main");
+  loading.className = "startup-message";
+  loading.setAttribute("role", "status");
+  loading.textContent = t("helpWindow.loading");
+  appRoot.replaceChildren(loading);
+}
+
 async function start(): Promise<void> {
-  await initializeSystemLanguage(isTauri() ? getSystemUiLanguages : null);
   const page = new URLSearchParams(window.location.search);
+  showHelpLoading(page);
+  await initializeSystemLanguage(isTauri() ? getSystemUiLanguages : null);
   if (page.get("help") === "1") {
-    void import("./help-window")
-      .then(({ HelpWindowApp }) => new HelpWindowApp(appRoot))
-      .catch(showFatalError);
+    const { HelpWindowApp } = await import("./help-window");
+    new HelpWindowApp(appRoot);
   } else if (page.get("statistics") === "1") {
+    const { StatisticsWindowApp } = await import("./statistics-window");
     new StatisticsWindowApp(appRoot);
   } else {
-    void (async () => {
-      const startup = isTauri() ? await takeStartupDocument() : null;
-      new ErawApp(appRoot, startup);
-    })().catch(showFatalError);
+    const [{ ErawApp }, startup] = await Promise.all([
+      import("./app"),
+      isTauri() ? takeStartupDocument() : null,
+    ]);
+    new ErawApp(appRoot, startup);
   }
 }
 

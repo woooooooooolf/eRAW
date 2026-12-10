@@ -10,7 +10,8 @@ case "${1:-}" in
     "${apt[@]}" install -y --no-install-recommends \
       libwebkit2gtk-4.1-dev build-essential pkg-config libdbus-1-dev \
       libxdo-dev libssl-dev libayatana-appindicator3-dev librsvg2-dev \
-      patchelf libfuse2t64 xvfb xauth webkit2gtk-driver
+      patchelf libfuse2t64 xvfb xauth webkit2gtk-driver \
+      fontconfig fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math
     ;;
   webdriver)
     cargo install tauri-driver --version 2.1.0 --locked

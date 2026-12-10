@@ -102,6 +102,7 @@ jobs:
         run: |
           bash scripts/setup-linux.sh webdriver
           ERAW_TEST_OUTPUT=/tmp/eraw-linux-smoke xvfb-run -a node tests/linux-webdriver.mjs
+          ERAW_HELP_TEST_OUTPUT=/tmp/eraw-help-smoke xvfb-run -a node tests/help-localization-webdriver.mjs
           ERAW_LAYOUT_TEST_OUTPUT=/tmp/eraw-linux-layout-smoke xvfb-run -a node tests/file-list-layout-webdriver.mjs
           ERAW_WB_TEST_OUTPUT=/tmp/eraw-white-balance-smoke xvfb-run -a node tests/white-balance-webdriver.mjs
           ERAW_DISPLAY_TEST_OUTPUT=/tmp/eraw-display-pipeline-smoke xvfb-run -a node tests/display-pipeline-webdriver.mjs

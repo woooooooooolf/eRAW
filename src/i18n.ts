@@ -189,6 +189,7 @@ const CATALOG = {
   "toolbar.help": message("Help", "帮助", "說明", "ヘルプ", "Ayuda", "Aide", "Hilfe"),
   "toolbar.helpHint": message("Open the user manual", "打开软件使用手册", "開啟軟體使用手冊", "ユーザーマニュアルを開く", "Abrir el manual de usuario", "Ouvrir le manuel d’utilisation", "Benutzerhandbuch öffnen"),
   "helpWindow.title": message("User Manual", "使用手册", "使用手冊", "ユーザーマニュアル", "Manual de usuario", "Manuel d’utilisation", "Benutzerhandbuch"),
+  "helpWindow.loading": message("Loading the user manual…", "正在加载使用手册…", "正在載入使用手冊…", "ユーザーマニュアルを読み込んでいます…", "Cargando el manual de usuario…", "Chargement du manuel d’utilisation…", "Benutzerhandbuch wird geladen…"),
   "helpWindow.contents": message("Contents", "目录", "目錄", "目次", "Contenido", "Sommaire", "Inhalt"),
   "helpWindow.backToTop": message("Back to top", "返回顶部", "返回頂部", "先頭に戻る", "Volver arriba", "Retour en haut", "Nach oben"),
   "toolbar.shortcuts": message("Shortcuts", "快捷键", "快速鍵", "ショートカット", "Atajos", "Raccourcis", "Tastenkürzel"),

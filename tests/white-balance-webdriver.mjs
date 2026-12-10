@@ -1,4 +1,5 @@
 // Finite native WebKitGTK regression for display white balance; no dev server.
+import { closeNativeWindow } from "./webdriver-window.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
@@ -187,9 +188,12 @@ async function verifyGroupsAndNumericWheel(){
  await request("POST","/session/"+session+"/window",{handle:windows.find(w=>w!==mainWindow)});
  const range='[data-stat-range-chart="row"][data-stat-range-edge="start"]';
  await waitFor(()=>execute('return Boolean(document.querySelector(arguments[0]))',[range]),"detached range");
+ const fullRange=await execute('const value=document.querySelector(".statistics-roi-readout strong"),text=value.textContent;value.textContent="X[12345678, 4294967294] Y[23456789, 4294967294]";return text');
+ assert.equal(await execute('const readout=document.querySelector(".statistics-roi-readout"),toolbar=document.querySelector(".statistics-toolbar"),actions=document.querySelector(".statistics-toolbar-actions");return readout.getBoundingClientRect().top>=actions.getBoundingClientRect().bottom&&readout.scrollWidth<=readout.clientWidth+1&&toolbar.scrollWidth<=toolbar.clientWidth+1'),true,"detached statistics retains its complete range");
+ await execute('document.querySelector(".statistics-roi-readout strong").textContent=arguments[0]',[fullRange]);
  assert.equal(Number(await numericWheel(range,-120)),1);
  assert.equal(Number(await numericWheel(range,120)),0);
- await request("DELETE","/session/"+session+"/window");
+ await closeNativeWindow({ label: "statistics", mainWindow, session, request, execute, waitFor });
  await request("POST","/session/"+session+"/window",{handle:mainWindow});
  await waitFor(async()=>(await request("GET","/session/"+session+"/window/handles")).length===1,"detached close");
 
@@ -297,6 +301,11 @@ try {
   await click("auto-white-balance");
   await waitFor(async () => JSON.stringify(await gainValues()) === '["2.000","4.000"]', "ROI auto estimate");
   await waitFor(() => execute('return document.querySelector("#toast").textContent.includes("current ROI")'), "ROI source feedback");
+  assert.equal(await execute('const hint=document.querySelector("#roi-readout");return !hint.hidden&&hint.querySelector("strong").textContent==="X[16, 63] Y[16, 63] · 48 × 48"'),true,"ROI hint remains available in Demosaic");
+  const roiAnchor=await execute('const r=document.querySelector("#roi-readout").getBoundingClientRect();return {top:r.top,right:r.right}');
+  await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"1",ctrlKey:true,bubbles:true}))');
+  await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"0",ctrlKey:true,bubbles:true}))');
+  assert.deepEqual(await execute('const r=document.querySelector("#roi-readout").getBoundingClientRect();return {top:r.top,right:r.right}'),roiAnchor,"ROI hint stays anchored while zoom changes");
   const main = await request("GET", "/session/" + session + "/window");
   await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"F1",bubbles:true}))');
   let handles;
@@ -308,7 +317,7 @@ try {
     await request("POST", "/session/" + session + "/window", { handle: help });
     await waitFor(() => execute('return document.documentElement.lang===arguments[0]&&document.querySelectorAll("[data-white-balance-topic]").length===3&&document.querySelector("[data-help-preview-offset]")?.textContent.length>100&&document.querySelector("[data-help-number-wheel]")?.textContent.length>100&&document.querySelector("[data-help-parameter-groups]")?.textContent.length>100', [locale]), "localized native help " + locale);
   }
-  await request("DELETE", "/session/" + session + "/window");
+  await closeNativeWindow({ label: "help", mainWindow: main, session, request, execute, waitFor });
   await request("POST", "/session/" + session + "/window", { handle: main });
   const themes = await execute('return Array.from(document.querySelectorAll("[data-theme-value]"),button=>button.dataset.themeValue)');
   assert.equal(themes.length, 9);
@@ -327,7 +336,9 @@ try {
         for (const id of themes) {
           await theme(id);
           const metrics = await execute('const root=document.querySelector("#presentation-white-balance");root.scrollIntoView({block:"center"});const box=root.getBoundingClientRect();const inputs=Array.from(root.querySelectorAll("input"));const buttons=Array.from(root.querySelectorAll("button"));const ctx=document.createElement("canvas").getContext("2d");const inputFits=inputs.every(input=>{const s=getComputedStyle(input);ctx.font=[s.fontStyle,s.fontWeight,s.fontSize,s.fontFamily].join(" ");return ctx.measureText("16.000").width<=input.clientWidth-parseFloat(s.paddingLeft)-parseFloat(s.paddingRight)+1});const inside=[...inputs,...buttons].every(e=>{const r=e.getBoundingClientRect();return r.left>=box.left-1&&r.right<=box.right+1});const fullButtons=buttons.every(e=>e.scrollWidth<=e.clientWidth+1);const ref=getComputedStyle(document.querySelector("#auto-normalize-display")),actual=getComputedStyle(buttons[1]);const offsetRow=document.querySelector(".preview-offset-row"),offsetInput=offsetRow.querySelector("input"),offsetStyle=getComputedStyle(offsetInput),offsetBox=offsetRow.getBoundingClientRect(),offsetRect=offsetInput.getBoundingClientRect();ctx.font=[offsetStyle.fontStyle,offsetStyle.fontWeight,offsetStyle.fontSize,offsetStyle.fontFamily].join(" ");const offsetFits=ctx.measureText("-65535").width<=offsetInput.clientWidth-parseFloat(offsetStyle.paddingLeft)-parseFloat(offsetStyle.paddingRight)+1;const offsetInside=offsetRect.left>=offsetBox.left-1&&offsetRect.right<=offsetBox.right+1&&offsetRow.querySelectorAll("input").length===1&&offsetRow.querySelectorAll("button").length===0;return {offsetFits,offsetInside,inside,inputFits,fullButtons,overflow:root.scrollWidth>root.clientWidth+1,scheme:getComputedStyle(document.documentElement).colorScheme,themeMatches:actual.backgroundColor===ref.backgroundColor&&actual.color===ref.color&&actual.borderTopColor===ref.borderTopColor,inputFont:getComputedStyle(inputs[0]).fontSize,rootWidth:box.width}');
-          cases.push({ width, size, locale, theme: id, ...metrics });
+          const roiHint = await execute('const hint=document.querySelector("#roi-readout"),stage=document.querySelector(".canvas-stage"),r=hint.getBoundingClientRect(),s=stage.getBoundingClientRect(),style=getComputedStyle(hint);return {visible:!hint.hidden,text:hint.querySelector("strong").textContent,inside:r.left>=s.left&&r.right<=s.right&&r.top>=s.top&&r.bottom<=s.bottom,anchored:Math.abs(r.top-s.top-12)<1&&Math.abs(s.right-r.right-20)<1,passThrough:document.elementFromPoint(r.left+r.width/2,r.top+r.height/2)?.classList.contains("raw-canvas"),complete:hint.scrollWidth<=hint.clientWidth+1,color:style.color,background:style.backgroundColor}');
+          assert.ok(roiHint.visible&&roiHint.inside&&roiHint.anchored&&roiHint.passThrough&&roiHint.complete&&roiHint.text==="X[16, 63] Y[16, 63] · 48 × 48",JSON.stringify({locale,id,size,width,roiHint}));
+          cases.push({ width, size, locale, theme: id, ...metrics, roiHint });
           assert.ok(metrics.offsetFits && metrics.offsetInside && metrics.inside && metrics.inputFits && metrics.fullButtons && !metrics.overflow && metrics.themeMatches, JSON.stringify(cases.at(-1)));
           if (width === sizing.value && size === "standard" && locale === "zh-CN" && !capturedSchemes.has(metrics.scheme)) {
             capturedSchemes.add(metrics.scheme);
@@ -345,6 +356,7 @@ try {
   await start();
   await expectGains(["1.000", "1.000"]);
   assert.equal(await execute('return document.getElementById("processing-preview-offset").value'),"0");
+  assert.equal(await execute('return document.querySelector("#roi-readout").hidden'),true,"restart has no stale ROI hint");
   await writeFile(join(output, "layout-matrix.json"), JSON.stringify(cases, null, 2));
   console.log("Display white balance: known auto/ROI/real point picking, drag/Esc/right cancel, late results, raw DN, independent resets, file/frame/bit-depth persistence and restart passed.");
   console.log("Native seven-language help and " + cases.length + " theme/language/font/sidebar layout cases passed.");

@@ -121,7 +121,7 @@ See the [engineering documentation index](docs/README.md) for product decisions,
 
 - eRAW diagnoses raw sensor data; it does not perform photo enhancement such as denoising, sharpening, sensor color calibration, or bad-pixel repair.
 - Demosaic currently uses a bilinear algorithm.
-- Rectangular ROI selection, coordinate entry, and region statistics over L0 raw CFA DN are supported.
+- Rectangular ROI selection, coordinate entry, and region statistics over L0 raw CFA DN are supported. A selected ROI shows theme-aware coordinates and dimensions at the preview’s top-right; the hint is hidden without a selection (development source; not released yet).
 - There is no general-purpose batch-processing workflow.
 
 ## Maintenance and contributions
@@ -137,3 +137,5 @@ eRAW is released under the [GNU General Public License v3.0 or later](LICENSE).
 ## Linux support
 
 The first Linux target is Ubuntu 24.04 LTS x64 (GNOME), with both DEB and AppImage plus a separate `.sha256` for each. After DEB installation use `eraw`; give the AppImage execute permission before running it. See [Linux support](docs/LINUX.md) for builds, installation, WSL/automated verification and native desktop validation limits.
+
+Linux uses system fonts for the UI and manual. On minimal systems or with AppImage, install `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math` if glyphs are missing; the local unreleased DEB declares these dependencies.

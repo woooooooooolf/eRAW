@@ -672,6 +672,7 @@ export class ErawApp {
                 <div class="image-scrollbar horizontal"><div class="scroll-thumb"></div></div>
                 <div class="image-scrollbar vertical"><div class="scroll-thumb"></div></div>
                 </div>
+                <div id="roi-readout" class="roi-readout" role="status" aria-atomic="true" hidden><span>ROI</span><strong></strong></div>
                 <div id="canvas-context-menu" class="canvas-context-menu" role="menu" aria-label="图像抓拍" hidden>
                   <button type="button" role="menuitem" data-statistics-open><span>图像统计…</span><kbd>Ctrl I</kbd></button>
                   <hr role="separator"/>
@@ -2286,7 +2287,7 @@ export class ErawApp {
       return;
     }
     const helpWindow = new WebviewWindow("help", {
-      url: "index.html?help=1",
+      url: `index.html?${new URLSearchParams({ help: "1", lang: this.settings.language, theme: this.settings.theme })}`,
       title: `eRAW - ${t("helpWindow.title")}`,
       width: 1120,
       height: 780,
@@ -3029,6 +3030,12 @@ export class ErawApp {
       : "";
     mouseButton.setAttribute("title", title ? `${t("roi.mouseShortcut")} · ${title}` : t("roi.mouseShortcut"));
     coordinatesButton.setAttribute("title", title ? `${t("roi.coordinatesShortcut")} · ${title}` : t("roi.coordinatesShortcut"));
+    const readout = this.get("roi-readout");
+    readout.hidden = !available || !selection;
+    const summary = selection && available ? `${title} · ${selection.width} × ${selection.height}` : "";
+    readout.querySelector("strong")!.textContent = summary;
+    readout.setAttribute("aria-label", summary ? `${t("roi.menuTitle")}: ${summary}` : "");
+    readout.setAttribute("aria-description", t("roi.dialogHint"));
     const selectionVisible = supportsMouseSelection
       && (Boolean(selection) || this.viewport.getInteractionMode() === "select");
     this.viewport.setSelectionVisible(selectionVisible);

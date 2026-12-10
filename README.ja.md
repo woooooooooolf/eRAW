@@ -121,7 +121,7 @@ npm.cmd run release
 
 - eRAW はセンサーの生データを診断するツールです。ノイズ除去、シャープ化、センサーの色較正、欠陥画素補正などの写真品質向上は行いません。
 - 現在の Demosaic アルゴリズムは双線形です。
-- 矩形 ROI の選択、座標入力、および L0 の RAW CFA DN に基づく領域統計を利用できます。
+- 矩形 ROI の選択、座標入力、および L0 の RAW CFA DN に基づく領域統計を利用できます。 ROI 選択時はプレビュー右上にテーマに合わせた座標とサイズを表示し、未選択時は非表示にします（開発ソース、未公開）。
 - 汎用的なバッチ処理フローはありません。
 
 ## メンテナンスと貢献
@@ -137,3 +137,5 @@ eRAW は [GNU General Public License v3.0 or later](LICENSE) の下で公開さ�
 ## Linux サポート
 
 Linux の初期対象は Ubuntu 24.04 LTS x64（GNOME）です。DEB と AppImage、および各ファイルの `.sha256` を提供します。DEB のインストール後は `eraw` を使用し、AppImage には実行権限を付与してください。ビルド、インストール、WSL・自動テストとネイティブデスクトップ検証の範囲は [Linux の説明](docs/LINUX.md)を参照してください。
+
+Linux の UI とマニュアルはシステムフォントを使用します。最小構成の環境や AppImage で文字が欠ける場合は `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math` をインストールしてください。ローカルの未公開 DEB はこれらを依存パッケージとして宣言します。

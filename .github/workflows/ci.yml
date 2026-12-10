@@ -134,6 +134,7 @@ jobs:
       - name: Exercise real Linux WebView
         run: |
           xvfb-run -a node tests/linux-webdriver.mjs
+          xvfb-run -a node tests/help-localization-webdriver.mjs
           xvfb-run -a node tests/file-list-layout-webdriver.mjs
           xvfb-run -a node tests/white-balance-webdriver.mjs
           xvfb-run -a node tests/display-pipeline-webdriver.mjs

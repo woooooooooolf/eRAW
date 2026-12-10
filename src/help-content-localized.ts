@@ -617,13 +617,13 @@ const ORIGINAL_DN_NOTES: Readonly<Record<ResolvedLocale, string>> = {
 };
 
 const CHART_SAMPLING_NOTES: Readonly<Record<ResolvedLocale, string>> = {
-  "zh-CN": "Histogram 和 Profile 的有界数据不再由 ECharts 二次抽样。包络保留每桶的局部极值，但有限屏幕分辨率不保证区分全部原始局部峰；精确摘要保持不变。",
-  en: "ECharts does not resample the bounded Histogram or Profile data. The envelope retains each bucket's extrema, but finite screen resolution cannot distinguish every original local peak. Exact summaries remain unchanged.",
-  "zh-TW": "Histogram 和 Profile 的有界資料不再由 ECharts 二次抽樣。包絡保留每桶局部極值，但有限螢幕解析度不保證區分全部原始局部峰；精確摘要不變。",
-  ja: "有界の Histogram と Profile データを ECharts で再サンプリングしません。各バケットの極値は保持しますが、有限の画面解像度で全ての元の局所ピークを区別できるとは限りません。正確な統計値は変わりません。",
-  es: "ECharts no remuestrea los datos acotados de Histogram ni Profile. La envolvente conserva extremos por bucket, pero la resolución de pantalla no permite distinguir todos los picos originales. Los resúmenes exactos no cambian.",
-  fr: "ECharts ne rééchantillonne pas les données bornées Histogram et Profile. L’enveloppe garde les extrema de chaque bucket, mais la résolution finie ne permet pas de distinguer tous les pics initiaux. Les résumés exacts restent inchangés.",
-  de: "ECharts tastet die begrenzten Histogramm- und Profildaten nicht erneut ab. Die Hüllkurve erhält die Extrema jedes Buckets; die begrenzte Bildschirmauflösung trennt jedoch nicht jeden ursprünglichen lokalen Peak. Exakte Kennwerte bleiben unverändert.",
+  "zh-CN": "Histogram 和 Profile 的有界数据不再由 ECharts 二次抽样。包络保留每桶的局部极值，但有限屏幕分辨率不保证区分全部原始局部峰；精确摘要保持不变。 选中 ROI 后，预览区域右上角显示包含端点的坐标范围与宽×高，无选区时隐藏；信息条随主题变化，不拦截画布操作，也不写入抓拍或数据导出。停靠统计顶部仅显示右对齐按钮，独立统计窗口仍显示完整测量范围。",
+  en: "ECharts does not resample the bounded Histogram or Profile data. The envelope retains each bucket's extrema, but finite screen resolution cannot distinguish every original local peak. Exact summaries remain unchanged. A selected ROI shows inclusive coordinates and width × height at the top-right of the preview; no selection hides it. The readout follows the theme, lets canvas input pass through, and is excluded from captures and data exports. Docked statistics show only right-aligned actions; the separate statistics window retains its measurement range.",
+  "zh-TW": "Histogram 和 Profile 的有界資料不再由 ECharts 二次抽樣。包絡保留每桶局部極值，但有限螢幕解析度不保證區分全部原始局部峰；精確摘要不變。 選取 ROI 後，預覽右上角顯示包含端點的座標範圍與寬×高，沒有選區時隱藏。資訊條配合主題，不攔截畫布操作，也不寫入擷取或資料匯出。停靠統計頂部只顯示靠右按鈕，獨立統計視窗仍顯示完整測量範圍。",
+  ja: "有界の Histogram と Profile データを ECharts で再サンプリングしません。各バケットの極値は保持しますが、有限の画面解像度で全ての元の局所ピークを区別できるとは限りません。正確な統計値は変わりません。 ROI 選択時はプレビュー右上に端点を含む座標範囲と幅×高さを表示し、未選択時は非表示にします。テーマに追従し、キャンバス操作を妨げず、キャプチャーやデータ出力には含めません。ドック統計の上部は右寄せの操作ボタンのみとし、独立統計ウィンドウには測定範囲を残します。",
+  es: "ECharts no remuestrea los datos acotados de Histogram ni Profile. La envolvente conserva extremos por bucket, pero la resolución de pantalla no permite distinguir todos los picos originales. Los resúmenes exactos no cambian. Al seleccionar un ROI, sus coordenadas inclusivas y ancho × alto aparecen arriba a la derecha de la vista previa; sin selección se ocultan. El indicador sigue el tema, deja pasar las acciones del lienzo y no se incluye en capturas ni exportaciones de datos. Las estadísticas acopladas solo muestran acciones alineadas a la derecha; la ventana separada conserva el rango medido.",
+  fr: "ECharts ne rééchantillonne pas les données bornées Histogram et Profile. L’enveloppe garde les extrema de chaque bucket, mais la résolution finie ne permet pas de distinguer tous les pics initiaux. Les résumés exacts restent inchangés. Le ROI sélectionné affiche ses coordonnées inclusives et sa largeur × hauteur en haut à droite de l’aperçu ; sans sélection, l’indication est masquée. Elle suit le thème, laisse passer les actions du canevas et est exclue des captures et exports de données. Les statistiques ancrées ne gardent que les actions alignées à droite ; la fenêtre séparée conserve la plage mesurée.",
+  de: "ECharts tastet die begrenzten Histogramm- und Profildaten nicht erneut ab. Die Hüllkurve erhält die Extrema jedes Buckets; die begrenzte Bildschirmauflösung trennt jedoch nicht jeden ursprünglichen lokalen Peak. Exakte Kennwerte bleiben unverändert. Bei ausgewähltem ROI stehen inklusive Koordinaten und Breite × Höhe rechts oben in der Vorschau; ohne Auswahl ist die Anzeige verborgen. Sie folgt dem Thema, lässt Canvas-Eingaben durch und erscheint nicht in Aufnahmen oder Datenexporten. Angedockte Statistiken zeigen oben nur rechtsbündige Aktionen; das separate Statistikfenster behält den Messbereich.",
 };
 
 const CAPTURE_LIFECYCLE_NOTES: Readonly<Record<ResolvedLocale, string>> = {
@@ -1100,6 +1100,16 @@ const ZH_CN_UI: HelpUiText = {
   article: "第 {current} / {total} 篇",
 };
 
+const LINUX_FONT_NOTES: Readonly<Record<ResolvedLocale, string>> = {
+  "zh-CN": "Linux 的界面、文件名与帮助公式使用系统字体。精简系统或 AppImage 缺字时，安装 fonts-dejavu-core、fonts-noto-cjk、fonts-texgyre-math；eRAW 不附带字体文件。帮助首次打开显示加载提示，启动错误显示错误信息；应等目录和当前正文可见后再操作。",
+  en: "Linux uses system fonts for the UI, filenames and manual formulae. If glyphs are missing on a minimal system or with AppImage, install fonts-dejavu-core, fonts-noto-cjk and fonts-texgyre-math; eRAW bundles no fonts. Help shows a loading message during startup and reports startup errors. Wait for the navigation and current article to appear.",
+  "zh-TW": "Linux 的介面、檔名與說明公式使用系統字型。精簡系統或 AppImage 缺字時，安裝 fonts-dejavu-core、fonts-noto-cjk、fonts-texgyre-math；eRAW 不附帶字型檔案。說明首次開啟顯示載入提示，啟動錯誤顯示錯誤訊息；請等目錄與目前正文可見後再操作。",
+  ja: "Linux の UI、ファイル名、マニュアルの数式にはシステムフォントを使用します。最小構成の環境や AppImage で文字が欠ける場合は fonts-dejavu-core、fonts-noto-cjk、fonts-texgyre-math をインストールしてください。eRAW はフォントを同梱しません。ヘルプは起動中の読み込み状況と起動エラーを表示します。目次と本文が表示されるまでお待ちください。",
+  es: "Linux usa fuentes del sistema para la interfaz, los nombres de archivo y las fórmulas del manual. Si faltan caracteres en un sistema mínimo o con AppImage, instale fonts-dejavu-core, fonts-noto-cjk y fonts-texgyre-math; eRAW no incluye fuentes. La ayuda muestra un aviso de carga y los errores de inicio. Espere a que aparezcan el índice y el artículo actual.",
+  fr: "Linux utilise les polices système pour l’interface, les noms de fichiers et les formules du manuel. Si des caractères manquent sur un système minimal ou avec AppImage, installez fonts-dejavu-core, fonts-noto-cjk et fonts-texgyre-math ; eRAW n’intègre aucune police. L’aide affiche un message de chargement et les erreurs de démarrage. Attendez l’affichage du sommaire et de l’article.",
+  de: "Linux verwendet Systemschriften für Oberfläche, Dateinamen und Handbuchformeln. Bei fehlenden Zeichen auf Minimalsystemen oder mit AppImage installieren Sie fonts-dejavu-core, fonts-noto-cjk und fonts-texgyre-math; eRAW liefert keine Schriftdateien mit. Die Hilfe zeigt eine Lademeldung und Startfehler an. Warten Sie, bis Inhaltsverzeichnis und aktueller Artikel sichtbar sind.",
+};
+
 export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
   const withCli = (catalog: HelpCatalog): HelpCatalog => {
     const sections = [...catalog.sections];
@@ -1111,7 +1121,8 @@ export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
         : section.id === "charts" ? CHART_SAMPLING_NOTES[locale]
         : section.id === "rendering" ? CAPTURE_LIFECYCLE_NOTES[locale] : "";
       const paragraphs = [note, IMPLEMENTATION_DETAILS[locale][section.id],
-        section.id === "workflow" ? MANUAL_UPDATE_NOTES[locale] : ""].filter(Boolean);
+        section.id === "workflow" ? MANUAL_UPDATE_NOTES[locale] : "",
+        section.id === "boundaries" ? LINUX_FONT_NOTES[locale] : ""].filter(Boolean);
       const guide = section.id === "workflow" ? FILE_LIST_GUIDE[locale] : null;
       const fileList = guide ? `<div data-help-file-list>${guide.blocks.map((block) => `<div class="help-prose" data-file-list-topic="${block.id}"><h3>${block.title}</h3><p>${block.text}</p></div>`).join("")}</div>` : "";
       const inputGuide = INPUT_CONTROLS_GUIDE[locale];

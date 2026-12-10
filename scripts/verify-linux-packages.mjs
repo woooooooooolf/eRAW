@@ -21,9 +21,19 @@ assert.equal(run("dpkg-deb", ["-f", deb, "Version"]).trim(), version);
 assert.equal(run("dpkg-deb", ["-f", deb, "Architecture"]).trim(), "amd64");
 assert.match(run("dpkg-deb", ["-f", deb, "Depends"]), /libwebkit2gtk-4\.1-0/);
 assert.match(run("dpkg-deb", ["-f", deb, "Depends"]), /libssl3t64/);
+for (const font of ["fonts-dejavu-core", "fonts-noto-cjk", "fonts-texgyre-math"]) {
+  assert.ok(run("dpkg-deb", ["-f", deb, "Depends"]).split(",").some(item => item.trim() === font), `${font} is a runtime dependency`);
+}
+async function assertNoBundledFonts(root) {
+  for (const entry of await readdir(root, { withFileTypes: true })) {
+    assert.ok(!/\.(?:woff2?|ttf|ttc|otf)$/i.test(entry.name), `Font file bundled: ${join(root, entry.name)}`);
+    if (entry.isDirectory()) await assertNoBundledFonts(join(root, entry.name));
+  }
+}
 const directory = await mkdtemp(join(tmpdir(), "eraw-package-check-"));
 try {
   run("dpkg-deb", ["-x", deb, directory]);
+  await assertNoBundledFonts(directory);
   const binary = join(directory, "usr/bin/eraw");
   assert.equal(run(binary, ["--version"]).trim(), `eRAW ${version}`);
   assert.match(run(binary, ["--help"]), /Required image parameters:/);
@@ -40,6 +50,7 @@ try {
   }).trim(), `eRAW ${version}`);
   run(image, ["--appimage-extract"], { cwd: directory });
   const appdir = join(directory, "squashfs-root");
+  await assertNoBundledFonts(appdir);
   assert.equal(run(join(appdir, "AppRun"), ["--version"], {
     env: { ...process.env, APPDIR: appdir, APPIMAGE: image },
   }).trim(), `eRAW ${version}`);

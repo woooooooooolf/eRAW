@@ -22,7 +22,7 @@ eraw --version
 eraw --check ./image.raw --width 640 --height 480 --packing unpacked8 --cfa MONO
 ```
 
-DEB 由 Tauri 生成桌面入口和图标，声明 GTK/WebKitGTK 及本程序原生 TLS 所需的 `libssl3t64` 等运行依赖；使用 apt 安装以处理依赖。软件包名为 `e-raw`，可通过 `sudo apt remove e-raw` 卸载。
+DEB 由 Tauri 生成桌面入口和图标，声明 GTK/WebKitGTK 及本程序原生 TLS 所需的 `libssl3t64` 等运行依赖，以及用于七语界面和 MathML 的 `fonts-dejavu-core`、`fonts-noto-cjk`、`fonts-texgyre-math` 系统字体包（本地待发布变更）；使用 apt 安装以处理依赖。软件包名为 `e-raw`，可通过 `sudo apt remove e-raw` 卸载。
 
 AppImage 无需系统安装，下载后设置执行权限：
 
@@ -35,7 +35,13 @@ chmod +x eRAW-Vx.y.z-linux-x64.AppImage
 
 AppImage 不等于所有 Linux 通用：本轮仍以 Ubuntu 24.04 x64 为基线。需要 FUSE 兼容支持时可安装 Ubuntu 的 `libfuse2t64`；在不能挂载 FUSE 的环境可使用 `APPIMAGE_EXTRACT_AND_RUN=1 ./eRAW-Vx.y.z-linux-x64.AppImage` 临时提取运行。它不会自动创建菜单入口，也不自动替换旧版本。
 
-关于页手动更新检查默认指向 DEB；在 AppImage 运行时指向 AppImage。检查和状态语义与 Windows 一致，不自动下载、安装或在启动时联网。系统语言读取登录会话的 UI 语言配置；终端覆盖 `LANGUAGE` 等变量时会影响选择。界面和路径字体由系统提供；缺少 CJK 字形时可安装 `fonts-noto-cjk`，应用不打包字体。
+关于页手动更新检查默认指向 DEB；在 AppImage 运行时指向 AppImage。检查和状态语义与 Windows 一致，不自动下载、安装或在启动时联网。系统语言读取登录会话的 UI 语言配置；终端覆盖 `LANGUAGE` 等变量时会影响选择。界面、文件名和手册公式使用系统字体，应用不打包字体。旧版 DEB、裸可执行文件或 AppImage 在精简系统上需要先补齐字体；否则中日韩可能显示方框、数学符号可能缺失：
+
+```sh
+sudo apt install fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math
+```
+
+帮助首次打开时显示对应语言的加载提示，资源或启动错误应显示错误信息；等待目录和当前篇正文实际可见后再判断加载成功。
 
 ## 从源码构建
 
@@ -65,7 +71,10 @@ node scripts/release-assets.mjs --platform linux --output-dir artifacts/linux
 bash scripts/setup-linux.sh deps
 bash scripts/setup-linux.sh webdriver
 xvfb-run -a node tests/linux-webdriver.mjs
+xvfb-run -a node tests/help-localization-webdriver.mjs
 ```
+
+共享依赖脚本同时安装 Fontconfig 工具及系统字体。帮助/字体回归不使用 Windows 字体覆盖，检查七语实际文本的字形覆盖、首屏、全部 15 篇切换、语言/主题同步与关闭重开；仅检测 DOM 元素存在不能排除窗口空白。
 
 测试启动真实 Release ELF，使用隔离的 XDG 用户目录和合成 RAW，覆盖两帧渲染、语言、最小窗口、独立手册及关闭文档，保存截图至 `artifacts/linux-smoke`，并在结束时关闭测试进程。WSLg 可直接运行 `node tests/linux-webdriver.mjs`。仅在 root 测试环境因 WebKit 沙箱限制无法启动时，为该次测试进程设置 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`；正式程序与工作流不设置该变量。
 

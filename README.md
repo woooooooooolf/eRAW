@@ -121,7 +121,7 @@ npm.cmd run release
 
 - eRAW 面向传感器原始数据诊断，不进行降噪、锐化、传感器色彩标定、坏点修复等照片质量优化。
 - 当前 Demosaic 算法为双线性。
-- 支持矩形 ROI 选择、坐标输入及基于 L0 原始 CFA DN 的区域统计。
+- 支持矩形 ROI 选择、坐标输入及基于 L0 原始 CFA DN 的区域统计。 选中 ROI 后，预览右上角显示主题适配的坐标与尺寸提示；无选区时隐藏（当前开发源码，尚未发布）。
 - 当前不提供通用批处理流程。
 
 ## 维护与贡献
@@ -137,3 +137,5 @@ eRAW 采用 [GNU General Public License v3.0 or later](LICENSE) 发布。
 ## Linux 支持
 
 Linux 首版面向 Ubuntu 24.04 LTS x64（GNOME），同时提供 DEB 和 AppImage，各自配套同名 `.sha256`。DEB 安装后命令为 `eraw`；AppImage 先设置执行权限。构建、安装、WSL/自动化验证及原生桌面验收边界见 [Linux 支持说明](docs/LINUX.md)。
+
+Linux 界面和手册使用系统字体。精简系统或 AppImage 缺字时，请安装 `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math`；本地待发布 DEB 将声明这些依赖。

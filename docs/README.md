@@ -18,7 +18,7 @@
 | [IMAGE_STATISTICS.md](IMAGE_STATISTICS.md) | 单帧原始 DN 统计、CFA/QCFA 分组、图表与报告设计 |
 | [TESTING.md](TESTING.md) | 自动化覆盖、人工验证范围与已知空白 |
 | [WORKFLOW.md](WORKFLOW.md) | 需求评审、分支、提交、版本、构建与发布流程 |
-| [FONT_POLICY.md](FONT_POLICY.md) | 字体选择与不分发字体文件的许可策略 |
+| [FONT_POLICY.md](FONT_POLICY.md) | 系统字体、Linux 字形覆盖与不分发字体文件的许可策略 |
 | [PUBLICATION.md](PUBLICATION.md) | 仓库公开前检查与公开后 GitHub 安全配置 |
 | [LINUX.md](LINUX.md) | Linux 支持范围、构建、安装、验证和已知边界 |
 | [DEPENDENCY_PATCHES.md](DEPENDENCY_PATCHES.md) | 第三方依赖安全修复与历史补丁的来源、验证及维护规则 |

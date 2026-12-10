@@ -27,7 +27,7 @@ test("help is available from the utility menu and F1 through one window lifecycl
     "F1 remains available while a parameter field has focus",
   );
   assert.match(appSource, /new WebviewWindow\("help"/);
-  assert.match(appSource, /url: "index\.html\?help=1"/);
+  assert.match(appSource, /new URLSearchParams\(\{ help: "1", lang: this\.settings\.language, theme: this\.settings\.theme \}\)/);
   assert.match(appSource, /WebviewWindow\.getByLabel\("help"\)/);
 });
 
