@@ -37,7 +37,7 @@ Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each wit
 - Supports Mono, four Bayer patterns, and four Quad CFA patterns.
 - Configurable active size, file-header offset, row/frame stride and alignment, with multi-frame navigation.
 - RAW intensity, CFA, Remosaic, Demosaic, and individual R/G/B channel views.
-- Display white balance offers manual R/B gains, neutral-patch picking and one-shot ROI/full-frame estimation. Gains persist across files, frames and format changes; PNG captures include the effect while DN, statistics and data exports stay unchanged (development source; not released yet).
+- Display white balance offers manual R/B gains, neutral-patch picking and one-shot ROI/full-frame estimation. Gains persist across files, frames and format changes; PNG captures include the effect while DN, statistics and data exports stay unchanged (development source; not released yet). Display keeps 16-bit DN until final output and reserves common brightness headroom for white-balance gains; the image may darken and EV adjusts brightness.
 - Hierarchical tiled rendering, LOD, and a GPU tile cache for large images.
 - Zooming, panning, pixel inspection, raw CFA channel identification, and DN readout.
 - Nine UI themes and seven interface languages, switchable at runtime.

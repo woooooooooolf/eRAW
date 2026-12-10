@@ -135,12 +135,13 @@ impl PreparedDocument {
     }
 }
 
-const PREVIEW_CACHE_TILES: usize = 128;
+const PREVIEW_CACHE_BYTES: usize = 128 * 256 * 256 * 4;
 
 #[derive(Default)]
 struct PreviewCache {
     entries: HashMap<String, Vec<u8>>,
     order: VecDeque<String>,
+    bytes: usize,
 }
 
 impl PreviewCache {
@@ -152,12 +153,17 @@ impl PreviewCache {
     }
 
     fn insert(&mut self, key: String, value: Vec<u8>) {
-        self.entries.insert(key.clone(), value);
+        self.bytes += value.len();
+        if let Some(previous) = self.entries.insert(key.clone(), value) {
+            self.bytes -= previous.len();
+        }
         self.order.retain(|existing| existing != &key);
         self.order.push_back(key);
-        while self.entries.len() > PREVIEW_CACHE_TILES {
+        while self.bytes > PREVIEW_CACHE_BYTES {
             if let Some(oldest) = self.order.pop_front() {
-                self.entries.remove(&oldest);
+                if let Some(value) = self.entries.remove(&oldest) {
+                    self.bytes -= value.len();
+                }
             }
         }
     }
@@ -165,6 +171,7 @@ impl PreviewCache {
     fn clear(&mut self) {
         self.entries.clear();
         self.order.clear();
+        self.bytes = 0;
     }
 }
 
@@ -396,15 +403,11 @@ pub async fn render_raw_tile(
         return Err(CommandError::new("stale_generation"));
     }
     let cache_key = format!(
-        "{}:{}:{:?}:{:?}:{}:{}:{}:{}:{}:{}:{}:{}",
+        "{}:{}:{:?}:{:?}:{}:{}:{}:{}",
         request.generation,
         request.frame,
         request.mode,
         request.processing,
-        request.display_window.black_point,
-        request.display_window.white_point,
-        request.white_balance.red.to_bits(),
-        request.white_balance.blue.to_bits(),
         request.level,
         request.tile_x,
         request.tile_y,
@@ -454,6 +457,22 @@ struct RenderTask {
 #[cfg(test)]
 mod render_task_tests {
     use super::*;
+    #[test]
+    fn preview_cache_accounts_replacements_and_evicts_by_payload_bytes() {
+        let mut cache = PreviewCache::default();
+        cache.insert("old".into(), vec![0; PREVIEW_CACHE_BYTES / 2]);
+        cache.insert("new".into(), vec![1; PREVIEW_CACHE_BYTES / 2]);
+        assert_eq!(cache.bytes, PREVIEW_CACHE_BYTES);
+        cache.insert("new".into(), vec![2; PREVIEW_CACHE_BYTES / 2 + 1]);
+        assert!(cache.get("old").is_none());
+        assert_eq!(cache.bytes, PREVIEW_CACHE_BYTES / 2 + 1);
+        assert_eq!(cache.entries.len(), 1);
+        cache.clear();
+        assert_eq!(cache.bytes, 0);
+        assert!(cache.entries.is_empty());
+        assert!(cache.order.is_empty());
+    }
+
     #[test]
     fn capture_and_viewport_clocks_are_independent_and_old_cache_responses_are_rejected() {
         let state = AppState::default();

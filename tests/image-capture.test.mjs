@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
+import { loadTsModule } from "./ts-module-loader.mjs";
 
 function dataUrl(source) {
   return `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
@@ -16,48 +16,9 @@ const [captureSource, appSource, apiSource, outputSource, capabilitySource, expo
   readFile(new URL("../src/export-dialog.ts", import.meta.url), "utf8"),
   readFile(new URL("../src-tauri/src/commands.rs", import.meta.url), "utf8"),
 ]);
-const { outputText } = ts.transpileModule(captureSource, {
-  compilerOptions: {
-    module: ts.ModuleKind.ESNext,
-    target: ts.ScriptTarget.ES2022,
-  },
+const capture = await loadTsModule("image-capture", {
+  "./api": "export async function renderTile() { return new Uint8Array(); }",
 });
-const runnableSource = outputText
-  .replaceAll(
-    '"./api"',
-    JSON.stringify(dataUrl("export async function renderTile() { return new Uint8Array(); }")),
-  )
-  .replaceAll(
-    '"./channel-rendering"',
-    JSON.stringify(dataUrl(`
-      export function channelTint(mode, rendering) {
-        if (rendering === "grayscale") return [1, 1, 1];
-        if (mode === "red") return [1, 0, 0];
-        if (mode === "green") return [0, 1, 0];
-        if (mode === "blue") return [0, 0, 1];
-        return [1, 1, 1];
-      }
-    `)),
-  )
-  .replaceAll(
-    '"./display-adjustment"',
-    JSON.stringify(dataUrl(`
-      export function normalizeDisplayExposure(exposure) {
-        return Math.max(-8, Math.min(8, exposure));
-      }
-    `)),
-  )
-  .replaceAll(
-    '"./missing-pixel-rendering"',
-    JSON.stringify(dataUrl(`
-      export function normalizeMissingPixelColor(value) {
-        return typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value)
-          ? value.toLowerCase()
-          : "#808080";
-      }
-    `)),
-  );
-const capture = await import(dataUrl(runnableSource));
 
 test("full preview selects the highest-resolution LOD whose long edge is at most 4096 px", () => {
   assert.deepEqual(capture.previewDimensions(1920, 1080), {
@@ -77,33 +38,30 @@ test("full preview selects the highest-resolution LOD whose long edge is at most
   assert.equal(huge.level, 5);
 });
 
-test("preview presentation keeps global missing-pixel phase and only tints grayscale channel data", () => {
-  const missing = { pattern: "darkCheckerboard", color: "#808080" };
-  const tile = new Uint8Array(256 * 256 * 4);
-  const edgeOffset = (255 * 4);
-  tile.set([1, 1, 1, 254], edgeOffset);
-  capture.applyPreviewPresentation(tile, 0, 0, "raw", "color", missing);
+test("preview maps DN once, preserves missing-pixel phase and uses explicit CFA sites", () => {
+  const presentation = { cfa: "RGGB", mode: "raw", channelRendering: "color",
+    displayWindow: { blackPoint: 0, whitePoint: 255 }, whiteBalance: { red: 1, blue: 1 },
+    displayExposure: 0, missingPixelAppearance: { pattern: "darkCheckerboard", color: "#808080" } };
+  const words = new Uint16Array(256 * 256 * 2);
+  words.set([1, 254], 255 * 2);
+  const rgba = capture.applyPreviewPresentation(new Uint8Array(words.buffer), 0, 0, presentation);
   const expectedAt255 = Math.floor(255 / 12) % 2 === 0 ? [73, 81, 92, 255] : [41, 47, 55, 255];
-  assert.deepEqual([...tile.slice(edgeOffset, edgeOffset + 4)], expectedAt255);
-
-  const nextTile = new Uint8Array(4);
-  nextTile.set([1, 1, 1, 254]);
-  capture.applyPreviewPresentation(nextTile, 1, 0, "raw", "color", missing);
+  assert.deepEqual([...rgba.slice(255 * 4, 256 * 4)], expectedAt255);
+  assert.deepEqual([...rgba.slice(0, 4)], [0, 0, 0, 0]);
+  const missing = new Uint8Array(new Uint16Array([0, 254]).buffer);
+  const next = capture.applyPreviewPresentation(missing, 256, 0, presentation, 1);
   const expectedAt256 = Math.floor(256 / 12) % 2 === 0 ? [73, 81, 92, 255] : [41, 47, 55, 255];
-  assert.deepEqual([...nextTile], expectedAt256);
-
-  const colors = new Uint8Array([100, 100, 100, 255, 10, 20, 30, 255]);
-  capture.applyPreviewPresentation(colors, 0, 0, "red", "color", missing);
-  assert.deepEqual([...colors], [100, 0, 0, 255, 10, 20, 30, 255]);
-
-  for (const mode of ["raw", "bayer", "remosaic", "demosaic"]) {
-    const exposed = new Uint8Array([64, 64, 64, 255]);
-    capture.applyPreviewPresentation(exposed, 0, 0, mode, "color", missing, 1);
-    assert.deepEqual([...exposed], [128, 128, 128, 255]);
+  assert.deepEqual([...next], expectedAt256);
+  for (const [site, expected] of [[0, [100,100,100,255]], [1, [100,0,0,255]], [2, [0,100,0,255]], [3, [0,0,100,255]]]) {
+    const data = new Uint8Array(new Uint16Array([100, 255 | site << 8]).buffer);
+    assert.deepEqual([...capture.applyPreviewPresentation(data, 0, 0, presentation, 1)], expected);
   }
-  const exposedRed = new Uint8Array([64, 64, 64, 255]);
-  capture.applyPreviewPresentation(exposedRed, 0, 0, "red", "color", missing, 1);
-  assert.deepEqual([...exposedRed], [128, 0, 0, 255]);
+  const channel = new Uint8Array(new Uint16Array([64, 255]).buffer);
+  assert.deepEqual([...capture.applyPreviewPresentation(channel, 0, 0,
+    { ...presentation, mode: "red", displayExposure: 1 }, 1)], [128,0,0,255]);
+  const rgb = new Uint8Array(new Uint16Array([100,100,100,255]).buffer);
+  assert.deepEqual([...capture.applyPreviewPresentation(rgb, 0, 0,
+    { ...presentation, mode: "demosaic", whiteBalance: { red: 2, blue: 4 } }, 1)], [50,25,100,255]);
 });
 
 test("native context menus are suppressed globally and the canvas menu exposes only four capture actions", () => {

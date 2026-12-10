@@ -4,12 +4,13 @@ import {
   channelTint,
   type ChannelRenderingMode,
 } from "./channel-rendering";
-import { normalizeDisplayExposure } from "./display-adjustment";
+import { displayByte, displayMapping, displayTileIsRgb, displayTileWords } from "./display-pipeline";
 import {
   normalizeMissingPixelColor,
   type MissingPixelAppearance,
 } from "./missing-pixel-rendering";
 import type {
+  CfaPattern,
   DisplayMode,
   DisplayWindow,
   DisplayWhiteBalance,
@@ -37,6 +38,7 @@ export interface PreviewCaptureSnapshot {
   imageWidth: number;
   imageHeight: number;
   mode: DisplayMode;
+  cfa: CfaPattern;
   processing: ProcessingSettings;
   displayWindow: DisplayWindow;
   whiteBalance: DisplayWhiteBalance;
@@ -87,52 +89,65 @@ function solidColor(color: string): [number, number, number] {
   ];
 }
 
+type PreviewPresentation = Pick<PreviewCaptureSnapshot, "cfa" | "mode" | "channelRendering" | "displayWindow" | "whiteBalance" | "displayExposure" | "missingPixelAppearance">;
+
+function previewTileMapper(
+  presentation: PreviewPresentation,
+): (bytes: Uint8Array, tileX: number, tileY: number, tileSize?: number) => Uint8Array {
+  const { mode, cfa, channelRendering, missingPixelAppearance: missing } = presentation;
+  const rgb = displayTileIsRgb(cfa, mode);
+  const stride = rgb ? 4 : 2;
+  const tint = channelTint(mode, channelRendering);
+  const mapping = displayMapping(presentation.displayWindow, presentation.displayExposure, presentation.whiteBalance, cfa, mode);
+  const solid = solidColor(missing.color);
+  // A snapshot has at most three 64 KiB tables. Reuse them across all tiles
+  // instead of performing millions of floating-point mappings on the UI thread.
+  const tables = new Map<number, Uint8Array>();
+  const channels = mapping.gains.map((gain, channel) => {
+    let table = tables.get(gain);
+    if (!table) {
+      table = new Uint8Array(65536);
+      for (let dn = 0; dn < table.length; dn += 1) table[dn] = displayByte(dn, channel, mapping);
+      tables.set(gain, table);
+    }
+    return table;
+  });
+  return (bytes, tileX, tileY, tileSize = CAPTURE_TILE_SIZE) => {
+    const words = displayTileWords(bytes, rgb, tileSize * tileSize);
+    const output = new Uint8Array(tileSize * tileSize * 4);
+    for (let pixel = 0; pixel < tileSize * tileSize; pixel += 1) {
+      const offset = pixel * 4;
+      const source = pixel * stride;
+      const metadata = words[source + stride - 1];
+      const status = metadata & 255;
+      if (status === 0) continue;
+      if (status === 254) {
+        const x = tileX * tileSize + pixel % tileSize;
+        const y = tileY * tileSize + Math.floor(pixel / tileSize);
+        const lightSquare = (Math.floor(x / 12) + Math.floor(y / 12)) % 2 === 0;
+        const replacement = missing.pattern === "solid"
+          ? solid
+          : (missing.pattern === "lightCheckerboard" ? LIGHT_CHECKER : DARK_CHECKER)[lightSquare ? 0 : 1];
+        output.set(replacement, offset);
+      } else {
+        const site = metadata >> 8;
+        for (let channel = 0; channel < 3; channel += 1) {
+          const value = words[source + (rgb ? channel : 0)];
+          const visible = rgb || site === 0 ? tint[channel] : Number(site === channel + 1);
+          output[offset + channel] = channels[channel][value] * visible;
+        }
+      }
+      output[offset + 3] = 255;
+    }
+    return output;
+  };
+}
+
 export function applyPreviewPresentation(
-  bytes: Uint8Array,
-  tileX: number,
-  tileY: number,
-  mode: DisplayMode,
-  rendering: ChannelRenderingMode,
-  missing: MissingPixelAppearance,
-  displayExposure = 0,
+  bytes: Uint8Array, tileX: number, tileY: number, presentation: PreviewPresentation,
   tileSize = CAPTURE_TILE_SIZE,
 ): Uint8Array {
-  const tint = channelTint(mode, rendering);
-  const normalizedExposure = normalizeDisplayExposure(displayExposure);
-  const exposureGain = 2 ** normalizedExposure;
-  const solid = solidColor(missing.color);
-  for (let offset = 0; offset + 3 < bytes.length; offset += 4) {
-    const alpha = bytes[offset + 3];
-    if (alpha === 254) {
-      const pixel = offset / 4;
-      const x = tileX * tileSize + pixel % tileSize;
-      const y = tileY * tileSize + Math.floor(pixel / tileSize);
-      const lightSquare = (Math.floor(x / 12) + Math.floor(y / 12)) % 2 === 0;
-      const replacement = missing.pattern === "solid"
-        ? solid
-        : (missing.pattern === "lightCheckerboard" ? LIGHT_CHECKER : DARK_CHECKER)[lightSquare ? 0 : 1];
-      bytes[offset] = replacement[0];
-      bytes[offset + 1] = replacement[1];
-      bytes[offset + 2] = replacement[2];
-      bytes[offset + 3] = 255;
-      continue;
-    }
-    if (
-      alpha !== 0
-      && bytes[offset] === bytes[offset + 1]
-      && bytes[offset + 1] === bytes[offset + 2]
-    ) {
-      bytes[offset] = Math.round(bytes[offset] * tint[0]);
-      bytes[offset + 1] = Math.round(bytes[offset + 1] * tint[1]);
-      bytes[offset + 2] = Math.round(bytes[offset + 2] * tint[2]);
-    }
-    if (alpha !== 0 && normalizedExposure !== 0) {
-      bytes[offset] = Math.min(255, Math.round(bytes[offset] * exposureGain));
-      bytes[offset + 1] = Math.min(255, Math.round(bytes[offset + 1] * exposureGain));
-      bytes[offset + 2] = Math.min(255, Math.round(bytes[offset + 2] * exposureGain));
-    }
-  }
-  return bytes;
+  return previewTileMapper(presentation)(bytes, tileX, tileY, tileSize);
 }
 
 export async function renderPreviewCanvas(
@@ -142,6 +157,7 @@ export async function renderPreviewCanvas(
 ): Promise<HTMLCanvasElement> {
   job?.check();
   const dimensions = previewDimensions(snapshot.imageWidth, snapshot.imageHeight);
+  const presentTile = previewTileMapper(snapshot);
   const canvas = document.createElement("canvas");
   canvas.width = dimensions.width;
   canvas.height = dimensions.height;
@@ -171,17 +187,12 @@ export async function renderPreviewCanvas(
           tileSize: CAPTURE_TILE_SIZE,
           mode: snapshot.mode,
           processing: snapshot.processing,
-          displayWindow: snapshot.displayWindow,
-          whiteBalance: snapshot.whiteBalance,
         });
         job?.check();
         if (failed) return;
-        applyPreviewPresentation(
-          bytes, coordinate.x, coordinate.y, snapshot.mode, snapshot.channelRendering,
-          snapshot.missingPixelAppearance, snapshot.displayExposure,
-        );
+        const rgba = presentTile(bytes, coordinate.x, coordinate.y);
         context.putImageData(
-          new ImageData(new Uint8ClampedArray(bytes), CAPTURE_TILE_SIZE, CAPTURE_TILE_SIZE),
+          new ImageData(new Uint8ClampedArray(rgba), CAPTURE_TILE_SIZE, CAPTURE_TILE_SIZE),
           coordinate.x * CAPTURE_TILE_SIZE, coordinate.y * CAPTURE_TILE_SIZE,
         );
       }

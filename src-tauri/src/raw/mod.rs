@@ -431,13 +431,6 @@ impl Default for ProcessingSettings {
     }
 }
 
-#[derive(Debug, Clone, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct DisplayWindow {
-    pub black_point: u16,
-    pub white_point: u16,
-}
-
 /// Preview-only gains. Processing, pixel inspection and data export never use them.
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq)]
 #[serde(rename_all = "camelCase")]
@@ -466,18 +459,6 @@ impl DisplayWhiteBalance {
             Err("white_balance_invalid_gain".into())
         }
     }
-
-    fn gains(self, cfa: CfaPattern, mode: DisplayMode) -> [f64; 3] {
-        if cfa == CfaPattern::Mono {
-            return [1.0; 3];
-        }
-        match mode {
-            DisplayMode::Demosaic => [self.red, 1.0, self.blue],
-            DisplayMode::Red => [self.red; 3],
-            DisplayMode::Blue => [self.blue; 3],
-            _ => [1.0; 3],
-        }
-    }
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -492,9 +473,6 @@ pub struct TileRequest {
     pub tile_size: u16,
     pub mode: DisplayMode,
     pub processing: ProcessingSettings,
-    pub display_window: DisplayWindow,
-    #[serde(default)]
-    pub white_balance: DisplayWhiteBalance,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -708,48 +686,13 @@ pub fn shifted_cfa(pattern: CfaPattern, x: u32, y: u32) -> CfaPattern {
     }
 }
 
-fn normalize_with_gain(value: u16, low: u16, high: u16, gain: f64) -> u8 {
-    // Preserve the original integer rounding exactly at neutral white balance.
-    if gain == 1.0 {
-        return normalize(value, low, high);
-    }
-    let signal = (f64::from(value) - f64::from(low)).max(0.0);
-    let span = f64::from(high.saturating_sub(low).max(1));
-    (signal * gain * 255.0 / span).clamp(0.0, 255.0).round() as u8
-}
-
+#[cfg(test)]
 fn normalize(value: u16, low: u16, high: u16) -> u8 {
     if high <= low {
         return if value > low { 255 } else { 0 };
     }
     let value = value.clamp(low, high);
     (((u32::from(value - low) * 255) + u32::from(high - low) / 2) / u32::from(high - low)) as u8
-}
-
-fn descriptor_full_scale(bit_depth: u8) -> u16 {
-    if bit_depth >= 16 {
-        u16::MAX
-    } else {
-        (1u16 << bit_depth.max(1)) - 1
-    }
-}
-
-fn validate_display_window(
-    descriptor: &RawDescriptor,
-    window: &DisplayWindow,
-) -> Result<(u16, u16), String> {
-    let full_scale = descriptor_full_scale(descriptor.bit_depth);
-    if window.black_point >= window.white_point || window.white_point > full_scale {
-        return Err("display_invalid_window".into());
-    }
-    Ok((window.black_point, window.white_point))
-}
-
-fn resolve_display_window(
-    descriptor: &RawDescriptor,
-    window: &DisplayWindow,
-) -> Result<(u16, u16), String> {
-    validate_display_window(descriptor, window)
 }
 
 fn remosaic_output_site(d: &RawDescriptor, x: u32, y: u32) -> CfaSite {
@@ -1240,14 +1183,11 @@ fn aggregate_rgb(
     }
 }
 
-#[cfg(test)]
-fn render_tile(
-    data: &[u8],
-    d: &RawDescriptor,
-    l: &RawLayout,
-    request: &TileRequest,
-) -> Result<Vec<u8>, String> {
-    render_tile_cancellable(data, d, l, request, || true)
+/// Internal preview transport: little-endian DN, never display-mapped.
+/// Color Demosaic uses [R, G, B, status] u16; other modes [DN, status | site<<8].
+/// Status 0=outside, 254=missing, 255=valid; site 0=gray, 1=R, 2=G, 3=B.
+pub fn tile_is_rgb(d: &RawDescriptor, mode: DisplayMode) -> bool {
+    d.cfa != CfaPattern::Mono && matches!(mode, DisplayMode::Demosaic)
 }
 
 pub fn render_tile_cancellable(
@@ -1269,9 +1209,9 @@ pub fn render_tile_cancellable(
         .checked_mul(u64::from(tile_size))
         .and_then(|v| v.checked_mul(u64::from(scale)))
         .ok_or("瓦片坐标溢出")?;
-    let (display_black, display_white) = resolve_display_window(d, &request.display_window)?;
-    let gains = request.white_balance.validate()?.gains(d.cfa, request.mode);
-    let mut output = vec![0u8; tile_size as usize * tile_size as usize * 4];
+    let rgb_tile = tile_is_rgb(d, request.mode);
+    let bytes_per_pixel = if rgb_tile { 8 } else { 4 };
+    let mut output = vec![0u8; tile_size as usize * tile_size as usize * bytes_per_pixel];
     for oy in 0..tile_size {
         if !is_current() {
             return Err("stale_generation".into());
@@ -1282,7 +1222,7 @@ pub fn render_tile_cancellable(
             }
             let sx = origin_x + u64::from(ox) * u64::from(scale);
             let sy = origin_y + u64::from(oy) * u64::from(scale);
-            let index = ((oy * tile_size + ox) * 4) as usize;
+            let index = (oy * tile_size + ox) as usize * bytes_per_pixel;
             if sx >= u64::from(d.width) || sy >= u64::from(d.height) {
                 continue;
             }
@@ -1330,17 +1270,30 @@ pub fn render_tile_cancellable(
                 )
             };
             if let Some(rgb) = rgba {
-                output[index] = normalize_with_gain(rgb[0], display_black, display_white, gains[0]);
-                output[index + 1] =
-                    normalize_with_gain(rgb[1], display_black, display_white, gains[1]);
-                output[index + 2] =
-                    normalize_with_gain(rgb[2], display_black, display_white, gains[2]);
-                output[index + 3] = 255;
+                if rgb_tile {
+                    for (channel, value) in rgb.into_iter().chain([255]).enumerate() {
+                        output[index + channel * 2..index + channel * 2 + 2]
+                            .copy_from_slice(&value.to_le_bytes());
+                    }
+                } else {
+                    // Infer the site from the existing algorithm's channel placement.
+                    // Zero-valued sites can be gray: they still map to exactly black.
+                    let site: u16 = if rgb[0] == rgb[1] && rgb[1] == rgb[2] {
+                        0
+                    } else if rgb[0] != 0 {
+                        1
+                    } else if rgb[1] != 0 {
+                        2
+                    } else {
+                        3
+                    };
+                    let value = rgb.into_iter().max().unwrap_or(0);
+                    output[index..index + 2].copy_from_slice(&value.to_le_bytes());
+                    output[index + 2..index + 4].copy_from_slice(&(255 | site << 8).to_le_bytes());
+                }
             } else {
-                // Alpha 254 is an internal preview marker. The WebGL shader
-                // replaces it with the user's missing-data appearance; alpha
-                // 0 remains reserved for pixels outside the image boundary.
-                output[index..index + 4].copy_from_slice(&[0, 0, 0, 254]);
+                let status_offset = index + bytes_per_pixel - 2;
+                output[status_offset..status_offset + 2].copy_from_slice(&254u16.to_le_bytes());
             }
         }
     }

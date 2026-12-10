@@ -57,10 +57,8 @@ test("one display window and exposure state is shared by every display mode", ()
   assert.match(appSource, /displayWindow: normalizeDisplayWindow\(this\.displayWindow, bitDepth\)/);
   assert.match(appSource, /const displayAvailable = Boolean\(this\.document\)/);
   assert.doesNotMatch(appSource, /isRawDisplayMode|demosaicDisplayExposure|rawDisplayExposure/);
-  assert.match(rawSource, /resolve_display_window\(d, &request\.display_window\)/);
-  const resolver = rawSource.match(/fn resolve_display_window[\s\S]*?\n\}/)?.[0] ?? "";
-  assert.match(resolver, /validate_display_window\(descriptor, window\)/);
-  assert.doesNotMatch(resolver, /DisplayMode/);
+  assert.match(viewportSource, /displayMapping\(this\.settings\.displayWindow/);
+  assert.doesNotMatch(rawSource, /request\.display_window/);
   assert.equal(display.displayValueToUnit(500, { blackPoint: 100, whitePoint: 900 }, 0), 0.5);
   assert.equal(display.displayValueToUnit(500, { blackPoint: 100, whitePoint: 900 }, 1), 1);
 });
@@ -72,13 +70,13 @@ test("display adjustment state is temporary and resets only at document or bit-d
   assert.doesNotMatch(appSource, /localStorage[^\n]*(displayExposure|displayWindow)/);
 });
 
-test("exposure redraws without tile invalidation while the shared window is a tile-cache input", () => {
+test("exposure and window redraw without being tile-cache inputs", () => {
   const setter = viewportSource.match(/setDisplayExposure\(exposure: number\)[\s\S]*?\n  \}/)?.[0] ?? "";
   assert.match(setter, /this\.requestDraw\(\)/);
   assert.doesNotMatch(setter, /clearTextures|renderRevision|renderTile/);
   assert.match(viewportSource, /displayWindow\.blackPoint/);
   assert.match(viewportSource, /displayWindow\.whitePoint/);
-  assert.match(captureSource, /snapshot\.displayExposure/);
+  assert.match(captureSource, /presentation\.displayExposure/);
 });
 
 test("automatic normalization is a bounded cancellable full-frame source All-DN scan in every view", () => {

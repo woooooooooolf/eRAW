@@ -1,4 +1,34 @@
 use super::*;
+
+fn render_tile(
+    data: &[u8],
+    d: &RawDescriptor,
+    l: &RawLayout,
+    request: &TileRequest,
+) -> Result<Vec<u8>, String> {
+    let bytes = render_tile_cancellable(data, d, l, request, || true)?;
+    let rgb = tile_is_rgb(d, request.mode);
+    let stride = if rgb { 8 } else { 4 };
+    let full_scale = ((1u32 << d.bit_depth) - 1) as u16;
+    Ok(bytes
+        .chunks_exact(stride)
+        .flat_map(|pixel| {
+            let word = |offset| u16::from_le_bytes([pixel[offset], pixel[offset + 1]]);
+            let metadata = word(stride - 2);
+            let mut rgba = [0, 0, 0, (metadata & 255) as u8];
+            if rgba[3] == 255 {
+                for channel in 0..3 {
+                    let value = word(if rgb { channel * 2 } else { 0 });
+                    let site = metadata >> 8;
+                    if rgb || site == 0 || site as usize == channel + 1 {
+                        rgba[channel] = normalize(value, 0, full_scale);
+                    }
+                }
+            }
+            rgba
+        })
+        .collect())
+}
 use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -259,7 +289,6 @@ fn tile_renderer_marks_missing_source_data() {
     let request = TileRequest {
         generation: 1,
         render_revision: 1,
-        white_balance: DisplayWhiteBalance::default(),
         frame: 0,
         level: 0,
         tile_x: 0,
@@ -267,10 +296,6 @@ fn tile_renderer_marks_missing_source_data() {
         tile_size: 64,
         mode: DisplayMode::Raw,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
     assert_eq!(&tile[0..4], &[128, 128, 128, 255]);
@@ -299,109 +324,6 @@ fn tile_renderer_marks_missing_source_data() {
 }
 
 #[test]
-fn tile_renderer_maps_explicit_display_window_before_preview_quantization() {
-    let descriptor = RawDescriptor {
-        width: 64,
-        height: 1,
-        bit_depth: 8,
-        packing: Packing::Unpacked8,
-        cfa: CfaPattern::Mono,
-        ..RawDescriptor::default()
-    };
-    let bytes = [0, 128, 255];
-    let (layout, _) = calculate_layout(&descriptor, bytes.len() as u64);
-    let request = TileRequest {
-        generation: 1,
-        render_revision: 1,
-        white_balance: DisplayWhiteBalance::default(),
-        frame: 0,
-        level: 0,
-        tile_x: 0,
-        tile_y: 0,
-        tile_size: 64,
-        mode: DisplayMode::Raw,
-        processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 64,
-            white_point: 192,
-        },
-    };
-    for mode in [
-        DisplayMode::Raw,
-        DisplayMode::Bayer,
-        DisplayMode::Remosaic,
-        DisplayMode::Demosaic,
-        DisplayMode::Red,
-        DisplayMode::Green,
-        DisplayMode::Blue,
-    ] {
-        let tile = render_tile(
-            &bytes,
-            &descriptor,
-            &layout,
-            &TileRequest {
-                mode,
-                ..request.clone()
-            },
-        )
-        .unwrap();
-        assert_eq!(&tile[0..4], &[0, 0, 0, 255]);
-        assert_eq!(&tile[4..8], &[128, 128, 128, 255]);
-        assert_eq!(&tile[8..12], &[255, 255, 255, 255]);
-    }
-}
-
-#[test]
-fn tile_renderer_rejects_invalid_display_window() {
-    let descriptor = RawDescriptor {
-        width: 64,
-        height: 1,
-        bit_depth: 8,
-        packing: Packing::Unpacked8,
-        cfa: CfaPattern::Mono,
-        ..RawDescriptor::default()
-    };
-    let bytes = [0; 64];
-    let (layout, _) = calculate_layout(&descriptor, bytes.len() as u64);
-    let request = TileRequest {
-        generation: 1,
-        render_revision: 1,
-        white_balance: DisplayWhiteBalance::default(),
-        frame: 0,
-        level: 0,
-        tile_x: 0,
-        tile_y: 0,
-        tile_size: 64,
-        mode: DisplayMode::Raw,
-        processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 100,
-            white_point: 100,
-        },
-    };
-    assert_eq!(
-        render_tile(&bytes, &descriptor, &layout, &request).unwrap_err(),
-        "display_invalid_window"
-    );
-}
-
-#[test]
-fn all_display_modes_share_the_same_display_window() {
-    let descriptor = RawDescriptor {
-        bit_depth: 10,
-        ..RawDescriptor::default()
-    };
-    let custom = DisplayWindow {
-        black_point: 100,
-        white_point: 900,
-    };
-    assert_eq!(
-        resolve_display_window(&descriptor, &custom).unwrap(),
-        (100, 900)
-    );
-}
-
-#[test]
 fn raw_preview_levels_average_the_complete_source_region() {
     let d = RawDescriptor {
         width: 64,
@@ -418,7 +340,6 @@ fn raw_preview_levels_average_the_complete_source_region() {
     let request = TileRequest {
         generation: 1,
         render_revision: 1,
-        white_balance: DisplayWhiteBalance::default(),
         frame: 0,
         level: 1,
         tile_x: 0,
@@ -426,10 +347,6 @@ fn raw_preview_levels_average_the_complete_source_region() {
         tile_size: 64,
         mode: DisplayMode::Raw,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
     assert_eq!(&tile[0..4], &[128, 128, 128, 255]);
@@ -462,7 +379,6 @@ fn bayer_preview_levels_preserve_cfa_sites_instead_of_mixing_channels() {
         let request = TileRequest {
             generation: 1,
             render_revision: 1,
-            white_balance: DisplayWhiteBalance::default(),
             frame: 0,
             level,
             tile_x: 0,
@@ -470,10 +386,6 @@ fn bayer_preview_levels_preserve_cfa_sites_instead_of_mixing_channels() {
             tile_size: 64,
             mode: DisplayMode::Bayer,
             processing: ProcessingSettings::default(),
-            display_window: DisplayWindow {
-                black_point: 0,
-                white_point: 255,
-            },
         };
         let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
         let pixel = |x: usize, y: usize| {
@@ -538,7 +450,6 @@ fn quad_preview_levels_reduce_same_color_blocks_to_a_bayer_mosaic() {
                 &TileRequest {
                     generation: 1,
                     render_revision: 1,
-                    white_balance: DisplayWhiteBalance::default(),
                     frame: 0,
                     level,
                     tile_x: 0,
@@ -546,10 +457,6 @@ fn quad_preview_levels_reduce_same_color_blocks_to_a_bayer_mosaic() {
                     tile_size: 64,
                     mode,
                     processing: ProcessingSettings::default(),
-                    display_window: DisplayWindow {
-                        black_point: 0,
-                        white_point: 255,
-                    },
                 },
             )
             .unwrap();
@@ -596,7 +503,6 @@ fn remosaic_preview_levels_keep_the_processed_bayer_mosaic() {
             &TileRequest {
                 generation: 1,
                 render_revision: 1,
-                white_balance: DisplayWhiteBalance::default(),
                 frame: 0,
                 level,
                 tile_x: 0,
@@ -604,10 +510,6 @@ fn remosaic_preview_levels_keep_the_processed_bayer_mosaic() {
                 tile_size: 64,
                 mode: DisplayMode::Remosaic,
                 processing: ProcessingSettings::default(),
-                display_window: DisplayWindow {
-                    black_point: 0,
-                    white_point: 255,
-                },
             },
         )
         .unwrap();
@@ -682,7 +584,6 @@ fn structural_lod_keeps_cfa_phase_continuous_across_tile_boundaries() {
             &TileRequest {
                 generation: 1,
                 render_revision: 1,
-                white_balance: DisplayWhiteBalance::default(),
                 frame: 0,
                 level: 2,
                 tile_x,
@@ -690,10 +591,6 @@ fn structural_lod_keeps_cfa_phase_continuous_across_tile_boundaries() {
                 tile_size: 64,
                 mode: DisplayMode::Bayer,
                 processing: ProcessingSettings::default(),
-                display_window: DisplayWindow {
-                    black_point: 0,
-                    white_point: 255,
-                },
             },
         )
         .unwrap()
@@ -742,7 +639,6 @@ fn adjacent_mipi14_quad_tiles_keep_boundary_rows_exact() {
                 &TileRequest {
                     generation: 1,
                     render_revision: 1,
-                    white_balance: DisplayWhiteBalance::default(),
                     frame: 0,
                     level: 0,
                     tile_x: 0,
@@ -750,10 +646,6 @@ fn adjacent_mipi14_quad_tiles_keep_boundary_rows_exact() {
                     tile_size: 256,
                     mode,
                     processing: ProcessingSettings::default(),
-                    display_window: DisplayWindow {
-                        black_point: 0,
-                        white_point: 0x3fff,
-                    },
                 },
             )
             .unwrap()
@@ -805,7 +697,6 @@ fn coarse_demosaic_uses_cfa_channel_means_and_explicit_missing_channel_fallbacks
     let request = TileRequest {
         generation: 1,
         render_revision: 1,
-        white_balance: DisplayWhiteBalance::default(),
         frame: 0,
         level: 0,
         tile_x: 0,
@@ -813,10 +704,6 @@ fn coarse_demosaic_uses_cfa_channel_means_and_explicit_missing_channel_fallbacks
         tile_size: 64,
         mode: DisplayMode::Demosaic,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let fine = render_tile(&data, &d, &l, &request).unwrap();
     assert_eq!(
@@ -897,7 +784,6 @@ fn demosaic_preview_keeps_flat_color_stable_between_levels() {
             &TileRequest {
                 generation: 1,
                 render_revision: 1,
-                white_balance: DisplayWhiteBalance::default(),
                 frame: 0,
                 level,
                 tile_x: 0,
@@ -905,10 +791,6 @@ fn demosaic_preview_keeps_flat_color_stable_between_levels() {
                 tile_size: 64,
                 mode: DisplayMode::Demosaic,
                 processing: ProcessingSettings::default(),
-                display_window: DisplayWindow {
-                    black_point: 0,
-                    white_point: 255,
-                },
             },
         )
         .unwrap()
@@ -933,7 +815,6 @@ fn tile_rendering_can_be_cancelled_between_output_rows() {
     let request = TileRequest {
         generation: 1,
         render_revision: 1,
-        white_balance: DisplayWhiteBalance::default(),
         frame: 0,
         level: 1,
         tile_x: 0,
@@ -941,10 +822,6 @@ fn tile_rendering_can_be_cancelled_between_output_rows() {
         tile_size: 64,
         mode: DisplayMode::Raw,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let result = render_tile_cancellable(&bytes, &d, &layout, &request, || false);
     assert_eq!(result.unwrap_err(), "stale_generation");
@@ -980,7 +857,6 @@ fn demosaic_renderer_tolerates_partial_last_frame() {
     let request = TileRequest {
         generation: 1,
         render_revision: 1,
-        white_balance: DisplayWhiteBalance::default(),
         frame: 1,
         level: 0,
         tile_x: 0,
@@ -988,10 +864,6 @@ fn demosaic_renderer_tolerates_partial_last_frame() {
         tile_size: 64,
         mode: DisplayMode::Demosaic,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 1023,
-        },
     };
     let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
     assert_eq!(tile.len(), 64 * 64 * 4);
@@ -1767,27 +1639,72 @@ fn pixel_inspection_limits_requested_area() {
 }
 
 #[test]
-fn display_white_balance_neutral_mapping_is_byte_exact_for_every_16_bit_value() {
-    for (low, high) in [(0, 65535), (64, 464)] {
-        for value in 0..=u16::MAX {
+fn preview_transport_preserves_every_u16_dn_including_zero_and_full_scale() {
+    let d = RawDescriptor {
+        width: 256,
+        height: 256,
+        bit_depth: 16,
+        packing: Packing::Unpacked16,
+        cfa: CfaPattern::Mono,
+        ..RawDescriptor::default()
+    };
+    let bytes: Vec<_> = (0..=u16::MAX).flat_map(u16::to_le_bytes).collect();
+    let (layout, _) = calculate_layout(&d, bytes.len() as u64);
+    for mode in [
+        DisplayMode::Raw,
+        DisplayMode::Bayer,
+        DisplayMode::Remosaic,
+        DisplayMode::Demosaic,
+        DisplayMode::Red,
+        DisplayMode::Green,
+        DisplayMode::Blue,
+    ] {
+        let tile = render_tile_cancellable(
+            &bytes,
+            &d,
+            &layout,
+            &TileRequest {
+                generation: 1,
+                render_revision: 1,
+                frame: 0,
+                level: 0,
+                tile_x: 0,
+                tile_y: 0,
+                tile_size: 256,
+                mode,
+                processing: ProcessingSettings::default(),
+            },
+            || true,
+        )
+        .unwrap();
+        assert_eq!(tile.len(), 256 * 256 * 4);
+        for (value, pixel) in tile.chunks_exact(4).enumerate() {
             assert_eq!(
-                normalize_with_gain(value, low, high, 1.0),
-                normalize(value, low, high)
+                u16::from_le_bytes([pixel[0], pixel[1]]),
+                value as u16,
+                "{mode:?}"
             );
+            assert_eq!(u16::from_le_bytes([pixel[2], pixel[3]]), 255);
         }
     }
-    // A reduced gain can recover a value above the display white point because
-    // the gain is applied before preview clipping, rather than to RGBA8.
-    assert_eq!(normalize_with_gain(600, 64, 464, 0.5), 171);
 }
 
 #[test]
-fn display_white_balance_color_views_agree_at_l0_and_lod_without_changing_inspection_dn() {
-    for cfa in [CfaPattern::Rggb, CfaPattern::Qrggb] {
-        let descriptor = RawDescriptor {
+fn preview_transport_retains_reconstructed_dn_at_l0_and_lod() {
+    for cfa in [
+        CfaPattern::Rggb,
+        CfaPattern::Bggr,
+        CfaPattern::Gbrg,
+        CfaPattern::Grbg,
+        CfaPattern::Qrggb,
+        CfaPattern::Qbggr,
+        CfaPattern::Qgbrg,
+        CfaPattern::Qgrbg,
+    ] {
+        let d = RawDescriptor {
             width: 32,
             height: 32,
-            bit_depth: 10,
+            bit_depth: 16,
             packing: Packing::Unpacked16,
             cfa,
             ..RawDescriptor::default()
@@ -1795,125 +1712,56 @@ fn display_white_balance_color_views_agree_at_l0_and_lod_without_changing_inspec
         let mut data = Vec::new();
         for y in 0..32 {
             for x in 0..32 {
-                let value: u16 = match cfa_site_with_phase(cfa, 0, 0, x, y) {
-                    CfaSite::Red => 164,
-                    CfaSite::Blue => 114,
-                    _ => 264,
+                let value: u16 = match cfa_channel(&d, x, y) {
+                    CfaChannel::Red => 1,
+                    CfaChannel::Green => 65534,
+                    CfaChannel::Blue => 65535,
+                    _ => unreachable!(),
                 };
                 data.extend_from_slice(&value.to_le_bytes());
             }
         }
-        let (layout, _) = calculate_layout(&descriptor, data.len() as u64);
+        let (layout, _) = calculate_layout(&d, data.len() as u64);
         for level in [0, 1, 2] {
-            for mode in [
-                DisplayMode::Demosaic,
-                DisplayMode::Red,
-                DisplayMode::Green,
-                DisplayMode::Blue,
+            for (mode, expected) in [
+                (DisplayMode::Demosaic, [1u16, 65534, 65535]),
+                (DisplayMode::Red, [1; 3]),
+                (DisplayMode::Green, [65534; 3]),
+                (DisplayMode::Blue, [65535; 3]),
             ] {
-                let request = TileRequest {
-                    generation: 1,
-                    render_revision: 1,
-                    frame: 0,
-                    level,
-                    tile_x: 0,
-                    tile_y: 0,
-                    tile_size: 64,
-                    mode,
-                    processing: ProcessingSettings::default(),
-                    display_window: DisplayWindow {
-                        black_point: 64,
-                        white_point: 464,
-                    },
-                    white_balance: DisplayWhiteBalance {
-                        red: 2.0,
-                        blue: 4.0,
-                    },
-                };
-                let rendered = render_tile(&data, &descriptor, &layout, &request).unwrap();
-                let offset = ((2 * 64 + 2) * 4) as usize;
-                assert_eq!(
-                    &rendered[offset..offset + 4],
-                    &[128, 128, 128, 255],
-                    "{cfa:?} {mode:?} L{level}"
-                );
-            }
-        }
-        let inspected = inspect_pixels(
-            &data,
-            &descriptor,
-            &layout,
-            &PixelInspectionRequest {
-                generation: 1,
-                frame: 0,
-                x: 8,
-                y: 8,
-                width: 1,
-                height: 1,
-                mode: DisplayMode::Demosaic,
-                processing: ProcessingSettings::default(),
-            },
-        )
-        .unwrap();
-        assert_eq!(u16::from_le_bytes([inspected[4], inspected[5]]), 164);
-        assert_eq!(u16::from_le_bytes([inspected[6], inspected[7]]), 264);
-        assert_eq!(u16::from_le_bytes([inspected[8], inspected[9]]), 114);
-    }
-}
-
-#[test]
-fn display_white_balance_does_not_change_raw_cfa_remosaic_or_mono_tiles() {
-    for cfa in [CfaPattern::Rggb, CfaPattern::Qrggb, CfaPattern::Mono] {
-        let descriptor = RawDescriptor {
-            width: 16,
-            height: 16,
-            bit_depth: 8,
-            packing: Packing::Unpacked8,
-            cfa,
-            ..RawDescriptor::default()
-        };
-        let data: Vec<u8> = (0..256).map(|value| (value % 220 + 20) as u8).collect();
-        let (layout, _) = calculate_layout(&descriptor, data.len() as u64);
-        let mut modes = vec![DisplayMode::Raw, DisplayMode::Bayer];
-        if cfa == CfaPattern::Qrggb {
-            modes.push(DisplayMode::Remosaic);
-        }
-        if cfa == CfaPattern::Mono {
-            modes.push(DisplayMode::Demosaic);
-        }
-        for mode in modes {
-            for level in [0, 1, 2] {
-                let request = TileRequest {
-                    generation: 1,
-                    render_revision: 1,
-                    frame: 0,
-                    level,
-                    tile_x: 0,
-                    tile_y: 0,
-                    tile_size: 64,
-                    mode,
-                    processing: ProcessingSettings::default(),
-                    display_window: DisplayWindow {
-                        black_point: 0,
-                        white_point: 255,
-                    },
-                    white_balance: DisplayWhiteBalance::default(),
-                };
-                let neutral = render_tile(&data, &descriptor, &layout, &request).unwrap();
-                let tinted = render_tile(
+                let rgb = tile_is_rgb(&d, mode);
+                let stride = if rgb { 8 } else { 4 };
+                let tile = render_tile_cancellable(
                     &data,
-                    &descriptor,
+                    &d,
                     &layout,
                     &TileRequest {
-                        white_balance: DisplayWhiteBalance {
-                            red: 2.0,
-                            blue: 4.0,
-                        },
-                        ..request
+                        generation: 1,
+                        render_revision: 1,
+                        frame: 0,
+                        level,
+                        tile_x: 0,
+                        tile_y: 0,
+                        tile_size: 64,
+                        mode,
+                        processing: ProcessingSettings::default(),
                     },
+                    || true,
                 )
                 .unwrap();
-                assert_eq!(neutral, tinted, "{cfa:?} {mode:?} L{level}");
+                assert_eq!(tile.len(), 64 * 64 * stride);
+                let index = (2 * 64 + 2) * stride;
+                for (channel, expected) in expected.into_iter().enumerate() {
+                    let i = index + if rgb { channel * 2 } else { 0 };
+                    assert_eq!(
+                        u16::from_le_bytes([tile[i], tile[i + 1]]),
+                        expected,
+                        "{cfa:?} {mode:?} L{level}"
+                    );
+                }
+                assert_eq!(tile[index + stride - 2], 255);
+                // Edge padding remains distinct from valid full-scale DN.
+                assert_eq!(&tile[tile.len() - stride..], vec![0u8; stride]);
             }
         }
     }

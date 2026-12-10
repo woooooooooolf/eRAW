@@ -104,6 +104,7 @@ jobs:
           ERAW_TEST_OUTPUT=/tmp/eraw-linux-smoke xvfb-run -a node tests/linux-webdriver.mjs
           ERAW_LAYOUT_TEST_OUTPUT=/tmp/eraw-linux-layout-smoke xvfb-run -a node tests/file-list-layout-webdriver.mjs
           ERAW_WB_TEST_OUTPUT=/tmp/eraw-white-balance-smoke xvfb-run -a node tests/white-balance-webdriver.mjs
+          ERAW_DISPLAY_TEST_OUTPUT=/tmp/eraw-display-pipeline-smoke xvfb-run -a node tests/display-pipeline-webdriver.mjs
 
       - name: Prepare release assets
         run: node scripts/release-assets.mjs --platform "$RELEASE_PLATFORM"

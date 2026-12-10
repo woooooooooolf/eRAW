@@ -15,7 +15,8 @@ import {
 import {
   displayValueToUnit,
 } from "./display-adjustment";
-import { whiteBalanceGains } from "./display-white-balance";
+import { whiteBalanceDisplayGains } from "./display-white-balance";
+import { channelTint, type ChannelRenderingMode } from "./channel-rendering";
 import type {
   DemosaicPixelValueMode,
   DisplayMode,
@@ -55,6 +56,7 @@ export interface PixelOverlayView {
   displayWindow: DisplayWindow;
   whiteBalance: DisplayWhiteBalance;
   displayExposure: number;
+  channelRendering: ChannelRenderingMode;
   transform: ViewportTransform;
   width: number;
   height: number;
@@ -255,12 +257,13 @@ export class PixelValueOverlay {
     this.context.textAlign = "center";
     this.context.textBaseline = "middle";
     this.context.lineJoin = "round";
-    const gains = whiteBalanceGains(view.whiteBalance, view.document.descriptor.cfa, view.displayMode);
+    const tint = channelTint(view.displayMode, view.channelRendering);
+    const gains = whiteBalanceDisplayGains(view.whiteBalance, view.document.descriptor.cfa, view.displayMode);
     const normalize = (value: number, channel = 1) => displayValueToUnit(
       value,
       view.displayWindow,
       view.displayExposure,
-      gains[channel],
+      gains[channel] * tint[channel],
     );
     const linearize = (value: number) => value <= 0.04045
       ? value / 12.92

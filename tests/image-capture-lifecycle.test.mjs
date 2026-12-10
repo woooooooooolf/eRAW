@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import {readFile} from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
+import { loadTsModule } from "./ts-module-loader.mjs";
 const url=source=>`data:text/javascript;base64,${Buffer.from(source+"\n//# sourceURL=capture-regression.js").toString("base64")}`;
 async function compile(file,strip=false){return ts.transpileModule(await readFile(new URL(`../src/${file}.ts`,import.meta.url),"utf8"),{
   compilerOptions:{module:ts.ModuleKind.ESNext,target:ts.ScriptTarget.ES2022},
@@ -13,10 +14,11 @@ const {channelTint}=await import(url(await compile("channel-rendering")));
 const {normalizeMissingPixelColor}=await import(url(await compile("missing-pixel-rendering")));
 const {coordinateHighlightEnabled}=await import(url(await compile("statistics-link")));
 const {hasExceededRoiDragThreshold}=await import(url(await compile("roi-selection")));
+const pipeline = await loadTsModule("display-pipeline");
 let renderer;
-globalThis.__captureTest={ImageCaptureSession,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor,coordinateHighlightEnabled,hasExceededRoiDragThreshold,
+globalThis.__captureTest={...pipeline,ImageCaptureSession,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor,coordinateHighlightEnabled,hasExceededRoiDragThreshold,
   renderTile:request=>renderer(request),renderCaptureTile:request=>renderer(request)};
-const capture=await import(url(`const {renderTile,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor}=globalThis.__captureTest;\n${await compile("image-capture",true)}`));
+const capture=await import(url(`const {renderTile,displayByte,displayMapping,displayTileIsRgb,displayTileWords,channelTint,normalizeMissingPixelColor}=globalThis.__captureTest;\n${await compile("image-capture",true)}`));
 globalThis.__captureTest.renderPreviewCanvas=capture.renderPreviewCanvas;
 const {RawViewport}=await import(url(`const {ImageCaptureSession,normalizeDisplayExposure,renderCaptureTile,renderPreviewCanvas,coordinateHighlightEnabled,hasExceededRoiDragThreshold}=globalThis.__captureTest;\n${await compile("viewport",true)}`));
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
@@ -24,11 +26,11 @@ let painted;
 let paintedPixels = [];
 globalThis.document={createElement:()=>({width:0,height:0,getContext:()=>({putImageData(image){painted++;paintedPixels.push([...image.data.slice(0,4)]);}})})};
 globalThis.ImageData=class{constructor(data,width,height){Object.assign(this,{data,width,height});}};
-const bytes=()=>{const result=new Uint8Array(256*256*4);for(let i=3;i<result.length;i+=4)result[i]=255;return result;};
+const bytes=()=>{const result=new Uint16Array(256*256*4);for(let i=3;i<result.length;i+=4)result[i]=255;return new Uint8Array(result.buffer);};
 function viewport(){
   const result=Object.create(RawViewport.prototype),noOp=()=>{};
   Object.assign(result,{
-    captureSession:new ImageCaptureSession(),document:{generation:1,descriptor:{width:512,height:4},layout:{frameCount:2}},
+    captureSession:new ImageCaptureSession(),document:{generation:1,descriptor:{width:512,height:4,cfa:"RGGB"},layout:{frameCount:2}},
     frame:0,renderRevision:7,inFlight:new Map(),settings:{mode:"demosaic",processing:{demosaicAlgorithm:"bilinear",remosaic:{sameColorReconstruction:false}},displayWindow:{blackPoint:0,whitePoint:255},whiteBalance:{red:1,blue:1}},
     channelRendering:"color",displayExposure:0,missingPixelAppearance:{pattern:"solid",color:"#101010"},
     transform:{zoom:1,cameraX:0,cameraY:0},canvas:{classList:{remove:noOp}},overlayLayer:{clearSelection:noOp,hide:noOp},
@@ -95,7 +97,7 @@ test("native save starts only after the final check and later changes do not rol
   session.invalidate();assert.equal(writes,1);assert.deepEqual(cancellations,[]);job.finish();
 });
 
-test("full-preview requests freeze white balance once and do not apply gains again to RGBA8", async () => {
+test("full-preview freezes presentation and maps independent DN tiles exactly once", async () => {
   const view = viewport();
   view.setDisplay({ ...view.settings, whiteBalance: { red: 2, blue: 4 } });
   const requests = [];
@@ -104,15 +106,15 @@ test("full-preview requests freeze white balance once and do not apply gains aga
   renderer = async request => {
     requests.push(request);
     const data = bytes();
-    data.set([128, 128, 128, 255]);
+    new Uint16Array(data.buffer).set([128, 128, 128, 255]);
+    view.settings.whiteBalance.red = 16;
     return data;
   };
   const job = view.beginImageCapture();
   await view.captureFullPreview(job);
   assert.equal(requests.length, 2);
-  assert.ok(requests.every(request => request.whiteBalance.red === 2 && request.whiteBalance.blue === 4));
-  assert.notEqual(requests[0].whiteBalance, view.settings.whiteBalance);
-  assert.deepEqual(paintedPixels, [[128, 128, 128, 255], [128, 128, 128, 255]]);
+  assert.ok(requests.every(request => !("whiteBalance" in request) && !("displayWindow" in request)));
+  assert.deepEqual(paintedPixels, [[64, 32, 128, 255], [64, 32, 128, 255]]);
   job.finish();
 });
 
@@ -145,4 +147,44 @@ test("white-balance picking remembers a drag that returns to its start, includin
     view.onPointerUp({ pointerId: 8, clientX: 100, clientY: 100 });
     assert.deepEqual(picked, [{ x: 100, y: 100 }]);
   }
+});
+
+test("DN presentation changes preserve tile caches while processing changes invalidate them", () => {
+  const view=viewport(),revision=view.renderRevision;
+  view.setDisplay({...view.settings,displayWindow:{blackPoint:10,whitePoint:200}});
+  view.setDisplay({...view.settings,whiteBalance:{red:16,blue:0.01}});
+  view.setDisplayExposure(-3);
+  assert.equal(view.renderRevision,revision);
+  view.setDisplay({...view.settings,mode:"red"});
+  assert.equal(view.renderRevision,revision+1);
+});
+
+test("texture cache enforces bytes and protects only the current visible working set", () => {
+  const view=viewport(),deleted=[];
+  const tileBytes=256*256*8;
+  view.gl={deleteTexture:texture=>deleted.push(texture)};
+  view.maxTextures=128; // Original compact budget = 32 MiB, now 64 RGB tiles.
+  view.textures=new Map(Array.from({length:90},(_,i)=>[String(i),{texture:i,bytes:tileBytes,lastUsed:i}]));
+  view.textureBytes=90*tileBytes;
+  view.recentVisibleBytes=0;
+  view.visibleTextureKeys=new Set(Array.from({length:70},(_,i)=>String(i)));
+  view.evictTextures();
+  assert.equal(view.textures.size,70);
+  assert.equal(view.textureBytes,70*tileBytes);
+  assert.equal(deleted.length,20);
+  view.visibleTextureKeys=new Set(["69"]);
+  view.evictTextures();
+  assert.equal(view.textures.size,64);
+  assert.equal(view.textureBytes,32*1024*1024);
+  assert.ok(view.textures.has("69"));
+  view.recentVisibleBytes=120*tileBytes;
+  view.textures=new Map(Array.from({length:90},(_,i)=>[String(i),{texture:i,bytes:tileBytes,lastUsed:i}]));
+  view.textureBytes=90*tileBytes;
+  view.evictTextures();
+  assert.equal(view.textures.size,90,"a recently visible full-color working set can retain zoom-back tiles");
+  view.recentVisibleBytes=300*tileBytes;
+  view.textures=new Map(Array.from({length:200},(_,i)=>[String(i),{texture:i,bytes:tileBytes,lastUsed:i}]));
+  view.textureBytes=200*tileBytes;
+  view.evictTextures();
+  assert.equal(view.textureBytes,64*1024*1024,"adaptive retention is capped at twice the base budget");
 });

@@ -116,8 +116,6 @@ export interface TileRequest {
   tileSize: number;
   mode: DisplayMode;
   processing: ProcessingSettings;
-  displayWindow: DisplayWindow;
-  whiteBalance: DisplayWhiteBalance;
 }
 
 export interface PixelInspectionRequest {

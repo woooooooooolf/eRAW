@@ -63,6 +63,7 @@ HTTP 客户端使用系统原生 TLS 校验证书，并启用系统手动代理�
 | `src/i18n.ts` | 语言偏好、系统语言解析、七语文案目录、日期时间格式化和静态 DOM 翻译 |
 | `src/backend-error.ts` | 解析后端结构化错误码，并在当前语言下生成用户消息 |
 | `src/channel-rendering.ts` | 将显示模式与通道渲染偏好映射为纯 GPU 着色参数 |
+| `src/display-pipeline.ts` / `src/display-white-balance.ts` | DN 瓦片布局校验、显示映射、白平衡比例与共同亮度补偿；不处理文件 DN |
 | `src/display-adjustment.ts` | 全显示链路共用的黑白点、曝光输入归一化与自动范围结果选择 |
 | `src/keyboard-shortcuts.ts` | 快捷键精确修饰键匹配，以及按 CFA 能力生成和循环主要显示模式的纯逻辑 |
 | `src/missing-pixel-rendering.ts` | 缺失数据外观类型、持久值校验和 GPU 参数转换 |
@@ -90,13 +91,13 @@ CLI 可传多个有序路径；启动交接包含完整路径列表及已准备�
 
 ## RAW 显示调整边界
 
-RAW 强度、CFA 点阵、Remosaic、Demosaic 和 R/G/B 通道共享一组仅属于当前文件的黑点、白点与 EV。黑白点作为显式 `DisplayWindow` 进入所有瓦片请求、前后端缓存键和完整预览快照，由 `raw/mod.rs` 在对应模式完成原始读取或处理后、从 u16 DN 转 RGBA8 之前执行同一线性映射；EV 在 WebGL uniform 与 PNG 拼接的最终呈现阶段统一应用。因此修改 EV 只重绘，修改黑白点才使瓦片失效。显示调整不参与 Remosaic/Demosaic 算法，也不改变检查 DN、统计或导出。
+RAW 强度、CFA 点阵、Remosaic、Demosaic 和 R/G/B 通道共享当前文件的黑点、白点与 EV。Rust 瓦片只传 u16 DN 与独立状态；黑白点、显示白平衡和 EV 由 `display-pipeline.ts` 定义共同呈现规则，WebGL 与 PNG 在最终 8-bit 输出前合并计算，调整均只重绘，不进入内容缓存键。此显示调整不参与 Remosaic/Demosaic 算法，也不改变检查 DN、统计或数据导出。
 
 自动归一化不复用完整图像统计任务。`analysis/mod.rs` 使用独立 `displayRangeRevision` 顺序扫描当前整帧 L0 原始 All DN，只累积一个精确 Histogram 和有效/缺失计数，返回 Min/Max/P1/P99；前端优先采用 `P1 < P99`，否则回退到 `Min < Max`，平坦或全缺失帧不修改现有窗口。结果作为所有显示模式共用的窗口；切换模式不会取消任务，换帧、修改描述符或关闭文件会协作取消旧任务，完成结果还必须匹配 generation、revision 与 frame。该扫描不读取 ROI、处理后 DN，也不生成语义通道、Profile 或原子平面。
 
 ## 显示白平衡
 
-白平衡独立于 ProcessingSettings，R/B 由主应用保存为会话状态，G 固定为 1；文件、帧、位深和 CFA 等变化不恢复默认。它只在 Demosaic/RGB 通道的预览量化前应用，进入 TileRequest、前后端缓存键及抓拍快照；像素检查、统计、Remosaic/Demosaic 算法和数据导出不接收显示增益。抓拍复用同一瓦片结果，不在前端重复乘增益；高倍率 DN 原值保留，只联动文字对比度。
+白平衡独立于 ProcessingSettings，R/B 由主应用保存为会话状态，G 固定为 1；文件、帧、位深和 CFA 等变化不恢复默认。它只在 Demosaic/RGB 通道的最终呈现中应用，输入通道比例统一除以 max(R,1,B) 留出亮度空间，保留在抓拍快照而不进入 TileRequest 或 DN 缓存键；像素检查、统计、Remosaic/Demosaic 算法和数据导出不接收显示增益。抓拍复用同一 DN 瓦片结果，在前端执行与屏幕一致的最终映射；高倍率 DN 原值保留，只联动文字对比度。
 
 独立 white_balance.rs 从原始 CFA 小块计算有界灰世界估计，复用 CFA/Phase 识别和 ROI 校验。commands.rs 为其维护 white_balance_revision，任务复制快照后释放会话锁，再到后台运行；前后端同时复核 generation/revision/frame，前端另校验黑点。取消只废弃旧任务，不清空已应用增益。完整约束见[显示白平衡](DISPLAY_WHITE_BALANCE.md)。
 
@@ -151,12 +152,12 @@ RawDocument
 ## 缓存与数据传递
 
 - Rust 使用只读内存映射按需访问 RAW，不复制完整文件。
-- Rust 预览缓存保存最近 128 个 RGBA 瓦片。
-- 前端纹理缓存按设置提供约 32/64/128 MiB 三档，并按最近使用顺序淘汰。
+- Rust 预览内容缓存按字节维护最近使用顺序，总载荷上限为 32 MiB；可容纳最多 64 个彩色 Demosaic 瓦片或 128 个其余模式瓦片。
+- 前端纹理缓存按设置提供 32/64/128 MiB 基础总字节预算，彩色 Demosaic 按实际可见集高水位自适应保留、上限为基础预算两倍；优先淘汰最近最少使用的非可见瓦片；当前可见集超额时受到保护，离开视口后回收，具体边界见 [RENDERING.md](RENDERING.md)。
 - 每次最多并发 8 个前端瓦片请求。
-- RGBA 瓦片和像素检查结果通过二进制 IPC 返回，避免大型 JSON 数组开销。
+- DN16 瓦片和像素检查结果通过二进制 IPC 返回，避免大型 JSON 数组开销。
 - R/G/B 通道瓦片保持后端生成的灰度重建强度；通道颜色由 WebGL 最终合成阶段施加，因此切换偏好不使后端缓存或前端纹理失效。
-- 文件内缺失的预览像素以 alpha 254 标记，图像边界外仍使用 alpha 0；WebGL 将标记替换为深色棋盘、浅色棋盘或自定义纯色。外观切换只重绘现有纹理，不重新解码瓦片。
+- 文件内缺失的预览像素以独立 u16 status 254 标记，图像边界外使用 status 0；WebGL 将标记替换为深色棋盘、浅色棋盘或自定义纯色。外观切换只重绘现有纹理，不重新解码瓦片。
 - WebGL 上下文丢失时前端阻止默认终止行为，废弃失效纹理和待处理请求；上下文恢复后重新编译 shader、链接 program、建立顶点缓冲与 uniform，并按当前文档状态重新请求可见瓦片。
 
 ## 故障边界

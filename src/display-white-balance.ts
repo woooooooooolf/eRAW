@@ -33,6 +33,18 @@ export function whiteBalanceGains(
   return [gain, gain, gain];
 }
 
+/** Common gain-only headroom; never depends on scene content or changes stored R/B/EV. */
+export function whiteBalanceDisplayGains(
+  balance: DisplayWhiteBalance,
+  cfa: CfaPattern,
+  mode: DisplayMode,
+): [number, number, number] {
+  const gains = whiteBalanceGains(balance, cfa, mode);
+  if (!whiteBalanceAvailable(cfa, mode)) return gains;
+  const headroom = 1 / Math.max(balance.red, 1, balance.blue);
+  return gains.map(gain => gain * headroom) as [number, number, number];
+}
+
 export function whiteBalanceSampleRect(
   point: { x: number; y: number },
   width: number,

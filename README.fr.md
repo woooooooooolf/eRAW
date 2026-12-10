@@ -37,7 +37,7 @@ Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun
 - Prise en charge de Mono, de quatre motifs Bayer et de quatre motifs Quad CFA.
 - Taille active, décalage d’en-tête, stride et alignement des lignes/trames configurables, avec navigation multiframe.
 - Affichages de l’intensité RAW, du CFA, du Remosaic, du Demosaic et des canaux R/G/B individuels.
-- La balance des blancs d’affichage propose des gains R/B manuels, un échantillon neutre et une estimation ponctuelle du ROI ou de l’image entière. Les gains persistent entre fichiers, images et formats ; les PNG incluent l’effet, tandis que DN, statistiques et données exportées restent inchangés (source de développement, non publiée).
+- La balance des blancs d’affichage propose des gains R/B manuels, un échantillon neutre et une estimation ponctuelle du ROI ou de l’image entière. Les gains persistent entre fichiers, images et formats ; les PNG incluent l’effet, tandis que DN, statistiques et données exportées restent inchangés (source de développement, non publiée). L’affichage conserve les DN sur 16 bits jusqu’à la sortie finale et réserve une marge commune aux gains ; l’image peut s’assombrir et EV permet de régler la luminosité.
 - Rendu hiérarchique par tuiles, LOD et cache de tuiles GPU pour les grandes images.
 - Zoom, déplacement, inspection des pixels, identification du canal CFA d’origine et lecture du DN.
 - Neuf thèmes d’interface et sept langues, commutables pendant l’exécution.

@@ -50,8 +50,8 @@ test("presentation controls live in the sidebar and persist immediately", () => 
 });
 
 test("missing source pixels use a dedicated marker and presentation-only shader uniforms", () => {
-  assert.match(rustSource, /copy_from_slice\(&\[0, 0, 0, 254\]\)/);
-  assert.match(viewportSource, /abs\(color\.a - 254\.0 \/ 255\.0\)/);
+  assert.match(rustSource, /copy_from_slice\(&254u16\.to_le_bytes\(\)\)/);
+  assert.match(viewportSource, /status == 254u/);
   assert.match(viewportSource, /uniform int u_missing_pattern/);
   assert.match(viewportSource, /uniform vec3 u_missing_color/);
   assert.match(viewportSource, /setMissingPixelAppearance\(appearance: MissingPixelAppearance\)/);

@@ -44,8 +44,8 @@ test("the persisted preference is applied as a presentation-only viewport settin
 });
 
 test("the shader preserves pixels that are already colorized", () => {
-  assert.match(viewportSource, /float spread =/);
-  assert.match(viewportSource, /mix\(color\.rgb \* u_channel_tint, color\.rgb/);
+  assert.match(viewportSource, /uint site = metadata >> 8/);
+  assert.match(viewportSource, /displayed \* tint/);
 });
 
 test("RGB channel buttons are explicit children of the Demosaic control", () => {
