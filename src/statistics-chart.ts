@@ -122,8 +122,8 @@ export function groupLabel(key: string): string {
   return key === "all" ? t("statistics.allCfa") : key;
 }
 
-function formatNumber(value: number): string {
-  return new Intl.NumberFormat(undefined, { maximumFractionDigits: 3 }).format(value);
+function formatNumber(value: number, maximumFractionDigits = 3): string {
+  return new Intl.NumberFormat(undefined, { maximumFractionDigits }).format(value);
 }
 
 function tooltipParameters(value: unknown): TooltipSeriesParameter[] {
@@ -152,7 +152,7 @@ function profileTooltip(parameters: unknown): string {
   const coordinate = firstValue?.[0] ?? 0;
   const rows = items.map((item) => {
     const value = Array.isArray(item.data) ? item.data[1] : item.value?.[1];
-    return `${item.marker ?? ""}${item.seriesName ?? ""}: ${value === null || value === undefined ? "—" : formatNumber(value)}`;
+    return `${item.marker ?? ""}${item.seriesName ?? ""}: ${value === null || value === undefined ? "—" : formatNumber(value, 6)}`;
   });
   return [`${t("statistics.sourceCoordinate")}: ${coordinate}`, ...rows].join("<br/>");
 }
@@ -373,7 +373,10 @@ export class StatisticsCharts {
         nameLocation: "middle",
         nameGap: 48,
         nameTextStyle: { color: muted },
-        axisLabel: { color: dim, hideOverlap: true },
+        axisLabel: {
+          color: dim, hideOverlap: true,
+          formatter: (value: number) => formatNumber(value, 2),
+        },
         axisLine: { show: true, lineStyle: { color: border } },
         axisTick: { lineStyle: { color: border } },
         splitLine: { lineStyle: { color: border, type: "dashed", opacity: 0.55 } },
