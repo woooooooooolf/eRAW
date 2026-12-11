@@ -75,7 +75,7 @@ function contrast(left, right) {
 
 test("theme catalog has unique ids and complete localization keys", () => {
   const ids = themes.THEMES.map(({ id }) => id);
-  assert.equal(ids.length, 9);
+  assert.equal(ids.length, 12);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(new Set(ids), new Set([
     "dark-ocean",
@@ -87,6 +87,9 @@ test("theme catalog has unique ids and complete localization keys", () => {
     "dark-contrast",
     "dark-flat",
     "light-flat",
+    "light-vista-aero",
+    "dark-vista-aero",
+    "light-xp-luna",
   ]));
   for (const id of ids) {
     assert.equal(themes.isAppTheme(id), true);

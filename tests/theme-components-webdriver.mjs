@@ -71,7 +71,7 @@ try{
  await click("settings-button");await execute('document.querySelector("#setting-reduce-motion").checked=true;document.querySelector("#confirm-settings").click()');
  await click("zoom-status");await execute('document.querySelector("#zoom-input").value="800";document.querySelector("#zoom-form").requestSubmit()');
  const userColors=await execute('return [document.querySelector("#presentation-pixel-grid-color").value,document.querySelector("#presentation-missing-pixel-color").value]');
- const themes=await execute('return Array.from(document.querySelectorAll("[data-theme-value]"),e=>e.dataset.themeValue)');assert.equal(themes.length,9);
+ const themes=await execute('return Array.from(document.querySelectorAll("[data-theme-value]"),e=>e.dataset.themeValue)');assert.equal(themes.length,12);
  await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"F1",bubbles:true}))');
  let handles;await waitFor(async()=>{handles=await request("GET",`/session/${session}/window/handles`);return handles.length===2},"help window");const help=handles.find(h=>h!==main);
  await switchWindow(help);await waitFor(()=>execute('return !!document.querySelector(".help-document")'),"help content");
@@ -89,6 +89,10 @@ try{
   await execute('document.querySelector("#first-frame").disabled=arguments[0]',[originalDisabled]);
   assert.equal(values.frameValue,"1");assert.deepEqual(values.userColors,userColors);
   assert.ok(theme.startsWith("light-")?luminance(values.frame.background)>.6:luminance(values.frame.background)<.12,`${theme} frame tone`);
+  if (theme === "light-xp-luna") {
+    const icons = await execute('return Array.from(document.querySelectorAll(".topbar .icon-button"),e=>({id:e.id,color:getComputedStyle(e).color.match(/[\\d.]+/g).map(Number)}))');
+    for (const icon of icons) ratios[`toolbar-${icon.id}`] = readable(icon.color, [0, 84, 227], `${theme}/${icon.id}`);
+  }
   ratios.frameInput=readable(values.frameInput.color,values.frameInput.background,`${theme} frame input`);
   ratios.frameLabel=Math.min(...[[0,0,0],[255,255,255]].map(bg=>readable(values.frameLabel.color,composite(values.frame.background,bg),`${theme} frame label`)));
   for(const key of ["exportError","exportWarning","phaseStrong","phaseText","invalidLabel"]){const background=key.startsWith("phase")?values.phase.background:key==="invalidLabel"?values.modal.background:values[key].background;ratios[key]=readable(values[key].color,composite(background,values.modal.background),`${theme}/${key}`)}
@@ -131,7 +135,29 @@ try{
  }
  await closeNativeWindow({label:"statistics",mainWindow:main,session,request,execute,waitFor});
  await closeNativeWindow({label:"help",mainWindow:main,session,request,execute,waitFor});
- console.log(`Native themes: ${records.length} palettes, frame/semantic/help contrast, flat states, progress, chart controls, original statistics and 27 CSS/native window states passed.`);
+ const menuCases = [];
+ await switchWindow(main);
+ await click("settings-button");
+ await execute('document.querySelector("#setting-font-size").value="extraLarge";document.querySelector("#confirm-settings").click()');
+ for (const width of [960, 1600]) {
+  await request("POST", `/session/${session}/window/rect`, {width, height:width===960?640:1000});
+  for (const locale of ["en", "zh-CN", "zh-TW", "ja", "es", "fr", "de"]) {
+   await click("language-button");
+   await execute('document.querySelector(`[data-language-value="${arguments[0]}"]`).click()', [locale]);
+   for (const theme of ["light-vista-aero", "dark-vista-aero", "light-xp-luna"]) {
+    await click("theme-button");await execute('document.querySelector(`[data-theme-value="${arguments[0]}"]`).click()', [theme]);
+    await settled();await click("theme-button");await settled();
+    const labels = await execute('return Array.from(document.querySelectorAll(arguments[0]),button=>{button.scrollIntoView({block:"nearest"});const label=button.querySelector("strong"),r=label.getBoundingClientRect(),b=button.getBoundingClientRect(),menu=document.querySelector(".theme-popover").getBoundingClientRect();return {text:label.textContent,full:label.scrollWidth<=label.clientWidth+1&&label.scrollHeight<=label.clientHeight+1,inside:r.left>=b.left&&r.right<=b.right&&r.top>=b.top&&r.bottom<=b.bottom,accessible:b.top>=menu.top&&b.bottom<=menu.bottom,viewport:innerWidth,menuLeft:menu.left,menuRight:menu.right,menuInside:menu.left>=-1&&menu.right<=innerWidth+1&&menu.top>=-1&&menu.bottom<=innerHeight+1}})', ['[data-theme-value$="-vista-aero"], [data-theme-value="light-xp-luna"]']);
+    assert.ok(labels.length===3&&labels.every(label=>label.full&&label.inside&&label.accessible&&label.menuInside), JSON.stringify({width,locale,theme,labels}));
+    menuCases.push({width,locale,theme,labels});
+    if (locale==="de" && theme==="light-xp-luna") await screenshot(`theme-menu-${width}-de-luna.png`);
+    await click("theme-button");
+   }
+  }
+ }
+ await writeFile(join(output, "menu-layout.json"), JSON.stringify(menuCases,null,2));
+ console.log(`Retro theme menus: ${menuCases.length} large-font/language/window cases keep complete, accessible labels.`);
+ console.log(`Native themes: ${records.length} palettes, frame/semantic/help contrast, flat states, progress, chart controls, original statistics and ${records.length * 3} CSS/native window states passed.`);
 }catch(error){if(session)try{await screenshot("failure.png")}catch{}throw error;}
 finally{
  if(session)try{await request("DELETE",`/session/${session}`)}catch{}

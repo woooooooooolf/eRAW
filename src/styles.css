@@ -454,6 +454,181 @@ html[data-theme$="-flat"] {
   --about-hero-bg: var(--modal-header-bg);
 }
 
+/* Microsoft-era visual references and adaptation boundaries: docs/THEMES.md. */
+html[data-theme="light-vista-aero"] {
+  --bg: #dce7ef;
+  --surface-0: #f3f6f8;
+  --surface-1: #ffffff;
+  --surface-2: #eef2f5;
+  --surface-3: #d8e4ed;
+  --border: #a7b8c5;
+  --border-strong: #6e99b7;
+  --text: #142330;
+  --muted: #475d6b;
+  --dim: #536270;
+  --cyan: #17679c;
+  --cyan-bright: #005a91;
+  --accent-rgb: 23 103 156;
+  --chrome-top: linear-gradient(115deg, #ffffff88 0%, #ffffff00 36%, #ffffff55 49%, #ffffff00 65%), linear-gradient(180deg, #d6e9f7 0%, #b7d0e3 47%, #99b9d1 49%, #cfdfec 100%);
+  --chrome-side: linear-gradient(90deg, #e8eff5, #f7f9fb 90%);
+  --chrome-status: linear-gradient(#f4f7fa, #d9e5ee);
+  --drawer-surface: #f3f6f8;
+  --modal-surface: #f4f7fa;
+  --modal-header-bg: linear-gradient(#f9fcff, #d5e6f3);
+  --control-surface: #ffffff;
+  --control-focus: #ffffff;
+  --segment-surface: #e6eef5;
+  --canvas-surface: #c4d4e0;
+  --viewport-surface: #d5e0e9;
+  --viewport-pattern: #54779012;
+  --viewport-glow: #79b4de12;
+  --canvas-text: #203749;
+  --canvas-muted: #475d6b;
+  --canvas-accent: #005a91;
+  --canvas-accent-rgb: 0 90 145;
+  --image-edge: #537f9f;
+  --image-edge-shadow: #00000040;
+  --soft-fill: #6183a00b;
+  --soft-hover: #6bbce333;
+  --raised-shadow: #1b3a5a42;
+  --backdrop: #142c465c;
+  --section-title-color: #355a75;
+  --section-title-open-color: #184e74;
+  --section-title-open-bg: #dcebf6;
+  --section-title-open-hover-color: #123d5d;
+  --section-title-open-hover-bg: #d1e6f4;
+  --section-title-open-divider: #b2cbdc;
+  --retro-caption-text: #142b3b;
+  --retro-caption-muted: #24495f;
+  --retro-button-bg: linear-gradient(#ffffff 0%, #f5f8fa 45%, #e2e8ed 46%, #f3f7fa 100%);
+  --retro-button-hover: linear-gradient(#f1fbff 0%, #def3ff 45%, #b8e4fb 46%, #e4f5fd 100%);
+  --retro-button-edge: #7c929f;
+  --retro-button-highlight: #ffffff;
+  --control-active-bg: linear-gradient(#e5f5ff 0%, #c4e6fb 46%, #a9d8f4 47%, #d3eefd 100%);
+  --control-accent-bg: var(--control-active-bg);
+}
+
+html[data-theme="dark-vista-aero"] {
+  --bg: #111820;
+  --surface-0: #18212b;
+  --surface-1: #1d2732;
+  --surface-2: #252c36;
+  --surface-3: #344452;
+  --border: #526474;
+  --border-strong: #80aac5;
+  --text: #eef4f9;
+  --muted: #a6b5c2;
+  --dim: #9aa9b7;
+  --cyan: #80cfff;
+  --cyan-bright: #bce9ff;
+  --blue: #73b8fc;
+  --green: #88d8ac;
+  --amber: #efca82;
+  --red: #ff9b9b;
+  --danger-rgb: 255 155 155;
+  --violet: #bdb0ff;
+  --accent-rgb: 128 207 255;
+  --chrome-top: linear-gradient(115deg, #ffffff16 0%, #ffffff00 36%, #ffffff14 49%, #ffffff00 65%), linear-gradient(180deg, #435767 0%, #324653 47%, #172735 49%, #293d4e 100%);
+  --chrome-side: linear-gradient(90deg, #1b2631, #202c38 90%);
+  --chrome-status: linear-gradient(#2c3946, #1a2631);
+  --drawer-surface: #1d2732;
+  --modal-surface: #1d2732;
+  --modal-header-bg: linear-gradient(#344b5e, #203140);
+  --control-surface: #101820;
+  --control-focus: #162631;
+  --segment-surface: #15212b;
+  --canvas-surface: #0c1218;
+  --viewport-surface: #101922;
+  --viewport-pattern: #bad9ef08;
+  --viewport-glow: #6eaddc0d;
+  --canvas-text: #e3eff8;
+  --canvas-muted: #a6b5c2;
+  --canvas-accent: #bce9ff;
+  --canvas-accent-rgb: 188 233 255;
+  --image-edge: #8fc8ea;
+  --image-edge-shadow: #00000080;
+  --soft-fill: #d4eaff08;
+  --soft-hover: #80cfff22;
+  --raised-shadow: #00000080;
+  --backdrop: #030a14b8;
+  --section-title-color: #cfdfec;
+  --section-title-open-color: #d5edff;
+  --section-title-open-bg: #263e51;
+  --section-title-open-hover-color: #eef8ff;
+  --section-title-open-hover-bg: #2c475c;
+  --section-title-open-divider: #426079;
+  --retro-caption-text: #f3f8fc;
+  --retro-caption-muted: #d2e4f1;
+  --retro-button-bg: linear-gradient(#485b6c 0%, #354857 45%, #263744 46%, #344959 100%);
+  --retro-button-hover: linear-gradient(#587d97 0%, #42657e 45%, #254962 46%, #375e79 100%);
+  --retro-button-edge: #6b8aa1;
+  --retro-button-highlight: #c5e7ff40;
+  --control-active-bg: linear-gradient(#476c87 0%, #365e7c 46%, #244d6b 47%, #3b6786 100%);
+  --control-accent-bg: var(--control-active-bg);
+}
+
+html[data-theme="light-xp-luna"] {
+  --bg: #ece9d8;
+  --surface-0: #f4f3eb;
+  --surface-1: #fffef9;
+  --surface-2: #e9e7da;
+  --surface-3: #dcdaca;
+  --border: #aca899;
+  --border-strong: #7f9db9;
+  --text: #15243b;
+  --muted: #414d61;
+  --dim: #555b67;
+  --cyan: #0054b5;
+  --cyan-bright: #003c92;
+  --blue: #0054e3;
+  --green: #247327;
+  --amber: #945000;
+  --red: #b52b27;
+  --danger-rgb: 181 43 39;
+  --violet: #694795;
+  --accent-rgb: 0 84 181;
+  --chrome-top: linear-gradient(180deg, #4495ff 0%, #1262ed 8%, #0054e3 45%, #0344c8 90%, #002e9e 100%);
+  --chrome-side: #ece9d8;
+  --chrome-status: #ece9d8;
+  --drawer-surface: #ece9d8;
+  --modal-surface: #ece9d8;
+  --modal-header-bg: linear-gradient(#faf9f4, #ece9d8);
+  --control-surface: #ffffff;
+  --control-focus: #ffffff;
+  --segment-surface: #ece9d8;
+  --canvas-surface: #c3c7cd;
+  --viewport-surface: #d6dae0;
+  --viewport-pattern: #53647c14;
+  --viewport-glow: #ffffff00;
+  --canvas-text: #15243b;
+  --canvas-muted: #414d61;
+  --canvas-accent: #003c92;
+  --canvas-accent-rgb: 0 60 146;
+  --image-edge: #0054e3;
+  --image-edge-shadow: #00000050;
+  --soft-fill: #ffffff25;
+  --soft-hover: #ffe8aa;
+  --raised-shadow: #33374d40;
+  --backdrop: #27333f66;
+  --section-title-color: #003399;
+  --section-title-open-color: #003399;
+  --section-title-open-bg: #d9e8fb;
+  --section-title-open-hover-color: #002969;
+  --section-title-open-hover-bg: #c7defa;
+  --section-title-open-divider: #91b5e0;
+  --retro-caption-text: #ffffff;
+  --retro-caption-muted: #ffffff;
+  --retro-button-bg: linear-gradient(180deg, #ffffff 0%, #f4f2e8 55%, #e4e1cd 100%);
+  --retro-button-hover: linear-gradient(#fffdf6, #fff2cf 80%, #ffcc6b);
+  --retro-button-edge: #003c74;
+  --retro-button-highlight: #ffffff;
+  --control-active-bg: linear-gradient(#e7f0fc, #c1d6f4);
+  --control-accent-bg: var(--retro-button-bg);
+  --progress-track: #ffffff;
+  --progress-fill: repeating-linear-gradient(90deg, #35a735 0px, #6bc75d 7px, #ece9d8 7px, #ece9d8 9px);
+  --floating-surface: #fffef9;
+}
+
 html[data-ui-size="large"] { --font-xs: 12px; --font-sm: 13.5px; --font-md: 15px; --font-lg: 17px; --font-title: 22px; }
 html[data-ui-size="extraLarge"] { --font-xs: 13px; --font-sm: 15px; --font-md: 17px; --font-lg: 19px; --font-title: 24px; }
 html[data-reduce-motion="true"] *, html[data-reduce-motion="true"] *::before, html[data-reduce-motion="true"] *::after { scroll-behavior: auto !important; transition-duration: .01ms !important; animation-duration: .01ms !important; }
@@ -1822,3 +1997,160 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 }
 
 .preview-offset-row .field-label { white-space: normal; overflow: visible; }
+
+/* Keep the distinguishing light/dark suffix readable in every theme/font. */
+.theme-options > button:is([data-theme-value$="-vista-aero"], [data-theme-value="light-xp-luna"]) strong {
+  overflow: visible;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  line-height: 1.3;
+}
+
+/* Scoped retro chrome: native system captions/resize behavior remain platform-owned. */
+html[data-theme$="-vista-aero"] {
+  font-family: "Segoe UI", system-ui, sans-serif;
+}
+html[data-theme="light-xp-luna"] {
+  font-family: Tahoma, system-ui, sans-serif;
+}
+html[data-theme="light-xp-luna"][data-ui-size="standard"] {
+  --font-xs: 11px; --font-sm: 12px; --font-md: 12px; --font-lg: 14px; --font-title: 19px;
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .app-shell {
+  grid-template-rows: 54px minmax(0, 1fr) 30px;
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .topbar {
+  gap: 12px;
+  border-bottom: 1px solid var(--retro-button-edge);
+  box-shadow: inset 0 1px var(--retro-button-highlight), 0 2px 5px var(--soft-shadow);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .topbar::after { display: none; }
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .topbar :is(.view-actions > .icon-button, .roi-control > .icon-button, .language-control > .icon-button, .theme-control > .icon-button, .utility-control > .icon-button) {
+  color: var(--retro-caption-text);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .topbar :is(.view-actions > .icon-button, .roi-control > .icon-button, .language-control > .icon-button, .theme-control > .icon-button, .utility-control > .icon-button):hover {
+  background: #ffffff22;
+  border-color: var(--retro-caption-muted);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .tool-button {
+  height: 30px;
+  border-radius: 4px;
+  color: var(--text);
+  border-color: var(--retro-button-edge);
+  background: var(--retro-button-bg);
+  box-shadow: inset 0 1px var(--retro-button-highlight), 0 1px 2px var(--soft-shadow);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .tool-button:hover:not(:disabled) {
+  color: var(--text);
+  background: var(--retro-button-hover);
+  border-color: var(--cyan);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .tool-button.close-file .file-action-close { color: var(--red); }
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .display-modes {
+  border-color: var(--retro-button-edge);
+  border-radius: 4px;
+  background: var(--segment-surface);
+  box-shadow: inset 0 1px var(--retro-button-highlight);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.display-modes > button, .demosaic-group > button) { border-radius: 3px; }
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(input:not([type="checkbox"]), select) {
+  height: max(27px, calc(var(--font-md) + 12px));
+  border-radius: 2px;
+  border-color: var(--border-strong);
+  box-shadow: inset 0 1px 2px var(--soft-shadow);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(input:not([type="checkbox"]), select):focus {
+  border-color: var(--cyan);
+  box-shadow: inset 0 1px 2px var(--soft-shadow), 0 0 0 1px rgb(var(--accent-rgb) / .28);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .section-title {
+  height: 34px;
+  letter-spacing: normal;
+  border-top: 1px solid var(--retro-button-highlight);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.stepper-control > button, .phase-axis > button, .presentation-window-actions > button, .presentation-white-balance-actions > button, .primary-button, .secondary-button, .statistics-toolbar button, .statistics-empty button, .help-sidebar footer button, .file-list-heading button, .file-list-toolbar > button) {
+  border: 1px solid var(--retro-button-edge);
+  border-radius: 3px;
+  color: var(--text);
+  background: var(--retro-button-bg);
+  box-shadow: inset 0 1px var(--retro-button-highlight), 0 1px 1px var(--soft-shadow);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.stepper-control > button, .phase-axis > button, .presentation-window-actions > button, .presentation-white-balance-actions > button, .primary-button, .secondary-button, .statistics-toolbar button, .statistics-empty button, .help-sidebar footer button, .file-list-heading button, .file-list-toolbar > button):hover:not(:disabled) {
+  color: var(--text);
+  border-color: var(--cyan);
+  background: var(--retro-button-hover);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.presentation-white-balance-actions > button.active, .primary-button) {
+  background: var(--control-active-bg);
+  border-color: var(--cyan);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.tool-button, .stepper-control > button, .phase-axis > button, .presentation-window-actions > button, .presentation-white-balance-actions > button, .primary-button, .secondary-button):active:not(:disabled) {
+  box-shadow: inset 0 1px 3px var(--raised-shadow);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.modal, .theme-popover, .language-popover, .export-popover, .context-menu, .file-list-menu, .statistics-chart) { border-radius: 5px; }
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .modal header {
+  padding-block: 13px;
+  box-shadow: inset 0 1px var(--retro-button-highlight);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .statusbar {
+  border-top: 1px solid var(--border);
+  box-shadow: inset 0 1px var(--retro-button-highlight);
+}
+html[data-theme="light-xp-luna"] .topbar {
+  border-bottom-color: #003399;
+  box-shadow: inset 0 1px #7cb8ff, inset 0 -2px #003aab;
+}
+html[data-theme="light-xp-luna"] .topbar .primary-actions { border-right-color: #8bbcff; }
+html[data-theme="light-xp-luna"] .topbar .view-actions > .icon-button.active {
+  color: #ffffff;
+  background: #003aab;
+  border-color: #a7d0ff;
+}
+html[data-theme="light-xp-luna"] :is(.parameter-section, .file-list-panel) { border-color: #aca899; }
+html[data-theme="light-xp-luna"] .parameter-section.open > .section-title {
+  background: linear-gradient(90deg, #ffffff, var(--section-title-open-bg));
+  border-top-color: #ffffff;
+  border-radius: 3px 3px 0 0;
+}
+html[data-theme="light-xp-luna"] :is(input:not([type="checkbox"]), select) {
+  height: max(25px, calc(var(--font-md) + 12px));
+  box-shadow: inset 1px 1px 1px #00000015;
+}
+html[data-theme="light-xp-luna"] :is(.tool-button, .primary-button, .secondary-button, .presentation-window-actions > button, .presentation-white-balance-actions > button):hover:not(:disabled) {
+  box-shadow: inset 0 0 0 1px #f7c66a, inset 0 1px #ffffff;
+}
+html[data-theme="light-xp-luna"] :is(.theme-options > button, .language-options > button, .frame-strip, .roi-hud, .statistics-chart, .modal) { border-radius: 3px; }
+
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.processing-toggle-row, .toggle-row) > input {
+  width: 16px;
+  height: 16px;
+  flex-basis: 16px;
+  border: 1px solid var(--retro-button-edge);
+  border-radius: 2px;
+  background: var(--control-surface);
+  box-shadow: inset 1px 1px 2px var(--soft-shadow);
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.processing-toggle-row, .toggle-row) > input::after {
+  top: 0;
+  left: 4px;
+  width: 6px;
+  height: 11px;
+  border: solid var(--cyan);
+  border-width: 0 2px 2px 0;
+  border-radius: 0;
+  background: transparent;
+  transform: rotate(45deg);
+  opacity: 0;
+  transition: none;
+}
+html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) :is(.processing-toggle-row, .toggle-row) > input:checked::after { opacity: 1; }
+html[data-theme="light-xp-luna"] :is(.processing-toggle-row, .toggle-row) > input::after { border-color: #218128; }
+html[data-theme="light-xp-luna"] .export-progress { height: 14px; border: 1px solid #686b61; border-radius: 2px; }
+
+/* Compact icon actions keep long localized labels from displacing the view tools. */
+@media (max-width: 1120px) {
+  html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .topbar { gap: 8px; padding-inline: 8px; }
+  html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .primary-actions { padding-right: 8px; }
+  html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .primary-actions .tool-button { padding-inline: 8px; }
+  html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .primary-actions .tool-button > span { display: none; }
+}

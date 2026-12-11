@@ -206,6 +206,9 @@ const CATALOG = {
   "theme.darkContrast": message("High Contrast Black", "高对比黑", "高對比黑", "ハイコントラスト・ブラック", "Negro de alto contraste", "Noir à contraste élevé", "Schwarz mit hohem Kontrast"),
   "theme.darkFlat": message("Graphite Flat", "石墨扁平", "石墨扁平", "グラファイト・フラット", "Grafito plano", "Graphite plat", "Graphit flach"),
   "theme.lightFlat": message("Mist Flat", "雾白扁平", "霧白扁平", "ミスト・フラット", "Niebla plana", "Brume plate", "Nebel flach"),
+  "theme.vistaAeroLight": message("Windows Vista Aero Light", "Windows Vista Aero 明亮", "Windows Vista Aero 明亮", "Windows Vista Aero ライト", "Windows Vista Aero claro", "Windows Vista Aero clair", "Windows Vista Aero Hell"),
+  "theme.vistaAeroDark": message("Windows Vista Aero Dark", "Windows Vista Aero 暗黑", "Windows Vista Aero 暗黑", "Windows Vista Aero ダーク", "Windows Vista Aero oscuro", "Windows Vista Aero sombre", "Windows Vista Aero Dunkel"),
+  "theme.xpLuna": message("Windows XP Luna", "Windows XP Luna", "Windows XP Luna", "Windows XP Luna", "Windows XP Luna", "Windows XP Luna", "Windows XP Luna"),
   "theme.dark": message("Dark", "深色", "深色", "ダーク", "Oscuro", "Sombre", "Dunkel"),
   "theme.light": message("Light", "浅色", "淺色", "ライト", "Claro", "Clair", "Hell"),
 

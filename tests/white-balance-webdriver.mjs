@@ -315,12 +315,12 @@ try {
     await request("POST", "/session/" + session + "/window", { handle: main });
     await language(locale);
     await request("POST", "/session/" + session + "/window", { handle: help });
-    await waitFor(() => execute('return document.documentElement.lang===arguments[0]&&document.querySelectorAll("[data-white-balance-topic]").length===3&&document.querySelector("[data-help-preview-offset]")?.textContent.length>100&&document.querySelector("[data-help-number-wheel]")?.textContent.length>100&&document.querySelector("[data-help-parameter-groups]")?.textContent.length>100', [locale]), "localized native help " + locale);
+    await waitFor(() => execute('return document.documentElement.lang===arguments[0]&&document.querySelectorAll("[data-white-balance-topic]").length===3&&["Vista", "Aero", "Luna"].every(name=>document.querySelector("[data-help-section-content=workflow]").textContent.includes(name))&&document.querySelector("[data-help-preview-offset]")?.textContent.length>100&&document.querySelector("[data-help-number-wheel]")?.textContent.length>100&&document.querySelector("[data-help-parameter-groups]")?.textContent.length>100', [locale]), "localized native help " + locale);
   }
   await closeNativeWindow({ label: "help", mainWindow: main, session, request, execute, waitFor });
   await request("POST", "/session/" + session + "/window", { handle: main });
   const themes = await execute('return Array.from(document.querySelectorAll("[data-theme-value]"),button=>button.dataset.themeValue)');
-  assert.equal(themes.length, 9);
+  assert.equal(themes.length, 12);
   const sizing = await execute('const r=document.querySelector("#sidebar-resizer");r.dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}));const value=Number(r.getAttribute("aria-valuenow")),minimum=Number(r.getAttribute("aria-valuemin")),maximum=Number(r.getAttribute("aria-valuemax"));r.dispatchEvent(new KeyboardEvent("keydown",{key:"ArrowRight",bubbles:true}));const delta=Number(r.getAttribute("aria-valuenow"))-value;r.dispatchEvent(new KeyboardEvent("keydown",{key:"Home",bubbles:true}));return {value,minimum,maximum,delta}');
   assert.notEqual(sizing.delta, 0);
   sidebarGrowKey = sizing.delta > 0 ? "ArrowRight" : "ArrowLeft";

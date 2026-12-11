@@ -41,7 +41,7 @@ Veröffentlicht werden eine eigenständige Windows-EXE und Linux-DEB/AppImage, j
 - Parameter sind in Bildverarbeitung und Bilddarstellung gegliedert. Fokussierte Zahlenfelder unterstützen das vertikale Mausrad ohne Zusatztaste gemäß Schrittweite und Grenzen (Entwicklungsstand, noch nicht veröffentlicht).
 - Hierarchisches Kachel-Rendering, LOD und GPU-Kachelcache für große Bilder.
 - Zoom, Verschieben, Pixelprüfung, Erkennung des ursprünglichen CFA-Kanals und DN-Anzeige.
-- Neun Oberflächenthemen und sieben Sprachen, die zur Laufzeit gewechselt werden können.
+- Zwölf Oberflächenthemen und sieben Sprachen, zur Laufzeit wechselbar. Der Entwicklungsstand ergänzt Windows Vista Aero Hell/Dunkel und Windows XP Luna (blaue Standardansicht); noch nicht veröffentlicht.
 
 ## Formate und Anzeige
 

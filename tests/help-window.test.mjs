@@ -126,11 +126,11 @@ test("independent help and statistics windows suppress native context menus", ()
 
 const aboutSource = await readFile(new URL("../src/about-dialog.ts", import.meta.url), "utf8");
 
-test("the application distributes no named font or font file", () => {
+test("the application uses system fonts and distributes no font file", () => {
   assert.match(styleSource, /font-family: system-ui, sans-serif/);
   assert.match(styleSource, /--font-serif: ui-serif, serif/);
   assert.match(styleSource, /--font-mono: ui-monospace, monospace/);
-  assert.doesNotMatch(styleSource, /@font-face|Cascadia|Consolas|Segoe|Microsoft YaHei/);
+  assert.doesNotMatch(styleSource, /@font-face|Cascadia|Consolas|Microsoft YaHei/);
   assert.match(pixelOverlaySource, /ui-monospace, monospace/);
   assert.doesNotMatch(pixelOverlaySource, /Cascadia|Consolas|Segoe|Microsoft YaHei/);
   assert.equal(JSON.parse(packageSource).dependencies.katex, "^0.19.1");

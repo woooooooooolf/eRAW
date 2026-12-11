@@ -49,7 +49,7 @@ HTTP 客户端使用系统原生 TLS 校验证书，并启用系统手动代理�
 | `src/app.ts` | 应用状态、参数提交、菜单、状态栏、诊断、设置与对话框编排 |
 | `src/update-check.ts` | 进程内手动检查状态、进行中去重、IPC 截止与七语状态映射，不以关于页可见性控制请求 |
 | `src/app-settings.ts` | 应用设置类型、默认值、旧设置迁移、非法持久值回退和侧栏宽度约束 |
-| `src/theme-catalog.ts` | 九套主题的稳定标识、菜单预览元数据、合法性判断和本地化键映射 |
+| `src/theme-catalog.ts` | 十二套主题的稳定标识、菜单预览元数据、合法性判断和本地化键映射 |
 | `src/number-input-wheel.ts` | 主窗口/对话框及独立统计窗口的聚焦数字滚轮步进、边界与既有提交事件 |
 | `src/descriptor-input.ts` | 数值参数的整数化、边界限制和空值默认规则 |
 | `src/about-dialog.ts` / `src/settings-dialog.ts` | 关于、许可证、组件和设置对话框模板，以及无状态的更新结果呈现；更新任务状态与设置提交仍由主应用持有 |

@@ -41,7 +41,7 @@ Se distribuyen un EXE independiente de Windows y DEB/AppImage de Linux, cada uno
 - Los parámetros se agrupan en procesamiento y presentación. Los campos numéricos enfocados admiten la rueda vertical sin modificadores según su paso y límites (desarrollo; aún no publicado).
 - Renderizado jerárquico por mosaicos, LOD y caché de mosaicos en la GPU para imágenes grandes.
 - Zoom, desplazamiento, inspección de píxeles, identificación del canal CFA original y lectura de DN.
-- Nueve temas de interfaz y siete idiomas que pueden cambiarse durante la ejecución.
+- Doce temas de interfaz y siete idiomas, intercambiables al instante. El código de desarrollo añade Windows Vista Aero claro/oscuro y Windows XP Luna (apariencia azul predeterminada); aún no publicado.
 
 ## Formatos y visualización
 

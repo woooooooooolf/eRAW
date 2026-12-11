@@ -50,3 +50,10 @@ test("unsupported native hints do not break UI or retry on every update", async 
   assert.deepEqual(calls,["light","dark","light"]);
   assert.equal(document.documentElement.dataset.theme,"light-sand");
 });
+
+test("retro themes map to the native tone used by all windows", async () => {
+  const api = await moduleFor(false, () => { throw new Error("no native call"); });
+  assert.equal(api.nativeThemeFor("light-vista-aero"), "light");
+  assert.equal(api.nativeThemeFor("dark-vista-aero"), "dark");
+  assert.equal(api.nativeThemeFor("light-xp-luna"), "light");
+});

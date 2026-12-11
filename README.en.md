@@ -41,7 +41,7 @@ Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each wit
 - Parameters are grouped into Image processing and Image presentation. Focused numeric inputs support plain vertical wheel stepping within their bounds (development source; not released yet).
 - Hierarchical tiled rendering, LOD, and a GPU tile cache for large images.
 - Zooming, panning, pixel inspection, raw CFA channel identification, and DN readout.
-- Nine UI themes and seven interface languages, switchable at runtime.
+- Twelve UI themes and seven interface languages, switchable at runtime. Development source adds Windows Vista Aero Light/Dark and Windows XP Luna (default blue appearance); not released yet.
 
 ## Formats and display
 

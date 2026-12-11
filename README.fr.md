@@ -41,7 +41,7 @@ Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun
 - Les paramètres séparent traitement et présentation. Les champs numériques ayant le focus prennent en charge la molette verticale sans modificateur selon leur pas et leurs limites (développement, non publié).
 - Rendu hiérarchique par tuiles, LOD et cache de tuiles GPU pour les grandes images.
 - Zoom, déplacement, inspection des pixels, identification du canal CFA d’origine et lecture du DN.
-- Neuf thèmes d’interface et sept langues, commutables pendant l’exécution.
+- Douze thèmes d’interface et sept langues, commutables à tout moment. Le code de développement ajoute Windows Vista Aero clair/sombre et Windows XP Luna (apparence bleue par défaut) ; pas encore publié.
 
 ## Formats et affichage
 
