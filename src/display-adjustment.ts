@@ -87,8 +87,9 @@ export function displayValueToUnit(
   value: number,
   window: DisplayWindow,
   exposure: number,
+  gain = 1,
 ): number {
   const span = Math.max(1, window.whitePoint - window.blackPoint);
-  const normalized = Math.max(0, Math.min(1, (value - window.blackPoint) / span));
-  return Math.max(0, Math.min(1, normalized * 2 ** normalizeDisplayExposure(exposure)));
+  const signal = Math.max(0, value - window.blackPoint);
+  return Math.min(1, signal * gain * 2 ** normalizeDisplayExposure(exposure) / span);
 }

@@ -1,3 +1,4 @@
+import { applyWindowTheme } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getHelpCatalog, type HelpCatalog } from "./help-content-localized";
@@ -70,7 +71,7 @@ export class HelpWindowApp {
       </section>`).join("");
     return `<main class="help-window" data-help-locale="${getResolvedLocale()}">
       <aside class="help-sidebar">
-        <header><div class="help-mark">Σ</div><div><small>eRAW V1.1.1</small><strong>${ui.manualTitle}</strong><span>${ui.subtitle}</span></div></header>
+        <header><div class="help-mark">Σ</div><div><small>eRAW V1.2.0</small><strong>${ui.manualTitle}</strong><span>${ui.subtitle}</span></div></header>
         <nav aria-label="${ui.navigationLabel}">${navigation}</nav>
         <footer><button type="button" data-help-home><span>⌂</span><span>${ui.home}</span></button></footer>
       </aside>
@@ -92,10 +93,10 @@ export class HelpWindowApp {
   }
 
   private bindNavigation(): void {
-    this.root.querySelectorAll<HTMLAnchorElement>("[data-help-section]").forEach((link) => {
+    this.root.querySelectorAll<HTMLAnchorElement>("[data-help-section], [data-help-target]").forEach((link) => {
       link.addEventListener("click", (event) => {
         event.preventDefault();
-        this.setActiveSection(link.dataset.helpSection ?? "", true);
+        this.setActiveSection(link.dataset.helpTarget ?? link.dataset.helpSection ?? "", true);
       });
     });
     this.root.querySelector<HTMLButtonElement>("[data-help-home]")?.addEventListener("click", () => {
@@ -147,7 +148,7 @@ export class HelpWindowApp {
   private setState(payload: HelpWindowPayload): void {
     const previousLocale = getResolvedLocale();
     setLanguagePreference(payload.language);
-    document.documentElement.dataset.theme = payload.theme;
+    void applyWindowTheme(payload.theme);
     document.title = `eRAW - ${t("helpWindow.title")}`;
     if (getResolvedLocale() !== previousLocale) {
       this.catalog = getHelpCatalog(getResolvedLocale());

@@ -1,3 +1,4 @@
+import { applyWindowTheme } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { emit, emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -12,6 +13,7 @@ import {
   type StatisticsPanelState,
   type StatisticsWindowActionMessage,
 } from "./statistics-panel";
+import { bindNumberInputWheel } from "./number-input-wheel";
 import type { AppTheme } from "./theme-catalog";
 import type {
   StatisticsLinkedPixel,
@@ -29,6 +31,7 @@ export class StatisticsWindowApp {
   private readonly appWindow = getCurrentWindow();
 
   constructor(root: HTMLElement) {
+    bindNumberInputWheel(root);
     root.addEventListener("contextmenu", (event) => event.preventDefault());
     root.innerHTML = '<main id="statistics-window-panel" class="statistics-panel statistics-window-panel detached"></main>';
     this.panel = new StatisticsPanel(
@@ -45,7 +48,7 @@ export class StatisticsWindowApp {
   private async initialize(): Promise<void> {
     await listen<StatisticsWindowPayload>("statistics:state", (event) => {
       setLanguagePreference(event.payload.language);
-      document.documentElement.dataset.theme = event.payload.theme;
+      void applyWindowTheme(event.payload.theme);
       this.panel.setState(event.payload.state);
       document.title = event.payload.state.documentName
         ? `${event.payload.state.documentName} — ${t("statistics.title")}`

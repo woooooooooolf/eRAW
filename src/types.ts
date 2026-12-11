@@ -21,6 +21,31 @@ export interface DisplayWindow {
   whitePoint: number;
 }
 
+export interface DisplayWhiteBalance {
+  red: number;
+  blue: number;
+}
+
+export interface WhiteBalanceRequest {
+  generation: number;
+  whiteBalanceRevision: number;
+  frame: number;
+  blackPoint: number;
+  roi: AnalysisRect | null;
+  previewOffset: number;
+}
+
+export interface WhiteBalanceResult {
+  generation: number;
+  whiteBalanceRevision: number;
+  frame: number;
+  roi: AnalysisRect;
+  whiteBalance: DisplayWhiteBalance;
+  sampledPixels: number;
+  validSamples: [number, number, number];
+  previewOffset: number;
+}
+
 export interface RemosaicOptions {
   sameColorReconstruction: boolean;
 }
@@ -93,7 +118,7 @@ export interface TileRequest {
   tileSize: number;
   mode: DisplayMode;
   processing: ProcessingSettings;
-  displayWindow: DisplayWindow;
+  previewOffset: number;
 }
 
 export interface PixelInspectionRequest {
@@ -105,6 +130,7 @@ export interface PixelInspectionRequest {
   height: number;
   mode: DisplayMode;
   processing: ProcessingSettings;
+  previewOffset: number;
 }
 
 export interface PixelSample {
@@ -132,6 +158,7 @@ export interface RawDisplayRangeRequest {
   generation: number;
   displayRangeRevision: number;
   frame: number;
+  previewOffset: number;
 }
 
 export interface RawDisplayRangeResult {
@@ -145,6 +172,7 @@ export interface RawDisplayRangeResult {
   maximum: number | null;
   p1: number | null;
   p99: number | null;
+  previewOffset: number;
 }
 
 export interface StatisticalSummary {

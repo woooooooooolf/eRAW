@@ -150,7 +150,7 @@ test("a stalled native request cannot block startup or change language after its
 test("all desktop window routes initialize native language before creating their UI", async () => {
   const entry = await readFile(new URL("../src/main.ts", import.meta.url), "utf8");
   const initialize = entry.indexOf("await initializeSystemLanguage(");
-  for (const route of ['page.get("help")', 'page.get("statistics")', "new ErawApp("]) {
+  for (const route of ["new HelpWindowApp(", "new StatisticsWindowApp(", "new ErawApp("]) {
     assert.ok(initialize >= 0 && initialize < entry.indexOf(route));
   }
 });

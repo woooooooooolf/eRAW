@@ -15,10 +15,13 @@ import {
 import {
   displayValueToUnit,
 } from "./display-adjustment";
+import { whiteBalanceDisplayGains } from "./display-white-balance";
+import { channelTint, type ChannelRenderingMode } from "./channel-rendering";
 import type {
   DemosaicPixelValueMode,
   DisplayMode,
   DisplayWindow,
+  DisplayWhiteBalance,
   DocumentInfo,
   PixelInspectionRequest,
   ProcessingSettings,
@@ -50,8 +53,11 @@ export interface PixelOverlayView {
   frame: number;
   displayMode: DisplayMode;
   processing: ProcessingSettings;
+  previewOffset: number;
   displayWindow: DisplayWindow;
+  whiteBalance: DisplayWhiteBalance;
   displayExposure: number;
+  channelRendering: ChannelRenderingMode;
   transform: ViewportTransform;
   width: number;
   height: number;
@@ -165,7 +171,7 @@ export class PixelValueOverlay {
   }
 
   private key(view: PixelOverlayView): string {
-    return `${view.document.generation}:${view.frame}:${view.displayMode}:${view.processing.demosaicAlgorithm}:${view.processing.remosaic.sameColorReconstruction}`;
+    return `${view.document.generation}:${view.frame}:${view.displayMode}:${view.processing.demosaicAlgorithm}:${view.processing.remosaic.sameColorReconstruction}:${view.previewOffset}`;
   }
 
   private layout(view: PixelOverlayView): PixelOverlayLayout {
@@ -252,10 +258,13 @@ export class PixelValueOverlay {
     this.context.textAlign = "center";
     this.context.textBaseline = "middle";
     this.context.lineJoin = "round";
-    const normalize = (value: number) => displayValueToUnit(
+    const tint = channelTint(view.displayMode, view.channelRendering);
+    const gains = whiteBalanceDisplayGains(view.whiteBalance, view.document.descriptor.cfa, view.displayMode);
+    const normalize = (value: number, channel = 1) => displayValueToUnit(
       value,
       view.displayWindow,
       view.displayExposure,
+      gains[channel] * tint[channel],
     );
     const linearize = (value: number) => value <= 0.04045
       ? value / 12.92
@@ -273,9 +282,9 @@ export class PixelValueOverlay {
         const blue = this.readU16(cache.bytes, offset + 8);
         const rgbValid = (flags & 0b10) !== 0;
         const luminance = rgbValid
-          ? 0.2126 * linearize(normalize(red))
+          ? 0.2126 * linearize(normalize(red, 0))
             + 0.7152 * linearize(normalize(green))
-            + 0.0722 * linearize(normalize(blue))
+            + 0.0722 * linearize(normalize(blue, 2))
           : linearize(normalize(raw));
         const lightBackground = luminance > 0.179;
         this.context.strokeStyle = lightBackground ? "rgba(255,255,255,.58)" : "rgba(0,0,0,.72)";
@@ -334,6 +343,7 @@ export class PixelValueOverlay {
       height: requestRect.height,
       mode: view.displayMode,
       processing: view.processing,
+      previewOffset: view.previewOffset,
     };
     void inspectPixels(request).then((bytes) => {
       if (revision !== this.revision || !this.currentView || baseKey !== this.key(this.currentView)) return;

@@ -216,15 +216,11 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
     id: "rendering",
     group: "processing",
     kicker: "DN 到屏幕",
-    title: "显示归一化、瓦片与 LOD",
-    summary: "预览是对 DN 的可交互表达；显示范围和 LOD 不应被误认为源数据变换。",
+    title: "瓦片、LOD 与预览抓拍",
+    summary: "了解 DN 瓦片、有效性、LOD 聚合与预览抓拍，区分预览近似和精确 L0 数据。",
     level: "进阶",
-    readingTime: "约 10 分钟",
+    readingTime: "约 9 分钟",
     body: `
-      <div class="help-prose"><h3>8-bit 预览归一化</h3><p>瓦片纹理最终使用 8-bit 通道。所有显示模式共用黑点 <var>B</var> 和白点 <var>W</var>，且必须满足 <code>0≤B&lt;W≤2^bitDepth−1</code>；各模式完成 RAW 读取、Remosaic 或 Demosaic/通道重建后，先钳制产生的 DN，再线性映射并进行整数四舍五入。</p></div>
-      ${equation("正常范围 H > L", String.raw`\mathrm{preview}=\left\lfloor\frac{(\operatorname{clamp}(\mathrm{DN},L,H)-L)\cdot255+\frac{H-L}{2}}{H-L}\right\rfloor`)}
-      ${equation("显示曝光", String.raw`\mathrm{preview}_{EV}=\operatorname{clamp}(\mathrm{preview}\cdot2^{EV},0,255)`)}
-      <div class="help-prose"><h3>统一显示调整</h3><p>同一 EV 在 RAW/CFA/Remosaic/Demosaic/R/G/B 的最终呈现阶段应用。P1–P99 会精确扫描当前整帧 L0 原始 All DN、忽略缺失像素，并一次性设置所有模式共用的黑白点；若 P1 与 P99 相同则回退 Min/Max，平坦或全缺失帧保持当前范围。它不读取 ROI，也不修改源/处理 DN、统计、算法或导出。</p></div>
       <div class="help-prose"><h3>LOD 层级选择</h3><p>层级 <var>l</var> 的一个输出 texel 覆盖最多 <code>2^l × 2^l</code> 个源像素。100% 及以上始终使用 L0；缩小时由缩放率计算理想层级。</p></div>
       ${equation("理想层级", String.raw`\begin{aligned}\ell_{\max}&=\min\!\left(30,\left\lceil\log_2(\max(W,H))\right\rceil\right)\\\ell_{\mathrm{ideal}}&=\operatorname{clamp}\!\left(\log_2\frac{1}{z},0,\ell_{\max}\right)\end{aligned}`)}
        ${equation("L1+ 通道聚合：n_c 为有效同色站点数，n 为有效总数", String.raw`\widehat C_c(B)=\begin{cases}\operatorname{round}\!\left(\dfrac{\sum_{i\in V_c(B)}v_i}{n_c}\right),&n_c>0\\\operatorname{round}\!\left(\dfrac{\sum_{i\in V(B)}v_i}{n}\right),&n_c=0,\ n>0,\ \text{Demosaic}\\\varnothing,&\text{otherwise}\end{cases}`)}
@@ -249,7 +245,7 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       <div class="help-card-grid">
         <article><h3>高倍率像素值</h3><p>RAW、CFA 和 Remosaic 显示当前站点的单个 DN；R/G/B 显示对应重建通道；Demosaic 可按设置显示原始站点 DN 或三行 R/G/B 重建值。</p></article>
         <article><h3>网格与数值分离</h3><p>关闭像素值会停止额外 DN 检查请求并隐藏文字，但像素网格仍可保留。网格颜色和通道着色只影响画面呈现。</p></article>
-        <article><h3>鼠标 ROI</h3><p>按 <kbd>R</kbd> 后持续使用右键拖动。短距离右键仍打开主画布菜单；拖动可从图像外开始，端点会钳制到图像边缘。</p></article>
+        <article><h3>鼠标 ROI</h3><p>所有可用显示模式均可按 <kbd>R</kbd> 后持续右键拖动，切换模式保留框选状态和边框。短距离右键仍打开主画布菜单；拖动可从图像外开始，端点会钳制到图像边缘。ROI 始终使用原图坐标，统计读取原始 CFA DN。</p></article>
         <article><h3>坐标 ROI</h3><p><kbd>Shift</kbd><kbd>R</kbd> 输入左上和右下端点。坐标从 (0,0) 开始，两端均包含；反向、非整数或越界坐标会被拒绝。</p></article>
       </div>
       ${equation("包含式端点转矩形", String.raw`\begin{aligned}W_{\mathrm{ROI}}&=x_1-x_0+1,\quad 0\le x_0\le x_1<W\\H_{\mathrm{ROI}}&=y_1-y_0+1,\quad 0\le y_0\le y_1<H\end{aligned}`)}
@@ -371,6 +367,6 @@ export const HELP_SECTIONS: readonly HelpSection[] = [
       </div>
       <div class="help-impact"><strong>可以可靠回答</strong><span>当前描述符如何解释字节</span><span>当前帧/ROI 的原始 DN 分布</span><span>当前算法与参数会产生什么确定性输出</span></div>
       <div class="help-impact muted"><strong>不能单独回答</strong><span>未知文件真实格式是什么</span><span>传感器完整噪声与线性性能</span><span>相机 ISP 的最终颜色和画质</span></div>
-      ${admonition("supplement", "手册版本", "本中文技术参考与 eRAW V1.1.1 当前实现同步。后续增加 Packing、处理算法或统计口径时，应把手册公式、测试和程序版本作为同一项变更维护。")}`,
+      ${admonition("supplement", "手册版本", "本中文技术参考与 eRAW V1.2.0 当前实现同步。后续增加 Packing、处理算法或统计口径时，应把手册公式、测试和程序版本作为同一项变更维护。")}`,
   },
 ];

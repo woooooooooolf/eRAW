@@ -247,3 +247,24 @@ Preflight still exits 0 for an otherwise valid file/layout, and viewing remains
 available. Remosaic and RGB48 export reject unsupported crops (including the RGB
 interpolation halo); choose an interior crop or explicitly select reconstruction.
 This warning does not mean source bytes are missing.
+
+
+## Display white balance in the GUI
+
+Display white balance is a GUI-only preview control; there are no white-balance CLI flags. A new process starts with R/B = 1 and G is fixed at 1. Manual gains, neutral-patch picking and one-shot ROI/full-frame estimation are available in Demosaic and reconstructed R/G/B views. Applied gains persist across file, frame, mode and format changes in that process; only the dedicated white-balance reset or restarting restores them to 1. Cancelling an unfinished estimate preserves the already applied gains.
+
+Display tiles retain 16-bit DN until the final screen/PNG mapping combines the display window, white balance and EV. G=1 is the relative reference; a common division by max(R,1,B) leaves gain headroom and may darken the image without rewriting R/B or EV. This factor depends only on gains, not the scene. Adjust brightness with EV if needed. PNG captures include the display effect. Pixel DN, statistics, RAW/Remosaic/RGB48 data export and CLI preflight remain unchanged. Opening files, showing help or running --check never starts white-balance estimation.
+
+## Global preview offset in the GUI
+
+The first Image processing row has one integer DN input (-65535 to 65535, default 0), without a separate reset button. Enter 0 to clear it. The offset is applied to valid decoded samples and clamped to the current bit depth before preview reconstruction and LOD. Negative values can subtract a common black level. It works for MONO, Bayer and Quad CFA, survives file/frame/format changes in this session, and resets to 0 on restart. It is not a CLI option and never changes the source file.
+
+Auto display range and new white-balance estimates use the shifted CFA; source saturation remains invalid even after a negative offset. Existing EV, display black/white points and applied R/B are retained. A nonzero display black point still subtracts on top of the offset. Source statistics and all RAW/Remosaic/RGB48 data exports always ignore the offset, just as they ignore display EV and white balance. PNG captures and image clipboard output include it. Original DN remains source data; Remosaic and reconstructed RGB inspection follows the preview offset.
+
+## Parameter groups and numeric wheel input
+
+Image processing groups global offset, Quad CFA same-color reconstruction, Demosaic algorithm, display exposure, display black/white points, auto normalization and white balance. Image presentation retains channel tint, pixel values, grid color, Demosaic value content and missing-data appearance. This placement does not change the preview/data-export boundaries.
+
+Numeric fields explicitly support plain vertical wheel stepping while focused and with the pointer inside: up increases and down decreases using the field step (default 1), within its min/max. Offset uses 1 DN, exposure 0.1 EV and white balance 0.001. Changes follow the existing input/change validation; Apply/OK dialogs still need confirmation. Boundaries do not cause duplicate commits, and empty/non-numeric or step=any fields do not perform fixed steps. The main window, its dialogs and detached statistics share this behavior. Unfocused fields retain normal scrolling; canvas zoom, chart modifier-wheel actions and canvas wheel-speed settings remain separate.
+
+Mouse ROI selection is available in every supported preview mode, including Demosaic, reconstructed R/G/B and Remosaic. R enables persistent right-drag selection; switching views preserves its state and visible boundary. Coordinates remain in the source image and statistics always use L0 raw CFA DN. A short right-click still opens the canvas menu, left-drag pans, and Esc cancels an unfinished drag without deleting the previous ROI. This introduces no CLI flags.

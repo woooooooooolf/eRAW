@@ -41,9 +41,9 @@ test("one exposure control is continuous, temporary, and available for every ope
 });
 
 test("WebGL applies the shared exposure as a redraw-only presentation uniform", () => {
-  assert.match(viewportSource, /uniform float u_display_exposure/);
-  assert.match(viewportSource, /clamp\(tinted \* exp2\(u_display_exposure\), 0\.0, 1\.0\)/);
-  assert.match(viewportSource, /uniform1f\(this\.displayExposureLocation, this\.displayExposure\)/);
+  assert.match(viewportSource, /uniform vec3 u_display_gain/);
+  assert.match(viewportSource, /vec3\(signal\) \* u_display_gain/);
+  assert.match(viewportSource, /uniform3f\(this\.displayGainLocation, \.\.\.mapping\.gains\)/);
   const setter = viewportSource.match(/setDisplayExposure\(exposure: number\)[\s\S]*?\n  \}/)?.[0] ?? "";
   assert.match(setter, /this\.requestDraw\(\)/);
   assert.doesNotMatch(setter, /clearTextures|renderRevision|renderTile/);

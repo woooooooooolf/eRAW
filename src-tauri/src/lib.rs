@@ -5,12 +5,14 @@ mod console;
 mod file_list;
 mod raw;
 mod update_check;
+mod white_balance;
 
 use commands::{
     AppState, analyze_raw_image, calculate_raw_display_range, cancel_raw_analysis,
-    cancel_raw_capture, cancel_raw_display_range, cancel_raw_export, close_document,
-    export_document, inspect_raw_pixels, open_document, open_project_repository,
-    open_update_target, render_raw_tile, sample_raw_pixel, save_png, update_descriptor,
+    cancel_raw_capture, cancel_raw_display_range, cancel_raw_export, cancel_raw_white_balance,
+    close_document, estimate_raw_white_balance, export_document, inspect_raw_pixels, open_document,
+    open_project_repository, open_update_target, render_raw_tile, sample_raw_pixel, save_png,
+    update_descriptor,
 };
 use serde::Serialize;
 use std::{
@@ -174,6 +176,8 @@ pub fn run() {
             cancel_raw_analysis,
             calculate_raw_display_range,
             cancel_raw_display_range,
+            estimate_raw_white_balance,
+            cancel_raw_white_balance,
             cancel_raw_export,
             sample_raw_pixel,
             export_document,

@@ -1,6 +1,6 @@
 use crate::raw::{
-    CfaPattern, CfaSite, Packing, RawDescriptor, RawLayout, cfa_atomic_position, cfa_period,
-    cfa_site_with_phase, read_pixel,
+    CfaPattern, CfaSite, Packing, PreviewOffset, RawDescriptor, RawLayout, cfa_atomic_position,
+    cfa_period, cfa_site_with_phase, read_pixel,
 };
 use serde::{Deserialize, Serialize};
 
@@ -28,6 +28,8 @@ pub struct RawDisplayRangeRequest {
     pub generation: u64,
     pub display_range_revision: u64,
     pub frame: u64,
+    #[serde(default)]
+    pub preview_offset: i32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -43,6 +45,7 @@ pub struct RawDisplayRangeResult {
     pub maximum: Option<u16>,
     pub p1: Option<u16>,
     pub p99: Option<u16>,
+    pub preview_offset: i32,
 }
 
 #[derive(Debug, Clone, Serialize)]
@@ -262,7 +265,7 @@ fn group_indices(site: CfaSite) -> &'static [usize] {
     }
 }
 
-fn validated_roi(
+pub(crate) fn validated_roi(
     descriptor: &RawDescriptor,
     roi: Option<AnalysisRect>,
 ) -> Result<AnalysisRect, String> {
@@ -446,6 +449,7 @@ pub fn calculate_raw_display_range(
     if request.frame >= layout.frame_count {
         return Err("display_range_invalid_frame".into());
     }
+    let offset = PreviewOffset::new(request.preview_offset, descriptor.bit_depth)?;
     let bin_count = 1usize << descriptor.bit_depth.min(16);
     let mut accumulator = Accumulator::new(bin_count);
     for y in 0..descriptor.height {
@@ -455,7 +459,7 @@ pub fn calculate_raw_display_range(
         for x in 0..descriptor.width {
             accumulator.expect();
             if let Some(value) = read_pixel(data, descriptor, layout, request.frame, x, y) {
-                accumulator.push(value);
+                accumulator.push(offset.apply(value));
             }
         }
     }
@@ -464,6 +468,7 @@ pub fn calculate_raw_display_range(
     }
     let summary = accumulator.summary();
     Ok(RawDisplayRangeResult {
+        preview_offset: request.preview_offset,
         generation: request.generation,
         display_range_revision: request.display_range_revision,
         frame: request.frame,
@@ -523,6 +528,7 @@ mod tests {
             descriptor,
             &layout,
             &RawDisplayRangeRequest {
+                preview_offset: 0,
                 generation: 1,
                 display_range_revision: 2,
                 frame: 0,
@@ -676,6 +682,7 @@ mod tests {
             &descriptor,
             &layout,
             &RawDisplayRangeRequest {
+                preview_offset: 0,
                 generation: 1,
                 display_range_revision: 2,
                 frame: 0,
@@ -684,5 +691,49 @@ mod tests {
         )
         .unwrap_err();
         assert_eq!(error, "stale_display_range");
+    }
+
+    #[test]
+    fn display_range_uses_preview_offset_while_source_statistics_stay_original() {
+        let d = descriptor(3, 1, CfaPattern::Mono);
+        let bytes = [0u8, 100, 255];
+        let (layout, _) = calculate_layout(&d, bytes.len() as u64);
+        for (offset, minimum, maximum, p99) in [(64, 64, 255, 164), (-64, 0, 191, 36)] {
+            let result = calculate_raw_display_range(
+                &bytes,
+                &d,
+                &layout,
+                &RawDisplayRangeRequest {
+                    generation: 1,
+                    display_range_revision: 1,
+                    frame: 0,
+                    preview_offset: offset,
+                },
+                || true,
+            )
+            .unwrap();
+            assert_eq!(result.preview_offset, offset);
+            assert_eq!(result.minimum, Some(minimum));
+            assert_eq!(result.maximum, Some(maximum));
+            assert_eq!(result.p1, Some(minimum));
+            assert_eq!(result.p99, Some(p99));
+        }
+        let statistics = analyze_image(
+            &bytes,
+            &d,
+            &layout,
+            &AnalysisRequest {
+                generation: 1,
+                analysis_revision: 1,
+                frame: 0,
+                roi: None,
+            },
+            || true,
+        )
+        .unwrap();
+        assert_eq!(statistics.groups[0].summary.minimum, Some(0));
+        assert_eq!(statistics.groups[0].summary.maximum, Some(255));
+        assert_eq!(statistics.groups[0].summary.full_scale_count, 1);
+        assert_eq!(statistics.groups[0].summary.zero_count, 1);
     }
 }

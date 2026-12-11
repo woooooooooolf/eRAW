@@ -258,16 +258,16 @@ export class StatisticsPanel {
     this.root.dataset.statisticsLayout = this.layout;
     this.root.innerHTML = `
       <div class="statistics-toolbar">
-        <div class="statistics-roi-readout">
-          <span>ROI</span>
-          <strong title="${escapeHtml(t("statistics.roiOrigin"))}">${roiRangeText(this.state)}</strong>
-        </div>
         <div class="statistics-toolbar-actions">
           <button type="button" data-stat-action="reset">${t("statistics.resetView")}</button>
           ${this.options.detached ? "" : `<button type="button" data-stat-action="toggleDockPlacement" ${switchToSide && !this.state.sideDockAvailable ? "disabled" : ""} title="${switchToSide && !this.state.sideDockAvailable ? escapeHtml(t("statistics.sideUnavailable")) : ""}">${switchToSide ? t("statistics.dockSide") : t("statistics.dockBottom")}</button>`}
           <button type="button" data-stat-action="${presentationAction}">${presentationLabel}</button>
           ${this.options.detached ? "" : `<button type="button" data-stat-action="close">${t("common.close")}</button>`}
         </div>
+        ${this.options.detached ? `<div class="statistics-roi-readout">
+          <span>ROI</span>
+          <strong title="${escapeHtml(t("statistics.roiOrigin"))}">${roiRangeText(this.state)}</strong>
+        </div>` : ""}
       </div>
       <div class="statistics-body">
         ${this.renderBody(result)}

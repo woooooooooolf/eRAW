@@ -27,7 +27,7 @@ test("help is available from the utility menu and F1 through one window lifecycl
     "F1 remains available while a parameter field has focus",
   );
   assert.match(appSource, /new WebviewWindow\("help"/);
-  assert.match(appSource, /url: "index\.html\?help=1"/);
+  assert.match(appSource, /new URLSearchParams\(\{ help: "1", lang: this\.settings\.language, theme: this\.settings\.theme \}\)/);
   assert.match(appSource, /WebviewWindow\.getByLabel\("help"\)/);
 });
 
@@ -38,7 +38,7 @@ test("help page is routed independently and receives language and theme updates"
   assert.doesNotMatch(entrySource, /appRoot\.innerHTML/);
   assert.match(windowSource, /listen<HelpWindowPayload>\("help:state"/);
   assert.match(windowSource, /setLanguagePreference\(payload\.language\)/);
-  assert.match(windowSource, /document\.documentElement\.dataset\.theme = payload\.theme/);
+  assert.match(windowSource, /applyWindowTheme\(payload\.theme\)/);
   assert.match(windowSource, /help:ready/);
   assert.deepEqual(JSON.parse(capabilitySource).windows, ["main", "statistics", "help"]);
 });
@@ -126,11 +126,11 @@ test("independent help and statistics windows suppress native context menus", ()
 
 const aboutSource = await readFile(new URL("../src/about-dialog.ts", import.meta.url), "utf8");
 
-test("the application distributes no named font or font file", () => {
+test("the application uses system fonts and distributes no font file", () => {
   assert.match(styleSource, /font-family: system-ui, sans-serif/);
   assert.match(styleSource, /--font-serif: ui-serif, serif/);
   assert.match(styleSource, /--font-mono: ui-monospace, monospace/);
-  assert.doesNotMatch(styleSource, /@font-face|Cascadia|Consolas|Segoe|Microsoft YaHei/);
+  assert.doesNotMatch(styleSource, /@font-face|Cascadia|Consolas|Microsoft YaHei/);
   assert.match(pixelOverlaySource, /ui-monospace, monospace/);
   assert.doesNotMatch(pixelOverlaySource, /Cascadia|Consolas|Segoe|Microsoft YaHei/);
   assert.equal(JSON.parse(packageSource).dependencies.katex, "^0.19.1");

@@ -1,4 +1,5 @@
 // Finite smoke test against the built Linux WebKitGTK application, no dev server.
+import { closeNativeWindow } from "./webdriver-window.mjs";
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, writeFile, rm } from "node:fs/promises";
@@ -65,6 +66,7 @@ try {
   await waitFor(() => execute('return /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status")?.textContent ?? "")'), "first RAW frame rendering");
   assert.equal(await execute('return document.querySelector("#frame-total").textContent'), "2");
   assert.equal(await execute('return document.documentElement.lang'), "en");
+  assert.equal(await execute('return document.querySelector("#roi-readout").hidden'),true,"no ROI hint before a selection");
   await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "CLI file list initialization");
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), raw);
   assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), false);
@@ -76,10 +78,12 @@ try {
   assert.equal(await execute('return document.querySelector("#roi-coordinate-dialog").open'), true);
   await execute('for(const [id,value] of [["roi-x-start","0"],["roi-x-end","9"],["roi-y-start","0"],["roi-y-end","7"]]) document.getElementById(id).value=value; document.querySelector("#roi-coordinate-form").requestSubmit();');
   await waitFor(() => execute('return !document.querySelector("#roi-coordinate-dialog").open && document.querySelector(".image-selection-overlay").classList.contains("visible")'), "ROI setup");
+  assert.equal(await execute('const hint=document.querySelector("#roi-readout");return !hint.hidden&&hint.querySelector("strong").textContent==="X[0, 9] Y[0, 7] · 10 × 8"'),true,"selected inclusive range and dimensions");
   const zoomBefore = await execute('return document.querySelector("#zoom-status").textContent');
   await execute('document.querySelectorAll(".file-list-row")[1].dispatchEvent(new MouseEvent("dblclick", {bubbles:true}));');
   await waitFor(() => execute('return document.querySelector("#file-status").textContent === arguments[0] && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)', [secondRaw]), "double-click second input");
   assert.equal(await execute('return document.querySelector("#zoom-status").textContent'), zoomBefore);
+  assert.equal(await execute('const hint=document.querySelector("#roi-readout");return !hint.hidden&&hint.textContent.includes("10 × 8")'),true,"compatible file/frame retains ROI hint");
   assert.equal(await execute('return document.querySelector("#presentation-display-exposure").value'), "1.5");
   assert.equal(await execute('return document.querySelector("#presentation-display-black-point").value'), "17");
   assert.equal(await execute('return document.querySelector("#presentation-display-white-point").value'), "222");
@@ -137,10 +141,13 @@ try {
   await request("POST", `/session/${session}/window`, { handle: handles.find(handle => handle !== mainWindow) });
   await waitFor(() => execute('return document.querySelectorAll("[data-help-section-content]").length >= 15 && document.documentElement.lang === "de"'), "native help WebView");
   assert.equal(await execute("return document.documentElement.lang"), "de");
-  await request("DELETE", `/session/${session}/window`);
+  await closeNativeWindow({ label: "help", mainWindow, session, request, execute, waitFor });
   await request("POST", `/session/${session}/window`, { handle: mainWindow });
+  await execute('document.querySelector("#roi-coordinates-button").click()');
+  assert.equal(await execute('return document.querySelector("#roi-readout").hidden'),true,"clearing the selection hides its hint");
   await execute('document.querySelector("#open-button").click()');
   await waitFor(() => execute('return document.querySelector("#frame-total").textContent === "0"'), "close document");
+  assert.equal(await execute('return document.querySelector("#roi-readout").hidden'),true,"closing the document hides the hint");
   console.log("Linux WebKitGTK: RAW rendering, two frames, English/German, minimum window, settings, About/license, help window and document close passed");
 } finally {
   if (session) { try { await request("DELETE", `/session/${session}`); } catch {} }

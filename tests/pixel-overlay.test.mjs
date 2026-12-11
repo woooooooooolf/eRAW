@@ -27,6 +27,10 @@ const pixelGridSource = ts.transpileModule(
     },
   },
 ).outputText;
+const whiteBalanceSource = ts.transpileModule(
+  await readFile(new URL("../src/display-white-balance.ts", import.meta.url), "utf8"),
+  { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } },
+).outputText;
 const { outputText } = ts.transpileModule(overlaySource, {
   compilerOptions: {
     module: ts.ModuleKind.ESNext,
@@ -34,6 +38,8 @@ const { outputText } = ts.transpileModule(overlaySource, {
   },
 });
 const runnableSource = outputText
+  .replaceAll('"./display-white-balance"', JSON.stringify(dataUrl(whiteBalanceSource)))
+  .replaceAll('"./channel-rendering"', JSON.stringify(dataUrl("export function channelTint(){return [1,1,1]}")))
   .replaceAll('"./api"', JSON.stringify(apiUrl))
   .replaceAll(
     '"./backend-error"',

@@ -40,7 +40,7 @@ HTTP 客户端使用系统原生 TLS 校验证书，并启用系统手动代理�
 
 ## 模块职责
 
-`skill/eraw-viewer/SKILL.md` 是 AI 调用说明的唯一源文件，`cli.rs` 使用 `include_str!` 编译嵌入；`--skill` 直接输出其 UTF-8 Markdown 后返回，不初始化窗口、不读取图像或安装 AI 配置。无外部资源路径、额外运行依赖或持久化状态。内置手册的 CLI 专页由 `help-cli.ts` 提供七语正文，通过 `getHelpCatalog` 插入“使用基础”组，原有章节与公式保持原位。
+`skill/eraw-viewer/SKILL.md` 是 AI 调用说明的唯一源文件，`cli.rs` 使用 `include_str!` 编译嵌入；`--skill` 直接输出其 UTF-8 Markdown 后返回，不初始化窗口、不读取图像或安装 AI 配置。无外部资源路径、额外运行依赖或持久化状态。内置手册的 CLI 专页由 `help-cli.ts` 提供七语正文，通过 `getHelpCatalog` 插入“使用基础”组，共享的阅读顺序由 `help-processing.ts` 的 `HELP_READING_ORDER` 定义；现有文章 id 保留，目录顺序与公式的归属按专题维护。
 
 桌面启动先由 `cli.rs` 解析参数并执行英文预检；`commands.rs` 的共用准备函数打开文件并建立映射。预检成功的映射直接安装进 `AppState`，主窗口通过一次性的 `take_startup_document` 拉取初始文档和视图，再复用 `applyOpenedDocument` 更新前端状态；不通过易丢失的启动事件或 URL 传文件参数。`console.rs` 仅在 CLI 调用时尝试连接父终端并保留重定向流。无参数启动继续使用普通文件对话框流程。详细契约见 [CLI.md](CLI.md)。
 
@@ -49,7 +49,8 @@ HTTP 客户端使用系统原生 TLS 校验证书，并启用系统手动代理�
 | `src/app.ts` | 应用状态、参数提交、菜单、状态栏、诊断、设置与对话框编排 |
 | `src/update-check.ts` | 进程内手动检查状态、进行中去重、IPC 截止与七语状态映射，不以关于页可见性控制请求 |
 | `src/app-settings.ts` | 应用设置类型、默认值、旧设置迁移、非法持久值回退和侧栏宽度约束 |
-| `src/theme-catalog.ts` | 九套主题的稳定标识、菜单预览元数据、合法性判断和本地化键映射 |
+| `src/theme-catalog.ts` | 十二套主题的稳定标识、菜单预览元数据、合法性判断和本地化键映射 |
+| `src/number-input-wheel.ts` | 主窗口/对话框及独立统计窗口的聚焦数字滚轮步进、边界与既有提交事件 |
 | `src/descriptor-input.ts` | 数值参数的整数化、边界限制和空值默认规则 |
 | `src/about-dialog.ts` / `src/settings-dialog.ts` | 关于、许可证、组件和设置对话框模板，以及无状态的更新结果呈现；更新任务状态与设置提交仍由主应用持有 |
 | `src/export-dialog.ts` | 冻结导出快照、范围联动、字段校验和导出反馈 |
@@ -58,11 +59,13 @@ HTTP 客户端使用系统原生 TLS 校验证书，并启用系统手动代理�
 | `src/statistics-panel.ts` / `src/statistics-window.ts` | 统计纵向总览，以及底部、侧方和独立窗口承载 |
 | `src/statistics-view-state.ts` | 各图表曲线、横纵范围和分布局高度的持久状态、钳制与重置规则 |
 | `src/statistics-chart*.ts` / `src/statistics-report.ts` | 按需加载的主题自适应 ECharts 交互图表、独立的大数据图表变换，以及暂未接入入口的中性 PNG 报告绘制能力 |
-| `src/help-content.ts` / `src/help-content-localized.ts` / `src/help-math.ts` / `src/help-window.ts` | 按帮助路由惰性加载的分组、分篇七语技术参考内容，共享 LaTeX 公式源到原生 MathML 的渲染、单篇路由、前后篇导航，以及与主窗口语言、主题即时同步并原位重建内容的独立帮助窗口 |
+| `src/help-content.ts` / `src/help-content-localized.ts` / `src/help-processing.ts` / `src/help-math.ts` / `src/help-window.ts` | 按帮助路由惰性加载的分组、分篇七语技术参考内容，共享 LaTeX 公式源到原生 MathML 的渲染、20 篇目录、五个独立处理专题、篇内关联跳转、单篇路由、前后篇导航，以及与主窗口语言、主题即时同步并原位重建内容的独立帮助窗口 |
 | `src/help-cli.ts` | CLI、预检、AI skill、异步调用与多实例保存规则的七语手册专页 |
 | `src/i18n.ts` | 语言偏好、系统语言解析、七语文案目录、日期时间格式化和静态 DOM 翻译 |
 | `src/backend-error.ts` | 解析后端结构化错误码，并在当前语言下生成用户消息 |
 | `src/channel-rendering.ts` | 将显示模式与通道渲染偏好映射为纯 GPU 着色参数 |
+| `src/preview-offset.ts` | 预览偏置输入归一化；独立于源统计和数据导出配置 |
+| `src/display-pipeline.ts` / `src/display-white-balance.ts` | DN 瓦片布局校验、显示映射、白平衡比例与共同亮度补偿；不处理文件 DN |
 | `src/display-adjustment.ts` | 全显示链路共用的黑白点、曝光输入归一化与自动范围结果选择 |
 | `src/keyboard-shortcuts.ts` | 快捷键精确修饰键匹配，以及按 CFA 能力生成和循环主要显示模式的纯逻辑 |
 | `src/missing-pixel-rendering.ts` | 缺失数据外观类型、持久值校验和 GPU 参数转换 |
@@ -90,9 +93,15 @@ CLI 可传多个有序路径；启动交接包含完整路径列表及已准备�
 
 ## RAW 显示调整边界
 
-RAW 强度、CFA 点阵、Remosaic、Demosaic 和 R/G/B 通道共享一组仅属于当前文件的黑点、白点与 EV。黑白点作为显式 `DisplayWindow` 进入所有瓦片请求、前后端缓存键和完整预览快照，由 `raw/mod.rs` 在对应模式完成原始读取或处理后、从 u16 DN 转 RGBA8 之前执行同一线性映射；EV 在 WebGL uniform 与 PNG 拼接的最终呈现阶段统一应用。因此修改 EV 只重绘，修改黑白点才使瓦片失效。显示调整不参与 Remosaic/Demosaic 算法，也不改变检查 DN、统计或导出。
+RAW 强度、CFA 点阵、Remosaic、Demosaic 和 R/G/B 通道共享当前文件的黑点、白点与 EV。Rust 瓦片只传 u16 DN 与独立状态；黑白点、显示白平衡和 EV 由 `display-pipeline.ts` 定义共同呈现规则，WebGL 与 PNG 在最终 8-bit 输出前合并计算，调整均只重绘，不进入内容缓存键。此显示调整不参与 Remosaic/Demosaic 算法，也不改变检查 DN、统计或数据导出。
 
-自动归一化不复用完整图像统计任务。`analysis/mod.rs` 使用独立 `displayRangeRevision` 顺序扫描当前整帧 L0 原始 All DN，只累积一个精确 Histogram 和有效/缺失计数，返回 Min/Max/P1/P99；前端优先采用 `P1 < P99`，否则回退到 `Min < Max`，平坦或全缺失帧不修改现有窗口。结果作为所有显示模式共用的窗口；切换模式不会取消任务，换帧、修改描述符或关闭文件会协作取消旧任务，完成结果还必须匹配 generation、revision 与 frame。该扫描不读取 ROI、处理后 DN，也不生成语义通道、Profile 或原子平面。
+自动归一化不复用完整图像统计任务。`analysis/mod.rs` 使用独立 `displayRangeRevision` 顺序扫描当前整帧经预览偏置后的 L0 All DN，只累积一个精确 Histogram 和有效/缺失计数，返回 Min/Max/P1/P99；前端优先采用 `P1 < P99`，否则回退到 `Min < Max`，平坦或全缺失帧不修改现有窗口。结果作为所有显示模式共用的窗口；切换模式不会取消任务，换帧、修改描述符或关闭文件会协作取消旧任务，完成结果还必须匹配 generation、revision 与 frame。该扫描不读取 ROI、处理后 DN，也不生成语义通道、Profile 或原子平面。
+
+## 显示白平衡
+
+白平衡独立于 ProcessingSettings，R/B 由主应用保存为会话状态，G 固定为 1；文件、帧、位深和 CFA 等变化不恢复默认。它只在 Demosaic/RGB 通道的最终呈现中应用，输入通道比例统一除以 max(R,1,B) 留出亮度空间，保留在抓拍快照而不进入 TileRequest 或 DN 缓存键；像素检查、统计、Remosaic/Demosaic 算法和数据导出不接收显示增益。抓拍复用同一 DN 瓦片结果，在前端执行与屏幕一致的最终映射；高倍率 DN 原值保留，只联动文字对比度。
+
+独立 white_balance.rs 从原始 CFA 小块计算有界灰世界估计，复用 CFA/Phase 识别和 ROI 校验。commands.rs 为其维护 white_balance_revision，任务复制快照后释放会话锁，再到后台运行；前后端同时复核 generation/revision/frame，前端另校验黑点。取消只废弃旧任务，不清空已应用增益。完整约束见[显示白平衡](DISPLAY_WHITE_BALANCE.md)。
 
 ## 图像统计边界
 
@@ -145,12 +154,12 @@ RawDocument
 ## 缓存与数据传递
 
 - Rust 使用只读内存映射按需访问 RAW，不复制完整文件。
-- Rust 预览缓存保存最近 128 个 RGBA 瓦片。
-- 前端纹理缓存按设置提供约 32/64/128 MiB 三档，并按最近使用顺序淘汰。
+- Rust 预览内容缓存按字节维护最近使用顺序，总载荷上限为 32 MiB；可容纳最多 64 个彩色 Demosaic 瓦片或 128 个其余模式瓦片。
+- 前端纹理缓存按设置提供 32/64/128 MiB 基础总字节预算，彩色 Demosaic 按实际可见集高水位自适应保留、上限为基础预算两倍；优先淘汰最近最少使用的非可见瓦片；当前可见集超额时受到保护，离开视口后回收，具体边界见 [RENDERING.md](RENDERING.md)。
 - 每次最多并发 8 个前端瓦片请求。
-- RGBA 瓦片和像素检查结果通过二进制 IPC 返回，避免大型 JSON 数组开销。
+- DN16 瓦片和像素检查结果通过二进制 IPC 返回，避免大型 JSON 数组开销。
 - R/G/B 通道瓦片保持后端生成的灰度重建强度；通道颜色由 WebGL 最终合成阶段施加，因此切换偏好不使后端缓存或前端纹理失效。
-- 文件内缺失的预览像素以 alpha 254 标记，图像边界外仍使用 alpha 0；WebGL 将标记替换为深色棋盘、浅色棋盘或自定义纯色。外观切换只重绘现有纹理，不重新解码瓦片。
+- 文件内缺失的预览像素以独立 u16 status 254 标记，图像边界外使用 status 0；WebGL 将标记替换为深色棋盘、浅色棋盘或自定义纯色。外观切换只重绘现有纹理，不重新解码瓦片。
 - WebGL 上下文丢失时前端阻止默认终止行为，废弃失效纹理和待处理请求；上下文恢复后重新编译 shader、链接 program、建立顶点缓冲与 uniform，并按当前文档状态重新请求可见瓦片。
 
 ## 故障边界
@@ -163,3 +172,9 @@ RawDocument
 - 不允许覆盖当前打开的源文件。
 - 先写同目录临时文件，再以可恢复方式替换目标，避免失败时留下半成品。
 - 导出窗口显示逐行进度并可取消；取消和写入失败均不提交临时输出。
+
+## 预览整体偏置隔离
+
+`previewOffset` 是独立的会话参数，不进入 `RawDescriptor`、数据导出的 `ProcessingSettings` 或永久偏好。源 `read_pixel` 和统计请求保持原契约；预览读取经 `PreviewOffset` 执行有符号加法/限幅，先于 Remosaic、Demosaic 和 LOD。数据导出重建显式使用零偏置，三类导出均不引入 EV/WB/偏置，填充值也不受影响。
+
+瓦片和像素检查的处理 RGB 携带偏置快照；原始 DN 字段保留源值，Remosaic DN 反映当前预览处理。白平衡和预览范围请求/结果回传偏置，并与独立 revision 共同隔离旧任务。修改偏置清理 GPU/检查缓存并取消旧估计和抓拍，不使源统计、ROI、帧或文件列表失效。详细规则见 [PREVIEW_OFFSET.md](PREVIEW_OFFSET.md)。

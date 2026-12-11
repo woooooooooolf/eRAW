@@ -1,4 +1,34 @@
 use super::*;
+
+fn render_tile(
+    data: &[u8],
+    d: &RawDescriptor,
+    l: &RawLayout,
+    request: &TileRequest,
+) -> Result<Vec<u8>, String> {
+    let bytes = render_tile_cancellable(data, d, l, request, || true)?;
+    let rgb = tile_is_rgb(d, request.mode);
+    let stride = if rgb { 8 } else { 4 };
+    let full_scale = ((1u32 << d.bit_depth) - 1) as u16;
+    Ok(bytes
+        .chunks_exact(stride)
+        .flat_map(|pixel| {
+            let word = |offset| u16::from_le_bytes([pixel[offset], pixel[offset + 1]]);
+            let metadata = word(stride - 2);
+            let mut rgba = [0, 0, 0, (metadata & 255) as u8];
+            if rgba[3] == 255 {
+                for channel in 0..3 {
+                    let value = word(if rgb { channel * 2 } else { 0 });
+                    let site = metadata >> 8;
+                    if rgb || site == 0 || site as usize == channel + 1 {
+                        rgba[channel] = normalize(value, 0, full_scale);
+                    }
+                }
+            }
+            rgba
+        })
+        .collect())
+}
 use std::{
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
@@ -257,6 +287,7 @@ fn tile_renderer_marks_missing_source_data() {
     let bytes = vec![128u8; 32];
     let (layout, _) = calculate_layout(&d, bytes.len() as u64);
     let request = TileRequest {
+        preview_offset: 0,
         generation: 1,
         render_revision: 1,
         frame: 0,
@@ -266,10 +297,6 @@ fn tile_renderer_marks_missing_source_data() {
         tile_size: 64,
         mode: DisplayMode::Raw,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
     assert_eq!(&tile[0..4], &[128, 128, 128, 255]);
@@ -289,113 +316,11 @@ fn tile_renderer_marks_missing_source_data() {
     };
     let complete_bytes = vec![128u8; 32 * 32];
     let (smaller_layout, _) = calculate_layout(&smaller, complete_bytes.len() as u64);
-    let smaller_tile =
-        render_tile(&complete_bytes, &smaller, &smaller_layout, &request).unwrap();
+    let smaller_tile = render_tile(&complete_bytes, &smaller, &smaller_layout, &request).unwrap();
     let outside_image = 32 * 4;
     assert_eq!(
         &smaller_tile[outside_image..outside_image + 4],
         &[0, 0, 0, 0]
-    );
-}
-
-#[test]
-fn tile_renderer_maps_explicit_display_window_before_preview_quantization() {
-    let descriptor = RawDescriptor {
-        width: 64,
-        height: 1,
-        bit_depth: 8,
-        packing: Packing::Unpacked8,
-        cfa: CfaPattern::Mono,
-        ..RawDescriptor::default()
-    };
-    let bytes = [0, 128, 255];
-    let (layout, _) = calculate_layout(&descriptor, bytes.len() as u64);
-    let request = TileRequest {
-        generation: 1,
-        render_revision: 1,
-        frame: 0,
-        level: 0,
-        tile_x: 0,
-        tile_y: 0,
-        tile_size: 64,
-        mode: DisplayMode::Raw,
-        processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 64,
-            white_point: 192,
-        },
-    };
-    for mode in [
-        DisplayMode::Raw,
-        DisplayMode::Bayer,
-        DisplayMode::Remosaic,
-        DisplayMode::Demosaic,
-        DisplayMode::Red,
-        DisplayMode::Green,
-        DisplayMode::Blue,
-    ] {
-        let tile = render_tile(
-            &bytes,
-            &descriptor,
-            &layout,
-            &TileRequest {
-                mode,
-                ..request.clone()
-            },
-        )
-        .unwrap();
-        assert_eq!(&tile[0..4], &[0, 0, 0, 255]);
-        assert_eq!(&tile[4..8], &[128, 128, 128, 255]);
-        assert_eq!(&tile[8..12], &[255, 255, 255, 255]);
-    }
-}
-
-#[test]
-fn tile_renderer_rejects_invalid_display_window() {
-    let descriptor = RawDescriptor {
-        width: 64,
-        height: 1,
-        bit_depth: 8,
-        packing: Packing::Unpacked8,
-        cfa: CfaPattern::Mono,
-        ..RawDescriptor::default()
-    };
-    let bytes = [0; 64];
-    let (layout, _) = calculate_layout(&descriptor, bytes.len() as u64);
-    let request = TileRequest {
-        generation: 1,
-        render_revision: 1,
-        frame: 0,
-        level: 0,
-        tile_x: 0,
-        tile_y: 0,
-        tile_size: 64,
-        mode: DisplayMode::Raw,
-        processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 100,
-            white_point: 100,
-        },
-    };
-    assert_eq!(
-        render_tile(&bytes, &descriptor, &layout, &request).unwrap_err(),
-        "display_invalid_window"
-    );
-}
-
-#[test]
-fn all_display_modes_share_the_same_display_window() {
-    let descriptor = RawDescriptor {
-        bit_depth: 10,
-        ..RawDescriptor::default()
-    };
-    let custom = DisplayWindow {
-        black_point: 100,
-        white_point: 900,
-    };
-    assert_eq!(
-        resolve_display_window(&descriptor, &custom).unwrap(),
-        (100, 900)
     );
 }
 
@@ -414,6 +339,7 @@ fn raw_preview_levels_average_the_complete_source_region() {
         .collect::<Vec<_>>();
     let (layout, _) = calculate_layout(&d, bytes.len() as u64);
     let request = TileRequest {
+        preview_offset: 0,
         generation: 1,
         render_revision: 1,
         frame: 0,
@@ -423,10 +349,6 @@ fn raw_preview_levels_average_the_complete_source_region() {
         tile_size: 64,
         mode: DisplayMode::Raw,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
     assert_eq!(&tile[0..4], &[128, 128, 128, 255]);
@@ -457,6 +379,7 @@ fn bayer_preview_levels_preserve_cfa_sites_instead_of_mixing_channels() {
     let (layout, _) = calculate_layout(&d, bytes.len() as u64);
     for level in [1, 2, 3, 4] {
         let request = TileRequest {
+            preview_offset: 0,
             generation: 1,
             render_revision: 1,
             frame: 0,
@@ -466,10 +389,6 @@ fn bayer_preview_levels_preserve_cfa_sites_instead_of_mixing_channels() {
             tile_size: 64,
             mode: DisplayMode::Bayer,
             processing: ProcessingSettings::default(),
-            display_window: DisplayWindow {
-                black_point: 0,
-                white_point: 255,
-            },
         };
         let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
         let pixel = |x: usize, y: usize| {
@@ -532,6 +451,7 @@ fn quad_preview_levels_reduce_same_color_blocks_to_a_bayer_mosaic() {
                 &d,
                 &layout,
                 &TileRequest {
+                    preview_offset: 0,
                     generation: 1,
                     render_revision: 1,
                     frame: 0,
@@ -541,10 +461,6 @@ fn quad_preview_levels_reduce_same_color_blocks_to_a_bayer_mosaic() {
                     tile_size: 64,
                     mode,
                     processing: ProcessingSettings::default(),
-                    display_window: DisplayWindow {
-                        black_point: 0,
-                        white_point: 255,
-                    },
                 },
             )
             .unwrap();
@@ -589,6 +505,7 @@ fn remosaic_preview_levels_keep_the_processed_bayer_mosaic() {
             &d,
             &layout,
             &TileRequest {
+                preview_offset: 0,
                 generation: 1,
                 render_revision: 1,
                 frame: 0,
@@ -598,10 +515,6 @@ fn remosaic_preview_levels_keep_the_processed_bayer_mosaic() {
                 tile_size: 64,
                 mode: DisplayMode::Remosaic,
                 processing: ProcessingSettings::default(),
-                display_window: DisplayWindow {
-                    black_point: 0,
-                    white_point: 255,
-                },
             },
         )
         .unwrap();
@@ -674,6 +587,7 @@ fn structural_lod_keeps_cfa_phase_continuous_across_tile_boundaries() {
             &d,
             &layout,
             &TileRequest {
+                preview_offset: 0,
                 generation: 1,
                 render_revision: 1,
                 frame: 0,
@@ -683,10 +597,6 @@ fn structural_lod_keeps_cfa_phase_continuous_across_tile_boundaries() {
                 tile_size: 64,
                 mode: DisplayMode::Bayer,
                 processing: ProcessingSettings::default(),
-                display_window: DisplayWindow {
-                    black_point: 0,
-                    white_point: 255,
-                },
             },
         )
         .unwrap()
@@ -733,6 +643,7 @@ fn adjacent_mipi14_quad_tiles_keep_boundary_rows_exact() {
                 &descriptor,
                 &layout,
                 &TileRequest {
+                    preview_offset: 0,
                     generation: 1,
                     render_revision: 1,
                     frame: 0,
@@ -742,10 +653,6 @@ fn adjacent_mipi14_quad_tiles_keep_boundary_rows_exact() {
                     tile_size: 256,
                     mode,
                     processing: ProcessingSettings::default(),
-                    display_window: DisplayWindow {
-                        black_point: 0,
-                        white_point: 0x3fff,
-                    },
                 },
             )
             .unwrap()
@@ -762,6 +669,7 @@ fn adjacent_mipi14_quad_tiles_keep_boundary_rows_exact() {
                     (x, source_y),
                     mode,
                     ProcessingSettings::default(),
+                    PreviewOffset::default(),
                 )
                 .unwrap();
                 let index = ((local_y * 256 + x) * 4) as usize;
@@ -795,6 +703,7 @@ fn coarse_demosaic_uses_cfa_channel_means_and_explicit_missing_channel_fallbacks
     ];
     let l = calculate_layout(&d, data.len() as u64).0;
     let request = TileRequest {
+        preview_offset: 0,
         generation: 1,
         render_revision: 1,
         frame: 0,
@@ -804,10 +713,6 @@ fn coarse_demosaic_uses_cfa_channel_means_and_explicit_missing_channel_fallbacks
         tile_size: 64,
         mode: DisplayMode::Demosaic,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let fine = render_tile(&data, &d, &l, &request).unwrap();
     assert_eq!(
@@ -819,6 +724,7 @@ fn coarse_demosaic_uses_cfa_channel_means_and_explicit_missing_channel_fallbacks
         &d,
         &l,
         &TileRequest {
+            preview_offset: 0,
             level: 1,
             ..request.clone()
         },
@@ -837,6 +743,7 @@ fn coarse_demosaic_uses_cfa_channel_means_and_explicit_missing_channel_fallbacks
         &edge,
         &l,
         &TileRequest {
+            preview_offset: 0,
             level: 1,
             ..request.clone()
         },
@@ -848,6 +755,7 @@ fn coarse_demosaic_uses_cfa_channel_means_and_explicit_missing_channel_fallbacks
         &edge,
         &l,
         &TileRequest {
+            preview_offset: 0,
             level: 1,
             mode: DisplayMode::Green,
             ..request
@@ -886,6 +794,7 @@ fn demosaic_preview_keeps_flat_color_stable_between_levels() {
             &d,
             &layout,
             &TileRequest {
+                preview_offset: 0,
                 generation: 1,
                 render_revision: 1,
                 frame: 0,
@@ -895,10 +804,6 @@ fn demosaic_preview_keeps_flat_color_stable_between_levels() {
                 tile_size: 64,
                 mode: DisplayMode::Demosaic,
                 processing: ProcessingSettings::default(),
-                display_window: DisplayWindow {
-                    black_point: 0,
-                    white_point: 255,
-                },
             },
         )
         .unwrap()
@@ -921,6 +826,7 @@ fn tile_rendering_can_be_cancelled_between_output_rows() {
     let bytes = vec![128; 64 * 64];
     let (layout, _) = calculate_layout(&d, bytes.len() as u64);
     let request = TileRequest {
+        preview_offset: 0,
         generation: 1,
         render_revision: 1,
         frame: 0,
@@ -930,10 +836,6 @@ fn tile_rendering_can_be_cancelled_between_output_rows() {
         tile_size: 64,
         mode: DisplayMode::Raw,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 255,
-        },
     };
     let result = render_tile_cancellable(&bytes, &d, &layout, &request, || false);
     assert_eq!(result.unwrap_err(), "stale_generation");
@@ -967,6 +869,7 @@ fn demosaic_renderer_tolerates_partial_last_frame() {
             .any(|warning| warning.code == "partial_last_frame")
     );
     let request = TileRequest {
+        preview_offset: 0,
         generation: 1,
         render_revision: 1,
         frame: 1,
@@ -976,10 +879,6 @@ fn demosaic_renderer_tolerates_partial_last_frame() {
         tile_size: 64,
         mode: DisplayMode::Demosaic,
         processing: ProcessingSettings::default(),
-        display_window: DisplayWindow {
-            black_point: 0,
-            white_point: 1023,
-        },
     };
     let tile = render_tile(&bytes, &d, &layout, &request).unwrap();
     assert_eq!(tile.len(), 64 * 64 * 4);
@@ -1110,6 +1009,7 @@ fn quad_reorder_is_a_reversible_four_by_four_permutation() {
                     RemosaicOptions {
                         same_color_reconstruction: false,
                     },
+                    PreviewOffset::default(),
                 ),
                 Some(expected[y as usize][x as usize]),
             );
@@ -1286,6 +1186,7 @@ fn same_site_reconstruction_preserves_flat_quad_channels() {
                     RemosaicOptions {
                         same_color_reconstruction: true,
                     },
+                    PreviewOffset::default(),
                 ),
                 Some(expected),
             );
@@ -1647,6 +1548,7 @@ fn quad_demosaic_original_inspection_reads_source_dn_without_changing_rgb() {
                         let data: Vec<u8> = (0..length).collect();
                         let layout = calculate_layout(&d, data.len() as u64).0;
                         let request = PixelInspectionRequest {
+                            preview_offset: 0,
                             generation: 1,
                             frame: 0,
                             x: 0,
@@ -1683,6 +1585,7 @@ fn quad_demosaic_original_inspection_reads_source_dn_without_changing_rgb() {
                                 &d,
                                 &layout,
                                 &PixelInspectionRequest {
+                                    preview_offset: 0,
                                     mode: DisplayMode::Remosaic,
                                     ..request
                                 },
@@ -1714,6 +1617,7 @@ fn pixel_inspection_returns_raw_and_demosaic_components() {
         .collect();
     let (layout, _) = calculate_layout(&d, bytes.len() as u64);
     let request = PixelInspectionRequest {
+        preview_offset: 0,
         generation: 1,
         frame: 0,
         x: 0,
@@ -1741,6 +1645,7 @@ fn pixel_inspection_limits_requested_area() {
     };
     let layout = calculate_layout(&d, 0).0;
     let request = PixelInspectionRequest {
+        preview_offset: 0,
         generation: 1,
         frame: 0,
         x: 0,
@@ -1752,4 +1657,493 @@ fn pixel_inspection_limits_requested_area() {
     };
     let error = inspect_pixels(&[], &d, &layout, &request).unwrap_err();
     assert!(error.contains("区域过大"));
+}
+
+#[test]
+fn preview_transport_preserves_every_u16_dn_including_zero_and_full_scale() {
+    let d = RawDescriptor {
+        width: 256,
+        height: 256,
+        bit_depth: 16,
+        packing: Packing::Unpacked16,
+        cfa: CfaPattern::Mono,
+        ..RawDescriptor::default()
+    };
+    let bytes: Vec<_> = (0..=u16::MAX).flat_map(u16::to_le_bytes).collect();
+    let (layout, _) = calculate_layout(&d, bytes.len() as u64);
+    for mode in [
+        DisplayMode::Raw,
+        DisplayMode::Bayer,
+        DisplayMode::Remosaic,
+        DisplayMode::Demosaic,
+        DisplayMode::Red,
+        DisplayMode::Green,
+        DisplayMode::Blue,
+    ] {
+        let tile = render_tile_cancellable(
+            &bytes,
+            &d,
+            &layout,
+            &TileRequest {
+                preview_offset: 0,
+                generation: 1,
+                render_revision: 1,
+                frame: 0,
+                level: 0,
+                tile_x: 0,
+                tile_y: 0,
+                tile_size: 256,
+                mode,
+                processing: ProcessingSettings::default(),
+            },
+            || true,
+        )
+        .unwrap();
+        assert_eq!(tile.len(), 256 * 256 * 4);
+        for (value, pixel) in tile.chunks_exact(4).enumerate() {
+            assert_eq!(
+                u16::from_le_bytes([pixel[0], pixel[1]]),
+                value as u16,
+                "{mode:?}"
+            );
+            assert_eq!(u16::from_le_bytes([pixel[2], pixel[3]]), 255);
+        }
+    }
+}
+
+#[test]
+fn preview_transport_retains_reconstructed_dn_at_l0_and_lod() {
+    for cfa in [
+        CfaPattern::Rggb,
+        CfaPattern::Bggr,
+        CfaPattern::Gbrg,
+        CfaPattern::Grbg,
+        CfaPattern::Qrggb,
+        CfaPattern::Qbggr,
+        CfaPattern::Qgbrg,
+        CfaPattern::Qgrbg,
+    ] {
+        let d = RawDescriptor {
+            width: 32,
+            height: 32,
+            bit_depth: 16,
+            packing: Packing::Unpacked16,
+            cfa,
+            ..RawDescriptor::default()
+        };
+        let mut data = Vec::new();
+        for y in 0..32 {
+            for x in 0..32 {
+                let value: u16 = match cfa_channel(&d, x, y) {
+                    CfaChannel::Red => 1,
+                    CfaChannel::Green => 65534,
+                    CfaChannel::Blue => 65535,
+                    _ => unreachable!(),
+                };
+                data.extend_from_slice(&value.to_le_bytes());
+            }
+        }
+        let (layout, _) = calculate_layout(&d, data.len() as u64);
+        for level in [0, 1, 2] {
+            for (mode, expected) in [
+                (DisplayMode::Demosaic, [1u16, 65534, 65535]),
+                (DisplayMode::Red, [1; 3]),
+                (DisplayMode::Green, [65534; 3]),
+                (DisplayMode::Blue, [65535; 3]),
+            ] {
+                let rgb = tile_is_rgb(&d, mode);
+                let stride = if rgb { 8 } else { 4 };
+                let tile = render_tile_cancellable(
+                    &data,
+                    &d,
+                    &layout,
+                    &TileRequest {
+                        preview_offset: 0,
+                        generation: 1,
+                        render_revision: 1,
+                        frame: 0,
+                        level,
+                        tile_x: 0,
+                        tile_y: 0,
+                        tile_size: 64,
+                        mode,
+                        processing: ProcessingSettings::default(),
+                    },
+                    || true,
+                )
+                .unwrap();
+                assert_eq!(tile.len(), 64 * 64 * stride);
+                let index = (2 * 64 + 2) * stride;
+                for (channel, expected) in expected.into_iter().enumerate() {
+                    let i = index + if rgb { channel * 2 } else { 0 };
+                    assert_eq!(
+                        u16::from_le_bytes([tile[i], tile[i + 1]]),
+                        expected,
+                        "{cfa:?} {mode:?} L{level}"
+                    );
+                }
+                assert_eq!(tile[index + stride - 2], 255);
+                // Edge padding remains distinct from valid full-scale DN.
+                assert_eq!(&tile[tile.len() - stride..], vec![0u8; stride]);
+            }
+        }
+    }
+}
+
+#[test]
+fn preview_offset_is_signed_bounded_and_zero_is_exact() {
+    assert!(PreviewOffset::new(-65536, 16).is_err());
+    assert!(PreviewOffset::new(65536, 16).is_err());
+    for depth in [8, 10, 12, 14, 16] {
+        let full_scale = ((1u32 << depth) - 1) as u16;
+        let zero = PreviewOffset::new(0, depth).unwrap();
+        let plus = PreviewOffset::new(64, depth).unwrap();
+        let minus = PreviewOffset::new(-64, depth).unwrap();
+        for value in 0..=full_scale {
+            assert_eq!(zero.apply(value), value);
+            assert_eq!(
+                plus.apply(value),
+                u32::from(value)
+                    .saturating_add(64)
+                    .min(u32::from(full_scale)) as u16
+            );
+            assert_eq!(minus.apply(value), value.saturating_sub(64));
+        }
+    }
+}
+
+#[test]
+fn preview_offset_preserves_missing_and_outside_status_and_cfa_zero_components() {
+    let d = RawDescriptor {
+        width: 32,
+        height: 1,
+        bit_depth: 8,
+        packing: Packing::Unpacked8,
+        cfa: CfaPattern::Rggb,
+        ..RawDescriptor::default()
+    };
+    let bytes = [0u8];
+    let (layout, _) = calculate_layout(&d, bytes.len() as u64);
+    let request = TileRequest {
+        generation: 1,
+        render_revision: 1,
+        frame: 0,
+        level: 0,
+        tile_x: 0,
+        tile_y: 0,
+        tile_size: 64,
+        mode: DisplayMode::Bayer,
+        processing: ProcessingSettings::default(),
+        preview_offset: 32,
+    };
+    let tile = render_tile_cancellable(&bytes, &d, &layout, &request, || true).unwrap();
+    assert_eq!(&tile[0..4], &[32, 0, 255, 1]); // R site, only its DN is shifted.
+    assert_eq!(&tile[4..8], &[0, 0, 254, 0]); // unreadable source remains missing
+    assert_eq!(&tile[32 * 4..33 * 4], &[0, 0, 0, 0]); // outside
+    let sample = sampled_rgb_l0(
+        &bytes,
+        &d,
+        &layout,
+        0,
+        (0, 0),
+        DisplayMode::Bayer,
+        ProcessingSettings::default(),
+        PreviewOffset::new(32, 8).unwrap(),
+    )
+    .unwrap();
+    assert_eq!(sample, [32, 0, 0]);
+    assert_eq!(read_pixel(&bytes, &d, &layout, 0, 0, 0), Some(0));
+}
+
+#[test]
+fn preview_offset_clamps_each_source_sample_before_interpolation_and_lod() {
+    let mono = RawDescriptor {
+        width: 2,
+        height: 1,
+        bit_depth: 8,
+        packing: Packing::Unpacked8,
+        cfa: CfaPattern::Mono,
+        ..RawDescriptor::default()
+    };
+    let (layout, _) = calculate_layout(&mono, 2);
+    let request = TileRequest {
+        generation: 1,
+        render_revision: 1,
+        frame: 0,
+        level: 1,
+        tile_x: 0,
+        tile_y: 0,
+        tile_size: 64,
+        mode: DisplayMode::Raw,
+        processing: ProcessingSettings::default(),
+        preview_offset: -10,
+    };
+    let tile = render_tile_cancellable(&[0, 20], &mono, &layout, &request, || true).unwrap();
+    assert_eq!(u16::from_le_bytes([tile[0], tile[1]]), 5); // not average(0,20)-10 = 0
+    let bayer = RawDescriptor {
+        width: 4,
+        height: 4,
+        cfa: CfaPattern::Rggb,
+        ..mono
+    };
+    let bytes: Vec<u8> = (0..4)
+        .flat_map(|y| {
+            (0..4).map(move |x| match (x % 2, y % 2) {
+                (0, 0) => {
+                    if x == 0 {
+                        0
+                    } else {
+                        20
+                    }
+                }
+                (1, 1) => 60,
+                _ => 40,
+            })
+        })
+        .collect();
+    let (layout, _) = calculate_layout(&bayer, bytes.len() as u64);
+    assert_eq!(
+        sampled_rgb_l0(
+            &bytes,
+            &bayer,
+            &layout,
+            0,
+            (1, 1),
+            DisplayMode::Demosaic,
+            ProcessingSettings::default(),
+            PreviewOffset::new(-10, 8).unwrap()
+        ),
+        Some([5, 30, 50])
+    );
+}
+
+#[test]
+fn preview_shift_matches_an_independently_shifted_source_for_all_modes_cfa_and_lod() {
+    for cfa in [
+        CfaPattern::Mono,
+        CfaPattern::Rggb,
+        CfaPattern::Bggr,
+        CfaPattern::Gbrg,
+        CfaPattern::Grbg,
+        CfaPattern::Qrggb,
+        CfaPattern::Qbggr,
+        CfaPattern::Qgbrg,
+        CfaPattern::Qgrbg,
+    ] {
+        for phase in [0, 1] {
+            let d = RawDescriptor {
+                width: 16,
+                height: 16,
+                bit_depth: 10,
+                packing: Packing::Unpacked16,
+                cfa,
+                cfa_phase_x: phase,
+                cfa_phase_y: phase,
+                ..RawDescriptor::default()
+            };
+            let values: Vec<u16> = (0..256).map(|i| ((i * 73) % 1024) as u16).collect();
+            let bytes: Vec<_> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+            let (layout, _) = calculate_layout(&d, bytes.len() as u64);
+            for amount in [-32, 47] {
+                let shifted: Vec<_> = values
+                    .iter()
+                    .flat_map(|v| {
+                        (i32::from(*v) + amount).clamp(0, 1023).to_le_bytes()[..2].to_vec()
+                    })
+                    .collect();
+                for reconstruct in [false, true] {
+                    for mode in [
+                        DisplayMode::Raw,
+                        DisplayMode::Bayer,
+                        DisplayMode::Remosaic,
+                        DisplayMode::Demosaic,
+                        DisplayMode::Red,
+                        DisplayMode::Green,
+                        DisplayMode::Blue,
+                    ] {
+                        for level in [0, 1, 2] {
+                            let processing = ProcessingSettings {
+                                remosaic: RemosaicOptions {
+                                    same_color_reconstruction: reconstruct,
+                                },
+                                ..ProcessingSettings::default()
+                            };
+                            let request = TileRequest {
+                                generation: 1,
+                                render_revision: 1,
+                                frame: 0,
+                                level,
+                                tile_x: 0,
+                                tile_y: 0,
+                                tile_size: 64,
+                                mode,
+                                processing,
+                                preview_offset: amount,
+                            };
+                            let actual =
+                                render_tile_cancellable(&bytes, &d, &layout, &request, || true)
+                                    .unwrap();
+                            let expected = render_tile_cancellable(
+                                &shifted,
+                                &d,
+                                &layout,
+                                &TileRequest {
+                                    preview_offset: 0,
+                                    ..request
+                                },
+                                || true,
+                            )
+                            .unwrap();
+                            assert_eq!(
+                                actual, expected,
+                                "{cfa:?} phase={phase} offset={amount} {mode:?} L{level} reconstruct={reconstruct}"
+                            );
+                        }
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn preview_offset_cannot_enter_source_inspection_statistics_or_data_exports() {
+    use crate::analysis::{AnalysisRequest, analyze_image};
+    let d = RawDescriptor {
+        width: 8,
+        height: 8,
+        bit_depth: 10,
+        packing: Packing::Unpacked16,
+        cfa: CfaPattern::Qrggb,
+        ..RawDescriptor::default()
+    };
+    let values: Vec<u16> = (0..64).map(|i| (i * 11 + 100) as u16).collect();
+    let bytes: Vec<_> = values.iter().flat_map(|v| v.to_le_bytes()).collect();
+    let (layout, _) = calculate_layout(&d, bytes.len() as u64);
+    let analysis = AnalysisRequest {
+        generation: 1,
+        analysis_revision: 1,
+        frame: 0,
+        roi: None,
+    };
+    let original_statistics =
+        serde_json::to_value(analyze_image(&bytes, &d, &layout, &analysis, || true).unwrap())
+            .unwrap();
+    let mut baseline_outputs = Vec::new();
+    for target in [
+        ExportTarget::OriginalCfa,
+        ExportTarget::Remosaic,
+        ExportTarget::Demosaic,
+    ] {
+        let output = test_output_path("preview-offset-boundary");
+        let request = test_export_request(&d, &output, target);
+        export_raw(&bytes, &d, &layout, &request).unwrap();
+        baseline_outputs.push((request, fs::read(&output).unwrap()));
+    }
+    let mut inspection = PixelInspectionRequest {
+        generation: 1,
+        frame: 0,
+        x: 2,
+        y: 2,
+        width: 1,
+        height: 1,
+        mode: DisplayMode::Demosaic,
+        processing: ProcessingSettings::default(),
+        preview_offset: 0,
+    };
+    let neutral = inspect_pixels(&bytes, &d, &layout, &inspection).unwrap();
+    for offset in [-200, 333] {
+        inspection.preview_offset = offset;
+        let inspected = inspect_pixels(&bytes, &d, &layout, &inspection).unwrap();
+        assert_eq!(&inspected[2..4], &neutral[2..4], "Demosaic original DN");
+        assert_ne!(
+            &inspected[4..10],
+            &neutral[4..10],
+            "preview RGB must actually change"
+        );
+        let preview = TileRequest {
+            generation: 1,
+            render_revision: 1,
+            frame: 0,
+            level: 1,
+            tile_x: 0,
+            tile_y: 0,
+            tile_size: 64,
+            mode: DisplayMode::Demosaic,
+            processing: ProcessingSettings::default(),
+            preview_offset: offset,
+        };
+        render_tile_cancellable(&bytes, &d, &layout, &preview, || true).unwrap();
+        assert_eq!(
+            serde_json::to_value(analyze_image(&bytes, &d, &layout, &analysis, || true).unwrap())
+                .unwrap(),
+            original_statistics
+        );
+        assert_eq!(read_pixel(&bytes, &d, &layout, 0, 2, 2), Some(values[18]));
+        for (request, expected) in &baseline_outputs {
+            export_raw(&bytes, &d, &layout, request).unwrap();
+            assert_eq!(
+                &fs::read(&request.path).unwrap(),
+                expected,
+                "{:?}",
+                request.target
+            );
+        }
+    }
+    for (request, _) in baseline_outputs {
+        fs::remove_file(request.path).unwrap();
+    }
+}
+
+#[test]
+fn preview_offset_follows_unpacking_endianness_and_bit_alignment() {
+    for (packing, depth) in [
+        (Packing::Unpacked8, 8),
+        (Packing::Unpacked16, 12),
+        (Packing::MipiRaw10, 10),
+        (Packing::MipiRaw12, 12),
+        (Packing::MipiRaw14, 14),
+    ] {
+        for endian in [Endianness::Little, Endianness::Big] {
+            for alignment in [BitAlignment::Lsb, BitAlignment::Msb] {
+                let d = RawDescriptor {
+                    width: 8,
+                    height: 1,
+                    bit_depth: depth,
+                    packing,
+                    endianness: endian,
+                    bit_alignment: alignment,
+                    cfa: CfaPattern::Mono,
+                    ..RawDescriptor::default()
+                };
+                let full = ((1u32 << depth) - 1) as u16;
+                let values = [0, 1, 63, 64, 100, full - 64, full - 1, full];
+                let bytes = encode_row(&values, packing, depth, endian, alignment).unwrap();
+                let (layout, _) = calculate_layout(&d, bytes.len() as u64);
+                for amount in [-64, 64] {
+                    let request = TileRequest {
+                        generation: 1,
+                        render_revision: 1,
+                        frame: 0,
+                        level: 0,
+                        tile_x: 0,
+                        tile_y: 0,
+                        tile_size: 64,
+                        mode: DisplayMode::Raw,
+                        processing: ProcessingSettings::default(),
+                        preview_offset: amount,
+                    };
+                    let tile =
+                        render_tile_cancellable(&bytes, &d, &layout, &request, || true).unwrap();
+                    for (i, value) in values.into_iter().enumerate() {
+                        assert_eq!(
+                            u16::from_le_bytes([tile[i * 4], tile[i * 4 + 1]]),
+                            (i32::from(value) + amount).clamp(0, i32::from(full)) as u16
+                        );
+                        assert_eq!(read_pixel(&bytes, &d, &layout, 0, i as u32, 0), Some(value));
+                    }
+                }
+            }
+        }
+    }
 }

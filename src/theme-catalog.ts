@@ -8,6 +8,9 @@ export const THEMES = [
   { id: "dark-contrast", name: "高对比黑", tone: "深色", background: "#000000", surface: "#101010", accent: "#00e5ff" },
   { id: "dark-flat", name: "石墨扁平", tone: "深色", background: "#17191d", surface: "#24272d", accent: "#5aa7ff" },
   { id: "light-flat", name: "雾白扁平", tone: "浅色", background: "#e7e9ed", surface: "#f7f8fa", accent: "#4e6fd0" },
+  { id: "light-vista-aero", name: "Windows Vista Aero 明亮", tone: "浅色", background: "#dce7ef", surface: "#eef2f5", accent: "#17679c" },
+  { id: "dark-vista-aero", name: "Windows Vista Aero 暗黑", tone: "深色", background: "#111820", surface: "#252c36", accent: "#80cfff" },
+  { id: "light-xp-luna", name: "Windows XP Luna", tone: "浅色", background: "#ece9d8", surface: "#e9e7da", accent: "#0054e3" },
 ] as const satisfies ReadonlyArray<{
   id: string;
   name: string;
@@ -28,7 +31,10 @@ export type ThemeMessageKey =
   | "theme.lightSand"
   | "theme.darkContrast"
   | "theme.darkFlat"
-  | "theme.lightFlat";
+  | "theme.lightFlat"
+  | "theme.vistaAeroLight"
+  | "theme.vistaAeroDark"
+  | "theme.xpLuna";
 
 const THEME_MESSAGE_KEYS: Record<AppTheme, ThemeMessageKey> = {
   "dark-ocean": "theme.darkOcean",
@@ -40,6 +46,9 @@ const THEME_MESSAGE_KEYS: Record<AppTheme, ThemeMessageKey> = {
   "dark-contrast": "theme.darkContrast",
   "dark-flat": "theme.darkFlat",
   "light-flat": "theme.lightFlat",
+  "light-vista-aero": "theme.vistaAeroLight",
+  "dark-vista-aero": "theme.vistaAeroDark",
+  "light-xp-luna": "theme.xpLuna",
 };
 
 export function isAppTheme(value: unknown): value is AppTheme {

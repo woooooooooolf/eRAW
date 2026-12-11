@@ -6,6 +6,7 @@ import {
   type ChannelRenderingMode,
 } from "./channel-rendering";
 import { normalizeDisplayExposure } from "./display-adjustment";
+import { displayMapping, displayTileIsRgb, displayTileWords } from "./display-pipeline";
 import {
   drawViewportBackground,
   renderPreviewCanvas,
@@ -28,6 +29,7 @@ import {
   type DemosaicPixelValueMode,
   type DisplayMode,
   type DisplayWindow,
+  type DisplayWhiteBalance,
   type DocumentInfo,
   type ProcessingSettings,
   type TileRequest,
@@ -49,9 +51,11 @@ const KEEP_VISIBLE = 24;
 const MAX_ZOOM = 64;
 
 interface DisplaySettings {
+  previewOffset: number;
   mode: DisplayMode;
   processing: ProcessingSettings;
   displayWindow: DisplayWindow;
+  whiteBalance: DisplayWhiteBalance;
 }
 
 interface TextureEntry {
@@ -60,6 +64,7 @@ interface TextureEntry {
   tileX: number;
   tileY: number;
   lastUsed: number;
+  bytes: number;
 }
 
 interface LodPlan {
@@ -89,7 +94,9 @@ export interface ViewportCallbacks {
   onSampleChange(sample: ImagePoint | null): void;
   onPointerPixelChange(sample: ImagePoint | null): void;
   onRenderStats(levelLabel: string, loaded: number, pending: number, timing: TileTimingStats): void;
+  onSelectionStart?(): void;
   onSelectionChange(selection: ImageRect | null): void;
+  onWhiteBalancePick(point: ImagePoint | null): void;
   onError(error: unknown, messageKey: MessageKey, scope: ViewportDiagnosticScope): void;
   onDiagnosticClear(scope: ViewportDiagnosticScope): void;
 }
@@ -113,11 +120,15 @@ void main() {
 
 const fragmentShaderSource = `#version 300 es
 precision highp float;
-uniform sampler2D u_texture;
+precision highp int;
+uniform highp usampler2D u_texture;
+uniform bool u_rgb_tile;
+uniform uvec2 u_display_window;
+uniform vec3 u_display_gain;
+uniform bool u_neutral_mapping;
 uniform vec4 u_rect;
 uniform float u_opacity;
 uniform vec3 u_channel_tint;
-uniform float u_display_exposure;
 uniform int u_missing_pattern;
 uniform vec3 u_missing_color;
 in vec2 v_image_point;
@@ -126,8 +137,11 @@ void main() {
   ivec2 texture_size = textureSize(u_texture, 0);
   vec2 local = (v_image_point - u_rect.xy) / u_rect.zw;
   ivec2 texel = clamp(ivec2(floor(local * vec2(texture_size))), ivec2(0), texture_size - 1);
-  vec4 color = texelFetch(u_texture, texel, 0);
-  bool missing = abs(color.a - 254.0 / 255.0) < 0.25 / 255.0;
+  uvec4 packed = texelFetch(u_texture, texel, 0);
+  uint metadata = u_rgb_tile ? packed.a : packed.g;
+  uint status = metadata & 255u;
+  if (status == 0u) { outColor = vec4(0); return; }
+  bool missing = status == 254u;
   if (missing) {
     vec2 texel_span = u_rect.zw / vec2(texture_size);
     ivec2 image_texel = ivec2(floor(v_image_point / texel_span));
@@ -145,10 +159,25 @@ void main() {
     outColor = vec4(missing_color, u_opacity);
     return;
   }
-  float spread = max(max(abs(color.r - color.g), abs(color.g - color.b)), abs(color.r - color.b));
-  vec3 tinted = mix(color.rgb * u_channel_tint, color.rgb, step(0.5 / 255.0, spread));
-  vec3 exposed = clamp(tinted * exp2(u_display_exposure), 0.0, 1.0);
-  outColor = vec4(exposed, color.a * u_opacity);
+  uvec3 dn = u_rgb_tile ? packed.rgb : uvec3(packed.r);
+  uvec3 signal = max(dn, uvec3(u_display_window.x)) - uvec3(u_display_window.x);
+  vec3 displayed;
+  if (u_neutral_mapping) {
+    // Preserve the old integer rounding exactly at neutral WB and EV.
+    uvec3 numerator = min(signal, uvec3(u_display_window.y)) * 255u + u_display_window.y / 2u;
+    // Float division gives a near quotient; integer corrections retain exact
+    // legacy rounding without expensive per-fragment integer division.
+    uvec3 rounded = uvec3(vec3(numerator) / float(u_display_window.y));
+    rounded -= uvec3(greaterThan(rounded * u_display_window.y, numerator));
+    rounded += uvec3(greaterThanEqual(numerator - rounded * u_display_window.y, uvec3(u_display_window.y)));
+    displayed = vec3(rounded) / 255.0;
+  } else {
+    vec3 mapped = min(vec3(signal) * u_display_gain * (255.0 / float(u_display_window.y)), vec3(255));
+    displayed = floor(mapped + 0.5) / 255.0;
+  }
+  uint site = metadata >> 8;
+  vec3 tint = site == 1u ? vec3(1, 0, 0) : site == 2u ? vec3(0, 1, 0) : site == 3u ? vec3(0, 0, 1) : u_channel_tint;
+  outColor = vec4(displayed * tint, u_opacity);
 }`;
 
 function createShader(gl: WebGL2RenderingContext, type: number, source: string): WebGLShader {
@@ -197,7 +226,10 @@ export class RawViewport {
   private zoomLocation!: WebGLUniformLocation;
   private opacityLocation!: WebGLUniformLocation;
   private channelTintLocation!: WebGLUniformLocation;
-  private displayExposureLocation!: WebGLUniformLocation;
+  private rgbTileLocation!: WebGLUniformLocation;
+  private displayWindowLocation!: WebGLUniformLocation;
+  private displayGainLocation!: WebGLUniformLocation;
+  private neutralMappingLocation!: WebGLUniformLocation;
   private missingPatternLocation!: WebGLUniformLocation;
   private missingColorLocation!: WebGLUniformLocation;
   private readonly horizontalScrollbar: HTMLElement;
@@ -211,11 +243,16 @@ export class RawViewport {
   private document: DocumentInfo | null = null;
   private frame = 0;
   private settings: DisplaySettings = {
+    previewOffset: 0,
     mode: "bayer",
     processing: DEFAULT_PROCESSING_SETTINGS,
     displayWindow: { blackPoint: 0, whitePoint: 1023 },
+    whiteBalance: { red: 1, blue: 1 },
   };
   private textures = new Map<string, TextureEntry>();
+  private textureBytes = 0;
+  private recentVisibleBytes = 0;
+  private visibleTextureKeys = new Set<string>();
   private inFlight = new Map<string, number>();
   private failedTiles = new Set<string>();
   private failureReported = false;
@@ -231,6 +268,9 @@ export class RawViewport {
   private selectionContextMenuAlreadySuppressed = false;
   private suppressContextMenuUntil = 0;
   private interactionMode: "pan" | "select" = "pan";
+  private whiteBalancePicker = false;
+  private whiteBalancePickPointer: { id: number; start: ImagePoint; dragged: boolean } | null = null;
+  private whiteBalancePickSuppressedUntil = 0;
   private dragX = 0;
   private dragY = 0;
   private dragCameraX = 0;
@@ -311,7 +351,10 @@ export class RawViewport {
     this.zoomLocation = this.requireUniform(this.program, "u_zoom");
     this.opacityLocation = this.requireUniform(this.program, "u_opacity");
     this.channelTintLocation = this.requireUniform(this.program, "u_channel_tint");
-    this.displayExposureLocation = this.requireUniform(this.program, "u_display_exposure");
+    this.rgbTileLocation = this.requireUniform(this.program, "u_rgb_tile");
+    this.displayWindowLocation = this.requireUniform(this.program, "u_display_window");
+    this.displayGainLocation = this.requireUniform(this.program, "u_display_gain");
+    this.neutralMappingLocation = this.requireUniform(this.program, "u_neutral_mapping");
     this.missingPatternLocation = this.requireUniform(this.program, "u_missing_pattern");
     this.missingColorLocation = this.requireUniform(this.program, "u_missing_color");
     const buffer = gl.createBuffer();
@@ -324,7 +367,8 @@ export class RawViewport {
     gl.useProgram(this.program);
     gl.uniform1i(gl.getUniformLocation(this.program, "u_texture"), 0);
     gl.enable(gl.BLEND);
-    gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA);
+    // Keep fully covered image pixels opaque when a second LOD is blended.
+    gl.blendFuncSeparate(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA, gl.ONE, gl.ONE_MINUS_SRC_ALPHA);
   }
 
   private bindEvents(): void {
@@ -340,6 +384,7 @@ export class RawViewport {
       this.updatePointerPosition(null);
     });
     this.canvas.addEventListener("dblclick", () => {
+      if (this.whiteBalancePicker || performance.now() < this.whiteBalancePickSuppressedUntil) return;
       if (Math.abs(this.zoom - this.fitScale) < 0.001) this.actualSize(); else this.fit();
     });
     this.bindScrollbar(this.horizontalScrollbar, this.horizontalThumb, "x");
@@ -371,11 +416,16 @@ export class RawViewport {
     track.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       track.setPointerCapture(event.pointerId);
+      thumb.classList.add("dragging");
       update(event);
     });
     track.addEventListener("pointermove", (event) => {
       if (track.hasPointerCapture(event.pointerId)) update(event);
     });
+    const finish = () => thumb.classList.remove("dragging");
+    track.addEventListener("pointerup", finish);
+    track.addEventListener("pointercancel", finish);
+    track.addEventListener("lostpointercapture", finish);
   }
 
   setDocument(document: DocumentInfo, preserveView = false): void {
@@ -437,16 +487,37 @@ export class RawViewport {
   setDisplay(settings: DisplaySettings): void {
     if (
       settings.mode === this.settings.mode
+      && settings.previewOffset === this.settings.previewOffset
       && settings.displayWindow.blackPoint === this.settings.displayWindow.blackPoint
       && settings.displayWindow.whitePoint === this.settings.displayWindow.whitePoint
+      && settings.whiteBalance.red === this.settings.whiteBalance.red
+      && settings.whiteBalance.blue === this.settings.whiteBalance.blue
       && settings.processing.demosaicAlgorithm === this.settings.processing.demosaicAlgorithm
       && settings.processing.remosaic.sameColorReconstruction
         === this.settings.processing.remosaic.sameColorReconstruction
     ) return;
+    const dataChanged = settings.previewOffset !== this.settings.previewOffset
+      || settings.mode !== this.settings.mode
+      || settings.processing.demosaicAlgorithm !== this.settings.processing.demosaicAlgorithm
+      || settings.processing.remosaic.sameColorReconstruction !== this.settings.processing.remosaic.sameColorReconstruction;
     this.captureSession.invalidate();
     this.settings = settings;
-    this.clearTextures();
+    if (dataChanged) this.clearTextures();
     this.requestDraw();
+  }
+
+  setWhiteBalancePicker(enabled: boolean): void {
+    this.whiteBalancePicker = enabled && Boolean(this.document);
+    if (this.whiteBalancePickPointer) {
+      const id = this.whiteBalancePickPointer.id;
+      if (this.canvas.hasPointerCapture(id)) this.canvas.releasePointerCapture(id);
+      this.whiteBalancePickPointer = null;
+    }
+    this.canvas.classList.toggle("white-balance-picking", this.whiteBalancePicker);
+    if (this.whiteBalancePicker) {
+      this.canvas.tabIndex = -1;
+      this.canvas.focus({ preventScroll: true });
+    }
   }
 
   setPreferences(preferences: { wheelSensitivity: number; maxTextures: number }): void {
@@ -543,11 +614,14 @@ export class RawViewport {
       imageWidth: this.document.descriptor.width,
       imageHeight: this.document.descriptor.height,
       mode: this.settings.mode,
+      previewOffset: this.settings.previewOffset,
+      cfa: this.document.descriptor.cfa,
       processing: {
         ...this.settings.processing,
         remosaic: { ...this.settings.processing.remosaic },
       },
       displayWindow: { ...this.settings.displayWindow },
+      whiteBalance: { ...this.settings.whiteBalance },
       channelRendering: this.channelRendering,
       displayExposure: this.displayExposure,
       missingPixelAppearance: { ...this.missingPixelAppearance },
@@ -668,6 +742,9 @@ export class RawViewport {
     if (this.animationFrame) cancelAnimationFrame(this.animationFrame);
     this.animationFrame = 0;
     this.textures.clear();
+    this.textureBytes = 0;
+    this.recentVisibleBytes = 0;
+    this.visibleTextureKeys.clear();
     this.inFlight.clear();
     this.failedTiles.clear();
     this.failureReported = false;
@@ -875,6 +952,17 @@ export class RawViewport {
   private onPointerDown(event: PointerEvent): void {
     if (!this.document) return;
     const point = this.eventPoint(event);
+    if (this.whiteBalancePicker) {
+      event.preventDefault();
+      if (event.button === 2) {
+        this.suppressContextMenuUntil = performance.now() + 750;
+        this.callbacks.onWhiteBalancePick(null);
+      } else if (event.button === 0) {
+        this.whiteBalancePickPointer = { id: event.pointerId, start: { x: event.clientX, y: event.clientY }, dragged: false };
+        this.canvas.setPointerCapture(event.pointerId);
+      }
+      return;
+    }
     if (this.interactionMode === "select" && event.button === 2) {
       this.selectionBeforeInteraction = this.overlayLayer.selection.rect;
       this.selectionPointerId = event.pointerId;
@@ -897,6 +985,15 @@ export class RawViewport {
 
   private onPointerMove(event: PointerEvent): void {
     if (!this.document) return;
+    if (this.whiteBalancePickPointer?.id === event.pointerId) {
+      const gesture = this.whiteBalancePickPointer;
+      const samples = [event, ...(event.getCoalescedEvents?.() ?? [])];
+      gesture.dragged ||= samples.some((sample) => hasExceededRoiDragThreshold(
+        gesture.start, { x: sample.clientX, y: sample.clientY },
+      ));
+      this.updatePointerPosition(this.updateCrosshair(event));
+      return;
+    }
     if (
       this.selectionPointerId === event.pointerId
       && this.selectionStartClient
@@ -913,6 +1010,7 @@ export class RawViewport {
           this.document.descriptor.height,
         );
         this.canvas.classList.add("selecting");
+        this.callbacks.onSelectionStart?.();
       }
       if (!this.selecting) return;
       this.overlayLayer.updateSelection(
@@ -937,6 +1035,20 @@ export class RawViewport {
   }
 
   private onPointerUp(event: PointerEvent): void {
+    if (this.whiteBalancePickPointer?.id === event.pointerId) {
+      const gesture = this.whiteBalancePickPointer;
+      this.whiteBalancePickPointer = null;
+      if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+      if (this.whiteBalancePicker && !gesture.dragged && !hasExceededRoiDragThreshold(gesture.start, { x: event.clientX, y: event.clientY })) {
+        const point = this.transform.screenToImage(this.eventPoint(event));
+        if (this.document && point.x >= 0 && point.y >= 0
+          && point.x < this.document.descriptor.width && point.y < this.document.descriptor.height) {
+          this.whiteBalancePickSuppressedUntil = performance.now() + 750;
+          this.callbacks.onWhiteBalancePick({ x: Math.floor(point.x), y: Math.floor(point.y) });
+        }
+      }
+      return;
+    }
     if (this.selectionPointerId === event.pointerId) {
       const completedSelection = this.selecting;
       if (completedSelection) {
@@ -959,6 +1071,11 @@ export class RawViewport {
   }
 
   private onPointerCancel(event: PointerEvent): void {
+    if (this.whiteBalancePickPointer?.id === event.pointerId) {
+      if (this.canvas.hasPointerCapture(event.pointerId)) this.canvas.releasePointerCapture(event.pointerId);
+      this.whiteBalancePickPointer = null;
+      return;
+    }
     if (this.selectionPointerId === event.pointerId) {
       this.abortSelectionGesture();
       return;
@@ -1132,7 +1249,9 @@ export class RawViewport {
 
   private tileKey(level: number, x: number, y: number): string {
     if (!this.document) return "";
-    return `${this.document.generation}:${this.frame}:${this.settings.mode}:${this.settings.processing.demosaicAlgorithm}:${this.settings.processing.remosaic.sameColorReconstruction}:${this.settings.displayWindow.blackPoint}:${this.settings.displayWindow.whitePoint}:${level}:${x}:${y}`;
+    return [this.document.generation, this.frame, this.settings.mode,
+      this.settings.processing.demosaicAlgorithm, this.settings.processing.remosaic.sameColorReconstruction,
+      this.settings.previewOffset, level, x, y].join(":");
   }
 
   private visibleTiles(level: number): Array<{ x: number; y: number }> {
@@ -1184,7 +1303,11 @@ export class RawViewport {
     gl.uniform1f(this.zoomLocation, this.zoom);
     const tint = channelTint(this.settings.mode, this.channelRendering);
     gl.uniform3f(this.channelTintLocation, tint[0], tint[1], tint[2]);
-    gl.uniform1f(this.displayExposureLocation, this.displayExposure);
+    const mapping = displayMapping(this.settings.displayWindow, this.displayExposure, this.settings.whiteBalance, this.document.descriptor.cfa, this.settings.mode);
+    gl.uniform1i(this.rgbTileLocation, Number(displayTileIsRgb(this.document.descriptor.cfa, this.settings.mode)));
+    gl.uniform2ui(this.displayWindowLocation, mapping.black, mapping.span);
+    gl.uniform3f(this.displayGainLocation, ...mapping.gains);
+    gl.uniform1i(this.neutralMappingLocation, Number(mapping.neutral));
     gl.uniform1i(
       this.missingPatternLocation,
       missingPixelPatternIndex(this.missingPixelAppearance.pattern),
@@ -1196,20 +1319,24 @@ export class RawViewport {
       missingColor[1],
       missingColor[2],
     );
+    this.visibleTextureKeys = new Set([
+      ...fineVisible.map((tile) => this.tileKey(plan.fineLevel, tile.x, tile.y)),
+      ...coarseVisible.map((tile) => this.tileKey(plan.coarseLevel!, tile.x, tile.y)),
+    ]);
+    if (displayTileIsRgb(this.document.descriptor.cfa, this.settings.mode)) {
+      this.recentVisibleBytes = Math.max(this.recentVisibleBytes, this.visibleTextureKeys.size * TILE_SIZE * TILE_SIZE * 8);
+    }
     const fineLoaded = this.drawLayer(plan.fineLevel, fineVisible, 1);
     const coarseLoaded = plan.coarseLevel === null
       ? 0
       : this.drawLayer(plan.coarseLevel, coarseVisible, plan.blend);
+    this.evictTextures();
     this.updateScrollbars();
     const levelLabel = plan.coarseLevel === null
       ? `L${plan.fineLevel}`
       : `L${plan.fineLevel}↔L${plan.coarseLevel}`;
-    const visibleKeys = new Set([
-      ...fineVisible.map((tile) => this.tileKey(plan.fineLevel, tile.x, tile.y)),
-      ...coarseVisible.map((tile) => this.tileKey(plan.coarseLevel!, tile.x, tile.y)),
-    ]);
     const pending = [...this.inFlight.entries()].filter(
-      ([key, revision]) => revision === this.renderRevision && visibleKeys.has(key),
+      ([key, revision]) => revision === this.renderRevision && this.visibleTextureKeys.has(key),
     ).length;
     this.callbacks.onRenderStats(levelLabel, fineLoaded + coarseLoaded, pending, {
       samples: this.timingSamples,
@@ -1221,9 +1348,12 @@ export class RawViewport {
       document: this.document,
       frame: this.frame,
       displayMode: this.settings.mode,
+      previewOffset: this.settings.previewOffset,
       processing: this.settings.processing,
       displayWindow: this.settings.displayWindow,
+      whiteBalance: this.settings.whiteBalance,
       displayExposure: this.displayExposure,
+      channelRendering: this.channelRendering,
       transform: this.transform,
       width: this.width,
       height: this.height,
@@ -1280,10 +1410,12 @@ export class RawViewport {
       tileSize: TILE_SIZE,
       mode: this.settings.mode,
       processing: this.settings.processing,
-      displayWindow: this.settings.displayWindow,
+      previewOffset: this.settings.previewOffset,
     };
     void renderTile(request).then((bytes) => {
       if (!this.document || revision !== this.renderRevision || key !== this.tileKey(level, tileX, tileY)) return;
+      const rgb = displayTileIsRgb(this.document.descriptor.cfa, this.settings.mode);
+      const words = displayTileWords(bytes, rgb, TILE_SIZE * TILE_SIZE);
       const texture = this.gl.createTexture();
       if (!texture) throw new Error(t("error.textureAllocation"));
       this.gl.bindTexture(this.gl.TEXTURE_2D, texture);
@@ -1292,8 +1424,9 @@ export class RawViewport {
       this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_MAG_FILTER, this.gl.NEAREST);
       this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_S, this.gl.CLAMP_TO_EDGE);
       this.gl.texParameteri(this.gl.TEXTURE_2D, this.gl.TEXTURE_WRAP_T, this.gl.CLAMP_TO_EDGE);
-      this.gl.texImage2D(this.gl.TEXTURE_2D, 0, this.gl.RGBA, TILE_SIZE, TILE_SIZE, 0, this.gl.RGBA, this.gl.UNSIGNED_BYTE, bytes);
-      this.textures.set(key, { texture, level, tileX, tileY, lastUsed: ++this.renderCounter });
+      this.gl.texImage2D(this.gl.TEXTURE_2D, 0, rgb ? this.gl.RGBA16UI : this.gl.RG16UI, TILE_SIZE, TILE_SIZE, 0, rgb ? this.gl.RGBA_INTEGER : this.gl.RG_INTEGER, this.gl.UNSIGNED_SHORT, words);
+      this.textures.set(key, { texture, level, tileX, tileY, lastUsed: ++this.renderCounter, bytes: bytes.byteLength });
+      this.textureBytes += bytes.byteLength;
       this.recordTileTiming(performance.now() - startedAt);
       this.evictTextures();
     }).catch((error: unknown) => {
@@ -1341,11 +1474,20 @@ export class RawViewport {
   }
 
   private evictTextures(): void {
-    if (this.textures.size <= this.maxTextures) return;
-    const entries = [...this.textures.entries()].sort((a, b) => a[1].lastUsed - b[1].lastUsed);
-    for (const [key, entry] of entries.slice(0, this.textures.size - this.maxTextures)) {
+    // Keep the original base budgets. Only a full-color working set can grow
+    // retention on demand (at most 2x the base), avoiding reloads on zoom-back.
+    // The current visible set is always protected, including compact-cache 4K.
+    const base = this.maxTextures * TILE_SIZE * TILE_SIZE * 4;
+    const budget = Math.max(base, Math.min(this.recentVisibleBytes, base * 2));
+    if (this.textureBytes <= budget) return;
+    const entries = [...this.textures.entries()]
+      .filter(([key]) => !this.visibleTextureKeys.has(key))
+      .sort((a, b) => a[1].lastUsed - b[1].lastUsed);
+    for (const [key, entry] of entries) {
+      if (this.textureBytes <= budget) break;
       this.gl.deleteTexture(entry.texture);
       this.textures.delete(key);
+      this.textureBytes -= entry.bytes;
     }
   }
 
@@ -1354,6 +1496,9 @@ export class RawViewport {
       for (const entry of this.textures.values()) this.gl.deleteTexture(entry.texture);
     }
     this.textures.clear();
+    this.textureBytes = 0;
+    this.recentVisibleBytes = 0;
+    this.visibleTextureKeys.clear();
     this.advanceRenderRevision();
     this.lodPlanKey = "";
     this.structuralLodLevel = null;

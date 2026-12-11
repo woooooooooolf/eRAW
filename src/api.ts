@@ -16,6 +16,8 @@ import type {
   RawDescriptor,
   StartupDocument,
   TileRequest,
+  WhiteBalanceRequest,
+  WhiteBalanceResult,
 } from "./types";
 
 export function takeStartupDocument(): Promise<StartupDocument | null> {
@@ -124,6 +126,14 @@ export function calculateRawDisplayRange(
 
 export function cancelRawDisplayRange(displayRangeRevision: number): Promise<void> {
   return invoke("cancel_raw_display_range", { displayRangeRevision });
+}
+
+export function estimateRawWhiteBalance(request: WhiteBalanceRequest): Promise<WhiteBalanceResult> {
+  return invoke("estimate_raw_white_balance", { request });
+}
+
+export function cancelRawWhiteBalance(whiteBalanceRevision: number): Promise<void> {
+  return invoke("cancel_raw_white_balance", { whiteBalanceRevision });
 }
 
 export function exportDocument(

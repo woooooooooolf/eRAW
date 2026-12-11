@@ -1,3 +1,4 @@
+import { applyWindowTheme, nativeThemeFor } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -18,6 +19,8 @@ import {
   calculateRawDisplayRange,
   cancelRawAnalysis,
   cancelRawDisplayRange,
+  estimateRawWhiteBalance,
+  cancelRawWhiteBalance,
   choosePngFile,
   chooseRawFiles,
   getFileListMetadata,
@@ -60,6 +63,14 @@ import {
   updateDisplayWindow,
   type DisplayWindowField,
 } from "./display-adjustment";
+import {
+  defaultWhiteBalance,
+  normalizeWhiteBalanceGain,
+  whiteBalanceAvailable,
+  whiteBalanceSampleRect,
+} from "./display-white-balance";
+import { bindNumberInputWheel } from "./number-input-wheel";
+import { MIN_PREVIEW_OFFSET, MAX_PREVIEW_OFFSET, normalizePreviewOffset } from "./preview-offset";
 import { ExportDialog, exportDialogTemplate } from "./export-dialog";
 import { cyclePrimaryDisplayMode, matchesShortcut } from "./keyboard-shortcuts";
 import { packingControlState } from "./packing-controls";
@@ -115,6 +126,7 @@ import {
 } from "./statistics-link";
 import type {
   AnalysisResult,
+  AnalysisRect,
   BitAlignment,
   CfaPattern,
   DemosaicPixelValueMode,
@@ -136,7 +148,7 @@ import {
   isQuadCfa,
 } from "./types";
 
-const VERSION = "1.1.1";
+const VERSION = "1.2.0";
 const BUILD_TIME_SOURCE = __ERAW_BUILD_TIME__;
 const STORAGE_KEY = "eraw.rawDescriptor.v1";
 const SETTINGS_KEY = "eraw.appSettings.v1";
@@ -303,11 +315,16 @@ export class ErawApp {
   private savedSettings = { ...this.settings };
   private descriptor = loadDescriptor(this.settings.rememberDescriptor);
   private processing = loadProcessingSettings();
+  private previewOffset = 0;
   private document: DocumentInfo | null = null;
   private frame = 0;
   private displayMode: DisplayMode = "bayer";
   private displayExposure = 0;
   private displayWindow: DisplayWindow = defaultDisplayWindow(this.descriptor.bitDepth);
+  private whiteBalance = defaultWhiteBalance();
+  private whiteBalanceRevision = 0;
+  private whiteBalanceLoading = false;
+  private whiteBalancePicking = false;
   private displayRangeRevision = 0;
   private displayRangeLoading = false;
   private committing = false;
@@ -344,6 +361,7 @@ export class ErawApp {
 
   constructor(root: HTMLElement, startup: StartupDocument | null = null) {
     this.root = root;
+    void applyWindowTheme(this.settings.theme);
     if (startup) {
       this.descriptor = startup.document.descriptor;
       this.processing = startup.processing;
@@ -380,7 +398,9 @@ export class ErawApp {
       onRenderStats: (levelLabel, loaded, pending, timing) => {
         this.updateRenderStatus(levelLabel, loaded, pending, timing);
       },
+      onSelectionStart: () => this.setCanvasContextMenuOpen(false),
       onSelectionChange: (selection) => this.onRoiSelectionChange(selection),
+      onWhiteBalancePick: (point) => this.onWhiteBalancePick(point),
       onError: (error, messageKey, scope) => this.reportRuntimeError(error, messageKey, 5000, scope),
       onDiagnosticClear: (scope) => this.clearRuntimeDiagnostic(scope),
     });
@@ -532,24 +552,18 @@ export class ErawApp {
               <section class="parameter-section open" id="image-processing-section" hidden>
                 <button class="section-title"><span>图像处理</span><i>−</i></button>
                 <div class="section-content field-grid">
-                  <div class="parameter-row" id="demosaic-processing-row">
-                    <span class="field-label" data-help="当前彩色 CFA 的 Demosaic 使用双线性插值；后续算法将在此扩展。">Demosaic 算法</span>
-                    <span class="processing-value">双线性</span>
-                  </div>
+                  <label class="parameter-row preview-offset-row">
+                    <span class="field-label" data-i18n="processing.previewOffset" data-i18n-help="processing.previewOffsetHint">整体偏置</span>
+                    <div class="number-input"><input id="processing-preview-offset" type="number" min="${MIN_PREVIEW_OFFSET}" max="${MAX_PREVIEW_OFFSET}" step="1" value="0" data-i18n-aria-label="processing.previewOffset"/><b>DN</b></div>
+                  </label>
                   <label class="parameter-row processing-toggle-row" id="remosaic-processing-row" hidden>
                     <span class="field-label" data-help="按目标 Bayer 站点从相同颜色的 QCFA 样本进行双线性重建。相比仅重排需要更多 CPU 计算，超大图像或频繁缩放时，瓦片完成时间可能明显增加。">同色双线性重建（高计算量）</span>
                     <input id="processing-same-color-reconstruction" type="checkbox" role="switch"/>
                   </label>
-                </div>
-              </section>
-
-              <section class="parameter-section open" id="presentation-section">
-                <button class="section-title"><span>画面呈现</span><i>−</i></button>
-                <div class="section-content field-grid">
-                  <label class="parameter-row">
-                    <span class="field-label" data-help="仅改变 R/G/B 通道视图的着色，不改变重建 DN 或导出数据">RGB 通道渲染</span>
-                    <select id="presentation-channel-rendering"><option value="color">通道颜色</option><option value="grayscale">灰度（仅强度）</option></select>
-                  </label>
+                  <div class="parameter-row" id="demosaic-processing-row">
+                    <span class="field-label" data-help="当前彩色 CFA 的 Demosaic 使用双线性插值；后续算法将在此扩展。">Demosaic 算法</span>
+                    <span class="processing-value">双线性</span>
+                  </div>
                   <div class="parameter-row presentation-exposure-row presentation-disabled" id="presentation-display-exposure-row">
                     <span class="field-label" data-help="对所有显示模式及 PNG 抓拍应用同一亮度增益，不改变 DN、统计、处理或导出">显示曝光</span>
                     <div class="stepper-control presentation-exposure-control">
@@ -567,12 +581,36 @@ export class ErawApp {
                     </div>
                   </div>
                   <div class="parameter-row presentation-disabled" id="presentation-display-auto-row">
-                    <span class="field-label" data-help="精确扫描当前整帧全部 L0 原始 DN，忽略缺失像素，并将 All 组 P1/P99 作为所有显示模式共用的黑点与白点">显示自动归一化</span>
+                    <span class="field-label" data-help="精确扫描当前整帧经整体偏置后的 L0 CFA DN，忽略缺失像素，并将 All 组 P1/P99 作为所有显示模式共用的黑点与白点">显示自动归一化</span>
                     <div class="presentation-window-actions">
                       <button id="auto-normalize-display" type="button">P1–P99</button>
                       <button id="reset-display-adjustment" type="button">重置</button>
                     </div>
                   </div>
+                  <div class="presentation-white-balance presentation-disabled" id="presentation-white-balance">
+                    <div class="parameter-row presentation-white-balance-row">
+                      <span class="field-label" id="presentation-white-balance-label">白平衡</span>
+                      <div class="presentation-white-balance-control">
+                        <label><b>R</b><input id="presentation-white-balance-red" type="number" min="0.01" max="16" step="0.001" value="1.000" aria-label="Red display gain"/></label>
+                        <label><b>B</b><input id="presentation-white-balance-blue" type="number" min="0.01" max="16" step="0.001" value="1.000" aria-label="Blue display gain"/></label>
+                      </div>
+                    </div>
+                    <div class="presentation-window-actions presentation-white-balance-actions">
+                      <button id="pick-white-balance" type="button" aria-pressed="false">点选取样</button>
+                      <button id="auto-white-balance" type="button">单次自动估计</button>
+                      <button id="reset-white-balance" type="button">重置</button>
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section class="parameter-section open" id="presentation-section">
+                <button class="section-title"><span>画面呈现</span><i>−</i></button>
+                <div class="section-content field-grid">
+                  <label class="parameter-row">
+                    <span class="field-label" data-help="仅改变 R/G/B 通道视图的着色，不改变重建 DN 或导出数据">RGB 通道渲染</span>
+                    <select id="presentation-channel-rendering"><option value="color">通道颜色</option><option value="grayscale">灰度（仅强度）</option></select>
+                  </label>
                   <label class="parameter-row processing-toggle-row">
                     <span class="field-label" data-help="RAW 强度与 Bayer 点阵始终显示原始 DN">高倍率显示像素值</span>
                     <input id="presentation-pixel-values" type="checkbox" role="switch"/>
@@ -637,6 +675,7 @@ export class ErawApp {
                 <div class="image-scrollbar horizontal"><div class="scroll-thumb"></div></div>
                 <div class="image-scrollbar vertical"><div class="scroll-thumb"></div></div>
                 </div>
+                <div id="roi-readout" class="roi-readout" role="status" aria-atomic="true" hidden><span>ROI</span><strong></strong></div>
                 <div id="canvas-context-menu" class="canvas-context-menu" role="menu" aria-label="图像抓拍" hidden>
                   <button type="button" role="menuitem" data-statistics-open><span>图像统计…</span><kbd>Ctrl I</kbd></button>
                   <hr role="separator"/>
@@ -867,6 +906,16 @@ export class ErawApp {
     field("auto-normalize-display", "presentation.displayAuto", "presentation.displayAutoHint");
     text("#auto-normalize-display", "presentation.autoNormalize");
     text("#reset-display-adjustment", "presentation.resetDisplay");
+    text("#presentation-white-balance-label", "presentation.whiteBalance");
+    attribute("#presentation-white-balance-label", "help", "presentation.whiteBalanceHint");
+    attribute("#presentation-white-balance-red", "aria-label", "presentation.whiteBalanceRed");
+    attribute("#presentation-white-balance-blue", "aria-label", "presentation.whiteBalanceBlue");
+    text("#pick-white-balance", "presentation.whiteBalancePick");
+    attribute("#pick-white-balance", "title", "presentation.whiteBalancePickHint");
+    text("#auto-white-balance", "presentation.whiteBalanceAuto");
+    attribute("#auto-white-balance", "title", "presentation.whiteBalanceAutoHint");
+    text("#reset-white-balance", "presentation.resetDisplay");
+    attribute("#reset-white-balance", "title", "presentation.whiteBalanceResetHint");
     field("presentation-pixel-values", "settings.showPixelValues", "settings.showPixelValuesHint");
     field("presentation-pixel-grid-color", "presentation.pixelGridColor", "presentation.pixelGridColorHint");
     field("presentation-demosaic-pixel-values", "settings.demosaicValues", "settings.demosaicValuesHint");
@@ -1108,6 +1157,7 @@ export class ErawApp {
   }
 
   private bindEvents(): void {
+    bindNumberInputWheel(this.root);
     this.get("file-list-button").addEventListener("click", () => this.fileListDock.toggle());
     this.get("open-button").addEventListener("click", () => void this.toggleFile());
     this.get("empty-open-button").addEventListener("click", () => void this.openFile());
@@ -1285,6 +1335,14 @@ export class ErawApp {
       input.value = String(next);
       void this.commitDescriptor();
     }));
+    this.get<HTMLInputElement>("processing-preview-offset").addEventListener("change", (event) => {
+      this.setPreviewOffset((event.currentTarget as HTMLInputElement).value);
+    });
+    this.get<HTMLInputElement>("processing-preview-offset").addEventListener("keydown", (event) => {
+      if (event.key !== "Enter") return;
+      event.preventDefault();
+      this.setPreviewOffset((event.currentTarget as HTMLInputElement).value);
+    });
     this.get<HTMLInputElement>("processing-same-color-reconstruction").addEventListener("change", (event) => {
       this.processing = {
         ...this.processing,
@@ -1345,6 +1403,26 @@ export class ErawApp {
     this.get("reset-display-adjustment").addEventListener("click", () => {
       this.cancelDisplayRangeCalculation();
       this.resetDisplayAdjustment();
+      this.updateDisplay();
+    });
+    (["red", "blue"] as const).forEach((channel) => {
+      const input = this.get<HTMLInputElement>("presentation-white-balance-" + channel);
+      input.addEventListener("change", () => this.setWhiteBalanceGain(channel, input.value));
+      input.addEventListener("keydown", (event) => {
+        if (event.key !== "Enter") return;
+        event.preventDefault();
+        input.blur();
+      });
+    });
+    this.get("pick-white-balance").addEventListener("click", () => this.toggleWhiteBalancePicker());
+    this.get("auto-white-balance").addEventListener("click", () => {
+      const roi = this.viewport.getSelection();
+      void this.estimateWhiteBalance(roi, roi ? "roi" : "frame");
+    });
+    this.get("reset-white-balance").addEventListener("click", () => {
+      this.cancelWhiteBalanceOperation();
+      this.whiteBalance = defaultWhiteBalance();
+      this.writeWhiteBalanceControls();
       this.updateDisplay();
     });
     this.get<HTMLInputElement>("presentation-pixel-values").addEventListener("change", () => this.savePresentationSettings());
@@ -1719,6 +1797,7 @@ export class ErawApp {
             this.cancelDisplayRangeCalculation();
             if (previousDescriptor.bitDepth !== info.descriptor.bitDepth) {
               this.displayWindow = defaultDisplayWindow(info.descriptor.bitDepth);
+              this.writeDisplayAdjustmentControls();
             }
             this.clearRuntimeDiagnostic("descriptor");
             if (this.settings.rememberDescriptor) {
@@ -1761,6 +1840,7 @@ export class ErawApp {
       }
     } finally {
       this.committing = false;
+      this.updateWhiteBalanceAvailability();
     }
   }
 
@@ -1803,6 +1883,7 @@ export class ErawApp {
     this.get<HTMLInputElement>("frame-input").value = String(Math.min(this.frame + 1, Math.max(1, count)));
     this.get<HTMLInputElement>("frame-input").max = String(Math.max(1, count));
     this.get("frame-strip").classList.toggle("visible", count > 1);
+    this.updatePresentationAvailability();
     this.renderDiagnostics();
   }
 
@@ -2018,7 +2099,7 @@ export class ErawApp {
   }
 
   private applyTheme(): void {
-    document.documentElement.dataset.theme = this.settings.theme;
+    void applyWindowTheme(this.settings.theme);
     const selected = THEMES.find((theme) => theme.id === this.settings.theme)!;
     const selectedName = t(themeMessageKey(selected.id));
     const button = this.get("theme-button");
@@ -2077,7 +2158,8 @@ export class ErawApp {
     const quad = isQuadCfa(cfa);
     const color = isColorCfa(cfa);
     this.get("cfa-phase-row").toggleAttribute("hidden", !quad);
-    this.get("image-processing-section").toggleAttribute("hidden", !color);
+    this.get("image-processing-section").hidden = false;
+    this.get("demosaic-processing-row").toggleAttribute("hidden", !color);
     this.get("cfa-mode").toggleAttribute("hidden", !color);
     this.get("remosaic-processing-row").toggleAttribute("hidden", !quad);
     this.get("remosaic-mode").toggleAttribute("hidden", !quad);
@@ -2112,6 +2194,7 @@ export class ErawApp {
     const cfa = this.descriptorFieldValue("cfa") as CfaPattern;
     if (mode === "remosaic" && !isQuadCfa(cfa)) return;
     if (["demosaic", "red", "green", "blue"].includes(mode) && !isColorCfa(cfa)) return;
+    if (mode !== this.displayMode) this.cancelWhiteBalanceOperation();
     this.displayMode = mode;
     this.root.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((button) => button.classList.toggle("active", button.dataset.mode === mode));
     this.updateDisplay();
@@ -2207,7 +2290,8 @@ export class ErawApp {
       return;
     }
     const helpWindow = new WebviewWindow("help", {
-      url: "index.html?help=1",
+      theme: nativeThemeFor(this.settings.theme),
+      url: `index.html?${new URLSearchParams({ help: "1", lang: this.settings.language, theme: this.settings.theme })}`,
       title: `eRAW - ${t("helpWindow.title")}`,
       width: 1120,
       height: 780,
@@ -2367,7 +2451,8 @@ export class ErawApp {
       return;
     }
     const statisticsWindow = new WebviewWindow("statistics", {
-      url: "index.html?statistics=1",
+      theme: nativeThemeFor(this.settings.theme),
+      url: `index.html?${new URLSearchParams({ statistics: "1", theme: this.settings.theme })}`,
       title: `eRAW - ${t("statistics.title")}`,
       width: 1180,
       height: 760,
@@ -2446,6 +2531,8 @@ export class ErawApp {
   }
 
   private onRoiSelectionChange(_selection: ImageRect | null): void {
+    this.setCanvasContextMenuOpen(false);
+    this.cancelWhiteBalanceOperation();
     if (_selection && this.viewport.getInteractionMode() === "select") this.roiSource = "mouse";
     if (!_selection) this.roiSource = null;
     this.updateRoiPresentation();
@@ -2641,7 +2728,9 @@ export class ErawApp {
     this.viewport.setDisplay({
       mode: this.displayMode,
       processing: this.processing,
+      previewOffset: this.previewOffset,
       displayWindow: normalizeDisplayWindow(this.displayWindow, bitDepth),
+      whiteBalance: { ...this.whiteBalance },
     });
     this.updatePresentationAvailability();
     this.updateRoiPresentation();
@@ -2825,11 +2914,8 @@ export class ErawApp {
   }
 
   private beginMouseRoiSelection(): void {
-    if (!this.document) return;
-    if (!["raw", "bayer"].includes(this.displayMode)) {
-      this.showToast(t("roi.mouseUnavailable"), "error");
-      return;
-    }
+    if (!this.document?.layout.frameCount) return;
+    this.cancelWhiteBalanceOperation();
     this.roiSource = "mouse";
     this.viewport.setSelectionVisible(true);
     this.viewport.setInteractionMode("select");
@@ -2929,11 +3015,7 @@ export class ErawApp {
     const mouseButton = this.get<HTMLButtonElement>("roi-mouse-button");
     const coordinatesButton = this.get<HTMLButtonElement>("roi-coordinates-button");
     const available = Boolean(this.document?.layout.frameCount);
-    const supportsMouseSelection = ["raw", "bayer"].includes(this.displayMode);
-    if (!supportsMouseSelection && this.viewport.getInteractionMode() === "select") {
-      this.viewport.setInteractionMode("pan");
-    }
-    mouseButton.disabled = !available || !supportsMouseSelection;
+    mouseButton.disabled = !available;
     coordinatesButton.disabled = !available;
     const mouseActive = this.roiSource === "mouse";
     const coordinatesActive = this.roiSource === "coordinates";
@@ -2947,7 +3029,13 @@ export class ErawApp {
       : "";
     mouseButton.setAttribute("title", title ? `${t("roi.mouseShortcut")} · ${title}` : t("roi.mouseShortcut"));
     coordinatesButton.setAttribute("title", title ? `${t("roi.coordinatesShortcut")} · ${title}` : t("roi.coordinatesShortcut"));
-    const selectionVisible = supportsMouseSelection
+    const readout = this.get("roi-readout");
+    readout.hidden = !available || !selection;
+    const summary = selection && available ? `${title} · ${selection.width} × ${selection.height}` : "";
+    readout.querySelector("strong")!.textContent = summary;
+    readout.setAttribute("aria-label", summary ? `${t("roi.menuTitle")}: ${summary}` : "");
+    readout.setAttribute("aria-description", t("roi.dialogHint"));
+    const selectionVisible = available
       && (Boolean(selection) || this.viewport.getInteractionMode() === "select");
     this.viewport.setSelectionVisible(selectionVisible);
   }
@@ -2975,6 +3063,7 @@ export class ErawApp {
     if (event.defaultPrevented) return;
     if (event.key === "Escape" && this.viewport.cancelSelection()) {
       event.preventDefault();
+      this.setCanvasContextMenuOpen(false);
       this.updateRoiPresentation();
     }
     else if (event.key === "Escape" && this.shortcutMenuIsOpen()) {
@@ -2986,6 +3075,11 @@ export class ErawApp {
       this.setCanvasContextMenuOpen(false);
     }
     else if (event.key === "Escape" && this.root.querySelector(".app-shell")!.classList.contains("diagnostics-open")) { event.preventDefault(); this.setDiagnosticsOpen(false); }
+    else if (event.key === "Escape" && (this.whiteBalancePicking || this.whiteBalanceLoading)
+      && !this.root.querySelector("dialog[open]")) {
+      event.preventDefault();
+      this.cancelWhiteBalanceOperation();
+    }
     else if (matchesShortcut(event, { key: "F1" })) {
       event.preventDefault();
       void this.openHelpWindow();
@@ -3213,6 +3307,120 @@ export class ErawApp {
     whitePoint.min = String(Math.min(fullScale, this.displayWindow.blackPoint + 1));
     blackPoint.value = String(this.displayWindow.blackPoint);
     whitePoint.value = String(this.displayWindow.whitePoint);
+    this.writeWhiteBalanceControls();
+  }
+
+  private writeWhiteBalanceControls(): void {
+    this.get<HTMLInputElement>("presentation-white-balance-red").value = this.whiteBalance.red.toFixed(3);
+    this.get<HTMLInputElement>("presentation-white-balance-blue").value = this.whiteBalance.blue.toFixed(3);
+  }
+
+  private whiteBalanceIsAvailable(): boolean {
+    return Boolean(this.document?.layout.frameCount) && !this.fileOperationInProgress && !this.committing
+      && whiteBalanceAvailable(this.descriptor.cfa, this.displayMode);
+  }
+
+  private updateWhiteBalanceAvailability(): void {
+    const available = this.whiteBalanceIsAvailable();
+    if (!available && (this.whiteBalancePicking || this.whiteBalanceLoading)) this.cancelWhiteBalanceOperation();
+    this.get("presentation-white-balance").classList.toggle("presentation-disabled", !available);
+    for (const channel of ["red", "blue"]) {
+      this.get<HTMLInputElement>("presentation-white-balance-" + channel).disabled = !available;
+    }
+    const picker = this.get<HTMLButtonElement>("pick-white-balance");
+    picker.disabled = !available || this.whiteBalanceLoading;
+    picker.classList.toggle("active", this.whiteBalancePicking);
+    picker.setAttribute("aria-pressed", String(this.whiteBalancePicking));
+    const auto = this.get<HTMLButtonElement>("auto-white-balance");
+    auto.disabled = !available || this.whiteBalanceLoading;
+    auto.textContent = t(this.whiteBalanceLoading ? "presentation.whiteBalanceEstimating" : "presentation.whiteBalanceAuto");
+    this.get<HTMLButtonElement>("reset-white-balance").disabled = !available;
+  }
+
+  private cancelWhiteBalanceOperation(): void {
+    if (!this.whiteBalanceLoading && !this.whiteBalancePicking) return;
+    this.whiteBalanceRevision += 1;
+    this.whiteBalanceLoading = false;
+    this.whiteBalancePicking = false;
+    this.viewport.setWhiteBalancePicker(false);
+    void cancelRawWhiteBalance(this.whiteBalanceRevision).catch(() => {});
+    this.updateWhiteBalanceAvailability();
+  }
+
+  private setWhiteBalanceGain(channel: "red" | "blue", value: unknown): void {
+    this.cancelWhiteBalanceOperation();
+    this.whiteBalance = {
+      ...this.whiteBalance,
+      [channel]: normalizeWhiteBalanceGain(value, this.whiteBalance[channel]),
+    };
+    this.writeWhiteBalanceControls();
+    this.updateDisplay();
+  }
+
+  private toggleWhiteBalancePicker(): void {
+    if (!this.whiteBalanceIsAvailable()) return;
+    const picking = !this.whiteBalancePicking;
+    this.cancelDisplayRangeCalculation();
+    this.whiteBalancePicking = picking;
+    this.viewport.setWhiteBalancePicker(picking);
+    this.updateWhiteBalanceAvailability();
+    if (picking) this.showToast(t("presentation.whiteBalancePickPrompt"), "busy", 6000);
+  }
+
+  private onWhiteBalancePick(point: ImagePoint | null): void {
+    if (!point) { this.cancelWhiteBalanceOperation(); return; }
+    if (!this.whiteBalancePicking || !this.document) return;
+    const roi = whiteBalanceSampleRect(point, this.document.descriptor.width, this.document.descriptor.height);
+    if (roi) void this.estimateWhiteBalance(roi, "spot");
+  }
+
+  private async estimateWhiteBalance(roi: AnalysisRect | null, source: "spot" | "roi" | "frame"): Promise<void> {
+    if (!this.whiteBalanceIsAvailable()) return;
+    this.cancelDisplayRangeCalculation();
+    const info = this.document!;
+    const frame = this.frame;
+    const blackPoint = this.displayWindow.blackPoint;
+    const previewOffset = this.previewOffset;
+    const revision = ++this.whiteBalanceRevision;
+    this.whiteBalanceLoading = true;
+    this.updateWhiteBalanceAvailability();
+    try {
+      const result = await estimateRawWhiteBalance({
+        generation: info.generation, whiteBalanceRevision: revision, frame, blackPoint, previewOffset,
+        roi: roi ? { ...roi } : null,
+      });
+      if (revision !== this.whiteBalanceRevision || this.document?.generation !== info.generation
+        || this.frame !== frame || this.displayWindow.blackPoint !== blackPoint || this.previewOffset !== previewOffset
+        || result.previewOffset !== previewOffset
+        || result.generation !== info.generation || result.whiteBalanceRevision !== revision || result.frame !== frame) return;
+      this.whiteBalance = { ...result.whiteBalance };
+      this.writeWhiteBalanceControls();
+      this.updateDisplay();
+      const scope = source === "spot" ? "presentation.whiteBalanceScopeSpot"
+        : source === "roi" ? "presentation.whiteBalanceScopeRoi" : "presentation.whiteBalanceScopeFrame";
+      this.showToast(t("presentation.whiteBalanceApplied", {
+        source: t(scope), red: this.whiteBalance.red.toFixed(3), blue: this.whiteBalance.blue.toFixed(3),
+      }), "success");
+    } catch (error) {
+      const code = backendErrorCode(error);
+      if (revision === this.whiteBalanceRevision && code !== "stale_white_balance" && code !== "stale_generation") {
+        this.showToast(localizeBackendError(error).message, "error", 5000);
+      }
+    } finally {
+      if (revision === this.whiteBalanceRevision) {
+        this.whiteBalanceLoading = false;
+        this.updateWhiteBalanceAvailability();
+      }
+    }
+  }
+
+  private setPreviewOffset(value: unknown): void {
+    const offset = normalizePreviewOffset(value, this.previewOffset);
+    this.get<HTMLInputElement>("processing-preview-offset").value = String(offset);
+    if (offset === this.previewOffset) return;
+    this.cancelDisplayRangeCalculation();
+    this.previewOffset = offset;
+    this.updateDisplay();
   }
 
   private setDisplayExposure(value: number): void {
@@ -3243,6 +3451,7 @@ export class ErawApp {
   }
 
   private cancelDisplayRangeCalculation(): void {
+    this.cancelWhiteBalanceOperation();
     if (!this.displayRangeLoading) return;
     this.displayRangeRevision += 1;
     this.displayRangeLoading = false;
@@ -3253,8 +3462,10 @@ export class ErawApp {
   private async autoNormalizeDisplay(): Promise<void> {
     const info = this.document;
     if (!info || this.displayRangeLoading) return;
+    this.cancelWhiteBalanceOperation();
     const revision = ++this.displayRangeRevision;
     const frame = this.frame;
+    const previewOffset = this.previewOffset;
     this.displayRangeLoading = true;
     this.updatePresentationAvailability();
     try {
@@ -3262,11 +3473,13 @@ export class ErawApp {
         generation: info.generation,
         displayRangeRevision: revision,
         frame,
+        previewOffset,
       });
       if (
         revision !== this.displayRangeRevision
         || this.document?.generation !== info.generation
         || this.frame !== frame
+        || this.previewOffset !== previewOffset || result.previewOffset !== previewOffset
         || result.generation !== info.generation
         || result.displayRangeRevision !== revision
         || result.frame !== frame
@@ -3285,7 +3498,8 @@ export class ErawApp {
       }), "success");
     } catch (error) {
       const code = backendErrorCode(error);
-      if (code !== "stale_display_range" && code !== "stale_generation") {
+      if (revision === this.displayRangeRevision && this.previewOffset === previewOffset
+        && code !== "stale_display_range" && code !== "stale_generation") {
         this.reportRuntimeError(error, undefined, 5000, "display-range");
       }
     } finally {
@@ -3343,6 +3557,7 @@ export class ErawApp {
       this.displayRangeLoading ? "presentation.normalizing" : "presentation.autoNormalize",
     );
     this.get<HTMLButtonElement>("reset-display-adjustment").disabled = !displayAvailable;
+    this.updateWhiteBalanceAvailability();
     const pixelValuesEnabled = this.get<HTMLInputElement>("presentation-pixel-values").checked;
     this.get<HTMLSelectElement>("presentation-demosaic-pixel-values").disabled = !pixelValuesEnabled;
     this.get("presentation-demosaic-values-row").classList.toggle("presentation-disabled", !pixelValuesEnabled);

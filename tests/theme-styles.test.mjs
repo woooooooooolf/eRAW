@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
@@ -75,7 +75,7 @@ function contrast(left, right) {
 
 test("theme catalog has unique ids and complete localization keys", () => {
   const ids = themes.THEMES.map(({ id }) => id);
-  assert.equal(ids.length, 9);
+  assert.equal(ids.length, 12);
   assert.equal(new Set(ids).size, ids.length);
   assert.deepEqual(new Set(ids), new Set([
     "dark-ocean",
@@ -87,6 +87,9 @@ test("theme catalog has unique ids and complete localization keys", () => {
     "dark-contrast",
     "dark-flat",
     "light-flat",
+    "light-vista-aero",
+    "dark-vista-aero",
+    "light-xp-luna",
   ]));
   for (const id of ids) {
     assert.equal(themes.isAppTheme(id), true);
@@ -170,4 +173,14 @@ test("the empty-state RGGB mark animates only while motion is allowed", () => {
     styleSource,
     /html\[data-reduce-motion="true"\] \.empty-grid span\s*\{[^}]*animation:\s*none !important/,
   );
+});
+
+
+test("desktop CSS custom properties have CSS or runtime definitions", async () => {
+  const files=(await readdir(new URL("../src/",import.meta.url))).filter(name=>name.endsWith(".ts"));
+  const runtime=(await Promise.all(files.map(name=>readFile(new URL(`../src/${name}`,import.meta.url),"utf8")))).join("\n");
+  const definitions=new Set([...styleSource.matchAll(/(--[\w-]+)\s*:/g),...runtime.matchAll(/(--[\w-]+)\s*:/g)].map(match=>match[1]));
+  for(const match of runtime.matchAll(/setProperty\(["'](--[\w-]+)/g))definitions.add(match[1]);
+  const missing=[...new Set([...styleSource.matchAll(/var\(\s*(--[\w-]+)/g)].map(match=>match[1]))].filter(name=>!definitions.has(name));
+  assert.deepEqual(missing,[],"a component must not fall back from an undefined theme variable");
 });
