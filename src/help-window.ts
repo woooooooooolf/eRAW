@@ -93,10 +93,10 @@ export class HelpWindowApp {
   }
 
   private bindNavigation(): void {
-    this.root.querySelectorAll<HTMLAnchorElement>("[data-help-section]").forEach((link) => {
+    this.root.querySelectorAll<HTMLAnchorElement>("[data-help-section], [data-help-target]").forEach((link) => {
       link.addEventListener("click", (event) => {
         event.preventDefault();
-        this.setActiveSection(link.dataset.helpSection ?? "", true);
+        this.setActiveSection(link.dataset.helpTarget ?? link.dataset.helpSection ?? "", true);
       });
     });
     this.root.querySelector<HTMLButtonElement>("[data-help-home]")?.addEventListener("click", () => {

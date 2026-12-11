@@ -42,6 +42,7 @@ Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each wit
 - Hierarchical tiled rendering, LOD, and a GPU tile cache for large images.
 - Zooming, panning, pixel inspection, raw CFA channel identification, and DN readout.
 - Twelve UI themes and seven interface languages, switchable at runtime. Development source adds Windows Vista Aero Light/Dark and Windows XP Luna (default blue appearance); not released yet.
+- The development manual has 20 articles in seven languages, with a pipeline overview and separate global-offset, display-window/normalization, white-balance and exposure chapters. It distinguishes preview, source statistics and data exports (not released yet).
 
 ## Formats and display
 

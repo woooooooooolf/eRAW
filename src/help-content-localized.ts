@@ -8,6 +8,7 @@ import {
 } from "./help-content";
 import type { ResolvedLocale } from "./i18n";
 import { createCliHelpSection } from "./help-cli";
+import { createProcessingHelpSections, HELP_READING_ORDER, processingReadingGuide } from "./help-processing";
 
 export interface HelpUiText {
   readonly manualTitle: string;
@@ -86,10 +87,8 @@ const FORMULAS: Partial<Record<SectionId, readonly (readonly string[])[]>> = {
     [String.raw`C_c(x,y)=\begin{cases}\mathrm{DN}_p(x,y),&\operatorname{channel}(x,y)=c,\ \mathrm{DN}_p(x,y)\ \mathrm{valid}\\\left\lfloor\dfrac{\sum_{(u,v)\in N_c(x,y)}\mathrm{DN}_p(u,v)}{|N_c(x,y)|}\right\rfloor,&\operatorname{channel}(x,y)\ne c,\ |N_c(x,y)|>0\\\varnothing,&\text{otherwise}\end{cases}`],
   ],
   rendering: [
-    [String.raw`\mathrm{preview}=\left\lfloor\frac{(\operatorname{clamp}(\mathrm{DN},L,H)-L)\cdot255+\frac{H-L}{2}}{H-L}\right\rfloor`],
-    [String.raw`\mathrm{preview}_{c}=\left\lfloor255\cdot\operatorname{clamp}\!\left(\frac{\max(\mathrm{DN}_c-L,0)\cdot k_c\cdot2^{EV}}{H-L},0,1\right)+\frac12\right\rfloor`],
     [String.raw`\begin{aligned}\ell_{\max}&=\min\!\left(30,\left\lceil\log_2(\max(W,H))\right\rceil\right)\\\ell_{\mathrm{ideal}}&=\operatorname{clamp}\!\left(\log_2\frac{1}{z},0,\ell_{\max}\right)\end{aligned}`],
-    [String.raw`\widehat C_c(B)=\begin{cases}\operatorname{round}\!\left(\dfrac{\sum_{i\in V_c(B)}v_i}{n_c}\right),&n_c>0\\\operatorname{round}\!\left(\dfrac{\sum_{i\in V(B)}v_i}{n}\right),&n_c=0,\ n>0,\ \text{Demosaic}\\\varnothing,&\text{otherwise}\end{cases}`],
+    [String.raw`\widehat C_c(B)=\begin{cases}\operatorname{round}\!\left(\dfrac{\sum_{i\in V_c(B)}v_i}{n_c}\right),&n_c>0\\\operatorname{round}\!\left(\dfrac{\sum_{i\in V(B)}v_i}{n}\right),&n_c=0,\ n>0,\ \text{Demosaic}\\\varnothing,&\text{otherwise}\end{cases}`]
   ],
   inspection: [
     [String.raw`\begin{aligned}W_{\mathrm{ROI}}&=x_1-x_0+1,\quad 0\le x_0\le x_1<W\\H_{\mathrm{ROI}}&=y_1-y_0+1,\quad 0\le y_0\le y_1<H\end{aligned}`],
@@ -219,14 +218,12 @@ const EN_COPY: LocaleCopy = {
       note: { kind: "tip", title: "Use it as a diagnostic rendering", text: "Bilinear Demosaic is intentionally explainable. Treat it as a way to inspect sensor organization and values, not as a production color pipeline." },
     },
     rendering: {
-      kicker: "DN TO SCREEN", title: "Display normalization, tiles, and LOD", summary: "Separate raw numerical meaning from the 8-bit preview, tiled rendering, and level-of-detail selection.", level: "Advanced", readingTime: "About 10 min",
+      kicker: "DN TO SCREEN", title: "Tiles, LOD, and preview capture", summary: "Understand DN tiles, validity, LOD aggregation and preview captures.", level: "Advanced", readingTime: "About 10 min",
       blocks: [
-        { title: "Display range and exposure", text: "Every display mode retains DN in 16-bit tiles and combines the shared black/white points <code>0≤B&lt;W≤2^bitDepth−1</code>, applicable white balance and <code>2^EV</code> before final clipping and 8-bit quantization. Neither adjustment changes inspected DN, statistics, processing, or export." },
-        { title: "One-shot auto range", text: "P1–P99 scans every L0 All DN after the global preview offset in the current full frame, excludes missing samples, and sets the shared black and white points for every display mode. It falls back to Min/Max when P1 equals P99; a flat or fully missing frame keeps the current range. ROI, reconstructed RGB, and the full statistics result are not used." },
         { title: "Tiles and revisions", text: "The viewport requests bounded tiles. Every render belongs to a document generation and render revision; completed work from an older state is rejected as stale rather than overwriting a newer view." },
-        { title: "LOD semantics", text: "The ideal level follows zoom and is clamped to the available pyramid. Structural RAW/CFA views preserve sample-site organization instead of averaging them as ordinary RGB pixels. A full preview selects the highest-resolution LOD whose long edge is at most 4096 px." },
+        { title: "LOD semantics", text: "The ideal level follows zoom and is clamped to the available pyramid. Structural RAW/CFA views preserve sample-site organization instead of averaging them as ordinary RGB pixels. A full preview selects the highest-resolution LOD whose long edge is at most 4096 px." }
       ],
-      formulaHeading: "Display and LOD equations", formulaLabels: ["Valid range H > L", "Display exposure", "Ideal LOD", "L1+ channel aggregation"],
+      formulaHeading: "Display and LOD equations", formulaLabels: ["Ideal LOD", "L1+ channel aggregation"],
       note: { kind: "supplement", title: "A full preview is still a preview", text: "It preserves current display semantics and is useful for sharing, but it does not replace L0 DN export or exact L0 statistics." },
     },
     inspection: {
@@ -353,13 +350,11 @@ const ZH_TW_COPY: LocaleCopy = {
       ], formulaHeading: "鄰域公式", formulaLabels: ["目標通道集合", "通道重建"], note: { kind: "tip", title: "把它當成診斷渲染", text: "雙線性 Demosaic 的目的在於可解釋地觀察感測器組織與數值，而不是提供成片色彩管線。" },
     },
     rendering: {
-      kicker: "從 DN 到螢幕", title: "顯示正規化、圖塊與 LOD", summary: "區分原始數值語義、8-bit 預覽、圖塊渲染與細節層級選擇。", level: "進階", readingTime: "約 10 分鐘",
+      kicker: "從 DN 到螢幕", title: "瓦片、LOD 與預覽擷取", summary: "了解 DN 瓦片、有效性、LOD 聚合與預覽擷取。", level: "進階", readingTime: "約 10 分鐘",
       blocks: [
-        { title: "顯示範圍與曝光", text: "所有顯示模式以 16 位瓦片保留 DN；共用黑白點 <code>0≤B&lt;W≤2^bitDepth−1</code>、適用的白平衡與 <code>2^EV</code> 共同計算，最後才裁切及量化至 8-bit。這不改變 DN、統計、處理或匯出。" },
-        { title: "一次性自動範圍", text: "P1–P99 精確掃描目前整幀經整體偏置後的 L0 All DN、排除缺失樣本並設定所有顯示模式共用的黑白點。P1 等於 P99 時回退 Min/Max；平坦或全缺失影格保留目前範圍。它不使用 ROI、重建 RGB 或完整統計結果。" },
         { title: "圖塊與版本", text: "視口請求有界圖塊。每次渲染帶有文件 generation 與 render revision；舊狀態完成的工作會被拒絕為 stale，不得覆蓋新畫面。" },
-        { title: "LOD 語義", text: "理想層級依縮放計算並限制於可用金字塔。RAW/CFA 結構視圖保留站點，不把它們當一般 RGB 平均；完整預覽選擇長邊不超過 4096 px 的最高解析度 LOD。" },
-      ], formulaHeading: "顯示與 LOD 公式", formulaLabels: ["有效範圍 H > L", "顯示曝光", "理想 LOD", "L1+ 通道聚合"], note: { kind: "supplement", title: "完整預覽仍是預覽", text: "它保留目前顯示語義，適合分享，但不能取代 L0 DN 匯出或精確 L0 統計。" },
+        { title: "LOD 語義", text: "理想層級依縮放計算並限制於可用金字塔。RAW/CFA 結構視圖保留站點，不把它們當一般 RGB 平均；完整預覽選擇長邊不超過 4096 px 的最高解析度 LOD。" }
+      ], formulaHeading: "顯示與 LOD 公式", formulaLabels: ["理想 LOD", "L1+ 通道聚合"], note: { kind: "supplement", title: "完整預覽仍是預覽", text: "它保留目前顯示語義，適合分享，但不能取代 L0 DN 匯出或精確 L0 統計。" },
     },
     inspection: {
       kicker: "座標與有效性", title: "像素檢查、ROI 與缺失資料", summary: "讀取絕對影像座標、定義包含式 ROI，並讓不可用樣本與數值零保持區別。", level: "入門", readingTime: "約 7 分鐘",
@@ -453,12 +448,10 @@ const JA_COPY: LocaleCopy = {
         { title: "処理順序", text: "Bayer は直接、Quad CFA は選択した Remosaic 後に Demosaic します。MONO には color-site semantics がないため RGB 化できません。" },
         { title: "局所平均", text: "center の sampled channel は元 DN を保持します。欠けた channel は 3×3 内の有効な同 channel sample の算術平均を floor します。edge は sample が少なく、missing は分母に入りません。" },
       ], formulaHeading: "近傍式", formulaLabels: ["対象 channel 集合", "channel 再構成"], note: { kind: "tip", title: "診断 rendering として使う", text: "局所的で説明可能な方法であり、CFA と連続性の確認向けです。camera ISP の最終画質を表しません。" } },
-    rendering: { kicker: "DN から画面へ", title: "表示正規化、tile、LOD", summary: "raw 数値、8-bit preview、tile rendering、detail level を分離して理解します。", level: "上級", readingTime: "約 10 分",
+    rendering: { kicker: "DN から画面へ", title: "タイル、LOD とプレビュー保存", summary: "DN タイル、有効性、LOD 集約とプレビュー保存を理解します。", level: "上級", readingTime: "約 10 分",
       blocks: [
-        { title: "表示範囲と露出", text: "全モードで DN を 16-bit タイルに保持し、共通の黒点・白点 <code>0≤B&lt;W≤2^bitDepth−1</code>、適用するホワイトバランス、<code>2^EV</code> をまとめて計算してから最後にクリップと 8-bit 量子化を行います。DN、統計、処理、export は変更しません。" },
-        { title: "一回限りの自動範囲", text: "P1–P99 は現在のフレーム全体の全体オフセット適用後 L0 All DN を正確に走査し、missing を除外して全表示モード共通の黒点と白点を設定します。P1=P99 なら Min/Max にフォールバックし、平坦または全欠損なら現在範囲を維持します。ROI、再構成 RGB、完全な統計結果は使いません。" },
-        { title: "tile と LOD", text: "render は generation/revision を持ち、古い完了結果は stale として拒否されます。RAW/CFA LOD は site 構造を保持し、full preview は長辺 4096 px 以下の最高解像度を選びます。" },
-      ], formulaHeading: "表示と LOD の式", formulaLabels: ["有効範囲 H > L", "表示露出", "理想 LOD", "L1+ チャンネル集約"], note: { kind: "supplement", title: "full preview も preview", text: "現在の表示 semantics を共有する画像であり、L0 DN export や正確な L0 統計の代替ではありません。" } },
+        { title: "tile と LOD", text: "render は generation/revision を持ち、古い完了結果は stale として拒否されます。RAW/CFA LOD は site 構造を保持し、full preview は長辺 4096 px 以下の最高解像度を選びます。" }
+      ], formulaHeading: "表示と LOD の式", formulaLabels: ["理想 LOD", "L1+ チャンネル集約"], note: { kind: "supplement", title: "full preview も preview", text: "現在の表示 semantics を共有する画像であり、L0 DN export や正確な L0 統計の代替ではありません。" } },
     inspection: { kicker: "座標と有効性", title: "ピクセル検査、ROI、欠損データ", summary: "絶対座標と包含 ROI を使い、欠損 sample と数値 0 を区別します。", level: "入門", readingTime: "約 7 分",
       blocks: [
         { title: "pixel と ROI", text: "高 zoom では grid と DN を表示できます。値を無効にしても grid は残り DN lookup は行いません。ROI の両 endpoint は full-image 絶対座標として含まれ、1×1 ROI も有効です。" },
@@ -519,9 +512,11 @@ const ES_COPY: LocaleCopy = {
     demosaic: { kicker: "DE BAYER A RGB", title: "Contrato real del Demosaic bilineal", summary: "Conserve el canal muestreado y reconstruya los otros con vecinos válidos del mismo canal en 3×3.", level: "Referencia", readingTime: "Unos 10 min",
       blocks: [{ title: "Orden", text: "Bayer entra directamente; Quad CFA aplica antes el Remosaic elegido. MONO no puede producir RGB porque carece de semántica de sitios de color." }, { title: "Media local", text: "El canal central conserva su DN. Cada canal ausente usa la media aritmética truncada de vecinos válidos del mismo canal; los missing no entran en el denominador." }],
       formulaHeading: "Ecuaciones de vecindad", formulaLabels: ["Conjunto del canal objetivo", "Reconstrucción de canal"], note: { kind: "tip", title: "Render diagnóstico", text: "Es local, determinista y explicable; sirve para revisar CFA y continuidad, no representa la calidad final de un ISP de cámara." } },
-    rendering: { kicker: "DE DN A PANTALLA", title: "Normalización, tiles y LOD", summary: "Separe el valor RAW de la vista previa de 8 bits, el render por tiles y la selección LOD.", level: "Avanzado", readingTime: "Unos 10 min",
-      blocks: [{ title: "Rango y exposición", text: "Todos los modos conservan DN en tiles de 16 bits y combinan los puntos negro/blanco compartidos <code>0≤B&lt;W≤2^bitDepth−1</code>, el balance aplicable y <code>2^EV</code> antes del recorte y la cuantificación final a 8 bits. No cambia DN, estadísticas, procesamiento ni exportación." }, { title: "Rango automático puntual", text: "P1–P99 escanea exactamente los DN L0 All tras el desplazamiento global del fotograma completo, excluye missing y fija los puntos compartidos por todos los modos. Si P1=P99 usa Min/Max; un fotograma plano o totalmente ausente conserva el rango. No usa ROI, RGB reconstruido ni el resultado estadístico completo." }, { title: "Tiles y LOD", text: "Cada render lleva generation/revision y un resultado antiguo se rechaza como stale. Los LOD RAW/CFA conservan sitios; la vista completa elige el LOD de mayor resolución con lado largo ≤4096 px." }],
-      formulaHeading: "Ecuaciones de pantalla y LOD", formulaLabels: ["Rango válido H > L", "Exposición de pantalla", "LOD ideal", "Agregación de canales L1+"], note: { kind: "supplement", title: "La vista completa sigue siendo preview", text: "Sirve para compartir la presentación, pero no sustituye DN L0 ni estadísticas exactas L0." } },
+    rendering: { kicker: "DE DN A PANTALLA", title: "Teselas, LOD y captura de vista previa", summary: "Comprenda teselas DN, validez, agregación LOD y capturas.", level: "Avanzado", readingTime: "Unos 10 min",
+      blocks: [
+        { title: "Tiles y LOD", text: "Cada render lleva generation/revision y un resultado antiguo se rechaza como stale. Los LOD RAW/CFA conservan sitios; la vista completa elige el LOD de mayor resolución con lado largo ≤4096 px." }
+      ],
+      formulaHeading: "Ecuaciones de pantalla y LOD", formulaLabels: ["LOD ideal", "Agregación de canales L1+"], note: { kind: "supplement", title: "La vista completa sigue siendo preview", text: "Sirve para compartir la presentación, pero no sustituye DN L0 ni estadísticas exactas L0." } },
     inspection: { kicker: "COORDENADAS Y VALIDEZ", title: "Inspección de píxeles, ROI y datos ausentes", summary: "Use coordenadas absolutas y ROI inclusivo manteniendo separados los datos ausentes y el cero.", level: "Introducción", readingTime: "Unos 7 min",
       blocks: [{ title: "Píxel y ROI", text: "A gran zoom se muestran rejilla y DN. Desactivar valores conserva la rejilla sin consultar DN. Ambos extremos del ROI son coordenadas absolutas incluidas; un único píxel forma un ROI 1×1 válido." }, { title: "Missing no es cero", text: "En un frame parcial puede faltar el byte de una coordenada válida. Preview lo marca, estadísticas lo cuentan y excluyen, y exportación usa un fill explícito." }],
       formulaHeading: "Extremos inclusivos a dimensiones", formulaLabels: ["Rectángulo ROI inclusivo"], note: { kind: "danger", title: "No sustituya ausencia por cero", text: "DN 0 es un código medido válido. Confundirlo con missing sesga Histogram, media, varianza y salida." } },
@@ -555,7 +550,9 @@ const FR_COPY: LocaleCopy = {
     cfa: { kicker: "ÉCHANTILLONNAGE SPATIAL", title: "Bayer, Quad CFA et Phase", summary: "Le CFA définit le site capteur associé à chaque coordonnée, pas une teinte d'affichage.", level: "Avancé", readingTime: "Environ 9 min", blocks: [{ title: "Période et Phase", text: "Bayer standard a une période 2×2 ; Quad CFA forme des blocs 2×2 de même couleur et une période 4×4. Phase est l'offset dans cette période, de 0 à 3 par axe." }, { title: "Recadrage", text: "Le crop déplace l'origine. Bayer met à jour RGGB/BGGR/GBRG/GRBG ; l'export Quad original conserve le type et met Phase à jour modulo quatre." }], formulaHeading: "Équations de sites", formulaLabels: ["Macro-coordonnée Quad", "Plan atomique statistique", "Phase après crop Quad"], note: { kind: "tip", title: "Distinguer CFA et disposition", text: "Une erreur CFA/Phase se répète en 2×2 ou 4×4 sans casser la géométrie ; Packing/rowStride décale progressivement les octets." } },
     remosaic: { kicker: "TRAITEMENT QUAD CFA", title: "Remosaic : permutation et reconstruction même couleur", summary: "Convertissez Quad CFA en Bayer par permutation réversible ou reconstruction bilinéaire même couleur.", level: "Référence", readingTime: "Environ 11 min", blocks: [{ title: "Permutation", text: "Chaque axe applique <code>[0,1,2,3] → [0,2,1,3]</code>. Le bloc Quad 4×4 passe en ordre Bayer sans interpoler DN ; l'ordre des sites est réversible." }, { title: "Reconstruction", text: "Pour chaque site Bayer, les échantillons Quad valides de même couleur sont recherchés. Jusqu'à quatre coins sont pondérés ; les invalides sont exclus et les poids restants renormalisés." }], formulaHeading: "Équations Remosaic", formulaLabels: ["Coordonnée source sur un axe", "Poids bidimensionnels"], note: { kind: "warning", title: "Coût supérieur", text: "La permutation lit un DN par sortie ; la reconstruction peut rechercher et lire quatre coins, donc coûte plus sur une grande image." } },
     demosaic: { kicker: "DE BAYER À RGB", title: "Contrat réel du Demosaic bilinéaire", summary: "Conservez le canal échantillonné et reconstruisez les autres depuis les voisins valides du même canal en 3×3.", level: "Référence", readingTime: "Environ 10 min", blocks: [{ title: "Ordre", text: "Bayer entre directement ; Quad CFA applique d'abord le Remosaic choisi. MONO ne produit pas de RGB faute de sites couleur." }, { title: "Moyenne locale", text: "Le canal central conserve son DN. Chaque canal absent utilise la moyenne entière des voisins valides du même canal ; les missing sont exclus du dénominateur." }], formulaHeading: "Équations de voisinage", formulaLabels: ["Ensemble du canal cible", "Reconstruction du canal"], note: { kind: "tip", title: "Rendu de diagnostic", text: "La méthode est locale et explicable : utile pour CFA et continuité, elle ne représente pas la qualité finale d'un ISP." } },
-    rendering: { kicker: "DU DN À L'ÉCRAN", title: "Normalisation, tiles et LOD", summary: "Séparez la valeur RAW de la preview 8-bit, du rendu par tiles et du choix LOD.", level: "Avancé", readingTime: "Environ 10 min", blocks: [{ title: "Plage et exposition", text: "Tous les modes gardent les DN dans des tuiles de 16 bits et combinent les points noir/blanc partagés <code>0≤B&lt;W≤2^bitDepth−1</code>, la balance applicable et <code>2^EV</code> avant l’écrêtage et la quantification finale sur 8 bits. Ni DN, statistiques, traitement, ni export ne changent." }, { title: "Plage automatique ponctuelle", text: "P1–P99 analyse exactement les DN L0 All après décalage global du frame entier, exclut les missing et règle les points communs à tous les modes. Si P1=P99, Min/Max sert de repli ; un frame plat ou entièrement manquant conserve la plage. Ni ROI, RGB reconstruit, ni résultat statistique complet ne sont utilisés." }, { title: "Tiles et LOD", text: "Chaque rendu porte generation/revision ; un résultat ancien est rejeté comme stale. Les LOD RAW/CFA gardent les sites et la preview complète choisit le meilleur niveau dont le grand côté ≤4096 px." }], formulaHeading: "Équations d'affichage et LOD", formulaLabels: ["Plage valide H > L", "Exposition d’affichage", "LOD idéal", "Agrégation des canaux L1+"], note: { kind: "supplement", title: "La preview complète reste une preview", text: "Elle partage la présentation, mais ne remplace pas l'export DN L0 ni les statistiques L0 exactes." } },
+    rendering: { kicker: "DU DN À L'ÉCRAN", title: "Tuiles, LOD et capture de l’aperçu", summary: "Comprendre les tuiles DN, la validité, l’agrégation LOD et les captures.", level: "Avancé", readingTime: "Environ 10 min", blocks: [
+        { title: "Tiles et LOD", text: "Chaque rendu porte generation/revision ; un résultat ancien est rejeté comme stale. Les LOD RAW/CFA gardent les sites et la preview complète choisit le meilleur niveau dont le grand côté ≤4096 px." }
+      ], formulaHeading: "Équations d'affichage et LOD", formulaLabels: ["LOD idéal", "Agrégation des canaux L1+"], note: { kind: "supplement", title: "La preview complète reste une preview", text: "Elle partage la présentation, mais ne remplace pas l'export DN L0 ni les statistiques L0 exactes." } },
     inspection: { kicker: "COORDONNÉES ET VALIDITÉ", title: "Inspection des pixels, ROI et données manquantes", summary: "Employez des coordonnées absolues et un ROI inclusif en distinguant données manquantes et zéro.", level: "Débutant", readingTime: "Environ 7 min", blocks: [{ title: "Pixel et ROI", text: "À fort zoom, grille et DN peuvent être affichés. Désactiver les valeurs garde la grille sans lire DN. Les deux extrémités du ROI sont incluses ; un pixel forme un ROI 1×1 valide." }, { title: "Une donnée manquante n'est pas zéro", text: "Dans un frame partiel, une coordonnée valide peut manquer d'octets. Preview la marque, les statistiques la comptent et l'excluent, l'export emploie un fill explicite." }], formulaHeading: "Extrémités inclusives vers dimensions", formulaLabels: ["Rectangle ROI inclusif"], note: { kind: "danger", title: "Ne pas remplacer l'absence par zéro", text: "DN 0 est un code valide. Le confondre avec une donnée manquante biaise Histogram, moyenne, variance et sortie." } },
     statistics: { kicker: "CONTRAT STATISTIQUE EXACT", title: "Histogram, moyenne, variance et percentiles", summary: "Parcourez une fois les DN CFA L0 du frame et calculez des statistiques déterministes avec traçabilité missing.", level: "Référence", readingTime: "Environ 12 min", blocks: [{ title: "Plage et groupes", text: "Sans ROI, tout le frame est lu ; avec ROI, son rectangle inclusif. Jamais les 8-bit écran, LOD ou RGB Demosaic. MONO fournit Y ; CFA fournit All et groupes couleur." }, { title: "Variance de population", text: "Welford met à jour les DN valides et divise par <code>n</code>, le ROI étant la population. Les percentiles viennent du Histogram entier exact et de son cumul." }], formulaHeading: "Équations statistiques", formulaLabels: ["Compte missing", "Welford et variance de population", "Percentile discret"], note: { kind: "warning", title: "Limite de mesure", text: "Ce sont des statistiques descriptives d'un frame/ROI, pas le bruit temporel, la linéarité d'exposition ni une mesure EMVA 1288 complète." } },
     charts: { kicker: "VISUALISATION BORNÉE", title: "Agrégation et lecture des graphiques", summary: "Gardez les résumés exacts en réduisant seulement les points envoyés au rendu interactif.", level: "Avancé", readingTime: "Environ 8 min", blocks: [{ title: "Histogram", text: "Au-delà de 4096 bins, des bins consécutifs sont sommés et tracés à leur milieu. Comptes, moyenne, variance et percentiles restent exacts." }, { title: "Profile", text: "Les Profiles longs gardent premier, dernier et min/max ordonnés par bucket, préservant les pics avec au plus 4096 points." }, { title: "Lien pixel/Profile", text: "À partir de 12×, le pointeur du canvas ou une coordonnée saisie avec <code>P</code> met doucement en évidence ligne et colonne et marque les points exacts des deux Profiles. La position manuelle reste active jusqu'à la prochaine interaction du pointeur dans le canvas ou un Profile ; le pointeur prend alors le relais et l'ancienne position n'est pas restaurée en sortant. Survoler Row/Column Profile souligne la bande physique correspondante. Le lien ne déplace ni ne zoome aucune vue, reste invisible hors plage ou ROI statistique, est désactivé sous 12× et ne concerne pas Histogram." }], formulaHeading: "Équations de réduction", formulaLabels: ["Buckets Histogram", "Enveloppe min–max Profile"], note: { kind: "supplement", title: "La réduction ne change pas les résumés", text: "Seul le payload graphique diminue ; les statistiques exactes sont calculées avant." } },
@@ -577,7 +574,9 @@ const DE_COPY: LocaleCopy = {
     cfa: { kicker: "RÄUMLICHE ABTASTUNG", title: "Bayer, Quad CFA und Phase", summary: "CFA definiert den Sensor-Sample-Site jeder Koordinate, nicht eine Anzeigefarbe.", level: "Fortgeschritten", readingTime: "Ca. 9 Min.", blocks: [{ title: "Periode und Phase", text: "Standard-Bayer hat 2×2; Quad CFA erzeugt gleichfarbige 2×2-Blöcke und eine 4×4-Periode. Phase ist der Koordinatenoffset in dieser Periode, 0–3 je Achse." }, { title: "Crop", text: "Crop verschiebt den Ursprung. Bayer aktualisiert RGGB/BGGR/GBRG/GRBG; originaler Quad-Export behält den Typ und aktualisiert Phase modulo vier." }], formulaHeading: "Site-Gleichungen", formulaLabels: ["Quad-Makrokoordinate", "Atomare Statistikebene", "Quad-Crop-Phase"], note: { kind: "tip", title: "CFA- und Layoutfehler unterscheiden", text: "CFA/Phase-Fehler wiederholen sich 2×2 oder 4×4 bei intakter Geometrie; Packing/rowStride verschiebt fortlaufend spätere Bytes." } },
     remosaic: { kicker: "QUAD-CFA-VERARBEITUNG", title: "Remosaic: Permutation und gleichfarbige Rekonstruktion", summary: "Wandeln Sie Quad CFA durch reversible Permutation oder bilineare gleichfarbige Rekonstruktion in Bayer um.", level: "Referenz", readingTime: "Ca. 11 Min.", blocks: [{ title: "Permutation", text: "Jede Achse nutzt <code>[0,1,2,3] → [0,2,1,3]</code>. Der 4×4-Quad-Block wird ohne DN-Interpolation in Bayer-Reihenfolge gebracht; die Site-Reihenfolge ist reversibel." }, { title: "Rekonstruktion", text: "Für jeden Bayer-Site werden gültige gleichfarbige Quad-Samples gesucht. Bis zu vier Ecken werden bilinear gewichtet; ungültige Samples werden entfernt und Restgewichte normalisiert." }], formulaHeading: "Remosaic-Gleichungen", formulaLabels: ["Quellkoordinate einer Achse", "Zweidimensionale Gewichte"], note: { kind: "warning", title: "Höherer Aufwand", text: "Permutation liest einen DN je Ausgabe; Rekonstruktion kann vier Ecken suchen und lesen und ist bei großen Bildern teurer." } },
     demosaic: { kicker: "VON BAYER ZU RGB", title: "Der tatsächliche bilineare Demosaic-Vertrag", summary: "Behalten Sie den gemessenen Kanal und rekonstruieren Sie andere aus gültigen Nachbarn desselben Kanals in 3×3.", level: "Referenz", readingTime: "Ca. 10 Min.", blocks: [{ title: "Reihenfolge", text: "Bayer geht direkt ein; Quad CFA nutzt zuerst den gewählten Remosaic. MONO kann ohne Farb-Site-Semantik kein RGB liefern." }, { title: "Lokaler Mittelwert", text: "Der gemessene Center-Kanal behält DN. Fehlende Kanäle nutzen den abgerundeten Mittelwert gültiger gleichkanaliger Nachbarn; missing Samples zählen nicht im Nenner." }], formulaHeading: "Nachbarschaftsgleichungen", formulaLabels: ["Zielkanalmenge", "Kanalrekonstruktion"], note: { kind: "tip", title: "Als Diagnose-Rendering verwenden", text: "Die Methode ist lokal und erklärbar, gut für CFA und Kontinuität, aber kein Modell der finalen Kamera-ISP-Qualität." } },
-    rendering: { kicker: "VON DN ZUM BILDSCHIRM", title: "Anzeigenormalisierung, Tiles und LOD", summary: "Trennen Sie RAW-Wert, 8-bit Preview, Tile-Rendering und LOD-Auswahl.", level: "Fortgeschritten", readingTime: "Ca. 10 Min.", blocks: [{ title: "Bereich und Belichtung", text: "Alle Anzeigemodi behalten DN in 16-Bit-Kacheln und berechnen gemeinsame Schwarz-/Weißpunkte <code>0≤B&lt;W≤2^bitDepth−1</code>, den anwendbaren Weißabgleich und <code>2^EV</code> zusammen vor dem abschließenden Begrenzen und der 8-Bit-Quantisierung. DN, Statistik, Verarbeitung und Export bleiben unverändert." }, { title: "Einmaliger Auto-Bereich", text: "P1–P99 scannt exakt alle L0-All-DN nach dem Gesamtversatz des aktuellen Vollframes, schließt missing aus und setzt die gemeinsamen Punkte aller Modi. Bei P1=P99 wird Min/Max genutzt; ein flacher oder völlig fehlender Frame behält den Bereich. ROI, rekonstruierte RGB und vollständiges Statistikergebnis werden nicht verwendet." }, { title: "Tiles und LOD", text: "Jedes Rendering trägt generation/revision; alte Resultate werden als stale verworfen. RAW/CFA-LOD bewahren Sites; Full Preview wählt die höchste Auflösung mit langer Kante ≤4096 px." }], formulaHeading: "Anzeige- und LOD-Gleichungen", formulaLabels: ["Gültiger Bereich H > L", "Anzeigebelichtung", "Idealer LOD", "L1+-Kanalaggregation"], note: { kind: "supplement", title: "Full Preview bleibt Preview", text: "Sie teilt die aktuelle Darstellung, ersetzt aber weder L0-DN-Export noch exakte L0-Statistik." } },
+    rendering: { kicker: "VON DN ZUM BILDSCHIRM", title: "Kacheln, LOD und Vorschauaufnahmen", summary: "DN-Kacheln, Gültigkeit, LOD-Aggregation und Vorschauaufnahmen verstehen.", level: "Fortgeschritten", readingTime: "Ca. 10 Min.", blocks: [
+        { title: "Tiles und LOD", text: "Jedes Rendering trägt generation/revision; alte Resultate werden als stale verworfen. RAW/CFA-LOD bewahren Sites; Full Preview wählt die höchste Auflösung mit langer Kante ≤4096 px." }
+      ], formulaHeading: "Anzeige- und LOD-Gleichungen", formulaLabels: ["Idealer LOD", "L1+-Kanalaggregation"], note: { kind: "supplement", title: "Full Preview bleibt Preview", text: "Sie teilt die aktuelle Darstellung, ersetzt aber weder L0-DN-Export noch exakte L0-Statistik." } },
     inspection: { kicker: "KOORDINATEN UND GÜLTIGKEIT", title: "Pixelprüfung, ROI und fehlende Daten", summary: "Nutzen Sie absolute Koordinaten und inklusive ROI und trennen Sie fehlende Daten von null.", level: "Einstieg", readingTime: "Ca. 7 Min.", blocks: [{ title: "Pixel und ROI", text: "Bei starkem Zoom sind Grid und DN sichtbar. Ohne Werte bleibt das Grid, ohne DN-Abfrage. Beide ROI-Endpunkte sind inklusive absolute Bildkoordinaten; ein Pixel ist eine gültige 1×1-ROI." }, { title: "Fehlend ist nicht null", text: "In einem Teilframe können gültige Koordinaten Quellbytes fehlen. Preview markiert sie, Statistik zählt und schließt sie aus, Export nutzt einen expliziten Fill-Wert." }], formulaHeading: "Inklusive Endpunkte zu Abmessungen", formulaLabels: ["Inklusives ROI-Rechteck"], note: { kind: "danger", title: "Fehlen nicht durch null ersetzen", text: "DN 0 ist ein gültiger Messcode. Verwechslung mit fehlenden Daten verzerrt Histogram, Mittelwert, Varianz und Ausgabe." } },
     statistics: { kicker: "EXAKTER STATISTIKVERTRAG", title: "Histogram, Mittelwert, Varianz und Perzentile", summary: "Scannen Sie L0-CFA-DN des Frames einmal und berechnen Sie deterministische Statistik mit missing-Nachweis.", level: "Referenz", readingTime: "Ca. 12 Min.", blocks: [{ title: "Bereich und Gruppen", text: "Ohne ROI wird der Frame, mit ROI das inklusive Rechteck gelesen. Nie Bildschirm-8-bit, LOD oder Demosaic-RGB. MONO liefert Y, CFA liefert All und Farbgruppen." }, { title: "Populationsvarianz", text: "Welford aktualisiert nur gültige DN und teilt durch <code>n</code>, weil die ROI die Population ist. Perzentile stammen aus dem exakten Integer-Histogram und seiner kumulierten Zählung." }], formulaHeading: "Statistikgleichungen", formulaLabels: ["Missing-Anzahl", "Welford und Populationsvarianz", "Diskretes Perzentil"], note: { kind: "warning", title: "Messgrenze", text: "Dies sind deskriptive Werte eines Frames/ROI, keine zeitliche Noise-, Exposure-Linearity- oder vollständige EMVA-1288-Messung." } },
     charts: { kicker: "BEGRENZTE VISUALISIERUNG", title: "Aggregation und Lesen der Statistikdiagramme", summary: "Bewahren Sie exakte Kennwerte und reduzieren Sie nur Punkte für den interaktiven Renderer.", level: "Fortgeschritten", readingTime: "Ca. 8 Min.", blocks: [{ title: "Histogram", text: "Über 4096 Bins werden aufeinanderfolgende Bins summiert und am Mittelpunkt gezeichnet. Counts, Mittelwert, Varianz und Perzentile bleiben exakt." }, { title: "Profile", text: "Lange Profiles behalten First/Last und geordnete Min/Max je Bucket, sodass Peaks mit höchstens 4096 Punkten sichtbar bleiben." }, { title: "Pixel/Profile-Kopplung", text: "Ab 12× markiert der Canvas-Zeiger oder eine mit <code>P</code> eingegebene Koordinate Zeile und Spalte mit sanftem Leuchten und zeigt exakte Punkte in beiden Profiles. Die manuelle Position bleibt bis zur nächsten Zeigerinteraktion im Canvas oder einem Profile bestehen; danach übernimmt der Zeiger, und die alte Position wird beim Verlassen nicht wiederhergestellt. Hover über Row/Column Profile hebt das passende physische Band hervor. Die Kopplung verschiebt oder zoomt keine Ansicht, bleibt außerhalb von Bereich oder Statistik-ROI unsichtbar, ist unter 12× deaktiviert und gilt nicht für Histogram." }], formulaHeading: "Reduktionsgleichungen", formulaLabels: ["Histogram-Buckets", "Profile-Min–Max-Hülle"], note: { kind: "supplement", title: "Reduktion ändert keine Kennwerte", text: "Nur die Diagrammlast sinkt; exakte Statistik wird vorher berechnet." } },
@@ -925,159 +924,6 @@ const INPUT_CONTROLS_GUIDE: Readonly<Record<ResolvedLocale, { wheelTitle: string
   }
 };
 
-const PREVIEW_OFFSET_GUIDE: Readonly<Record<ResolvedLocale, { title: string; text: string }>> = {
-  "zh-CN": {
-    "title": "整体偏置与手动减黑",
-    "text": "图像处理首项提供一个整体偏置 DN 输入框，无独立重置按钮。整数范围 -65535～65535，默认 0，回车或失焦提交；空值或无效输入恢复最后有效值，输入 0 清除。MONO、Bayer、Quad CFA 均可用。对解码后的每个有效源像素先计算 clamp(DN+offset,0,满量程)，再执行重建和 LOD；缺失不变。负值可扣除统一黑电平；显示黑点非零时仍会叠加扣除，EV、黑白点与已有 R/B 不自动改写。自动范围及新的白平衡估计使用偏置后的 CFA，但源饱和和偏置新增的触底/封顶样本不参与白平衡。原始 DN 检查、图像统计和 RAW/Remosaic/RGB48 数据导出始终不加偏置；Remosaic/重建 RGB 数值和当前画面、完整预览 PNG、图像剪贴板反映效果。会话内跨文件、关闭/打开、帧、模式和格式变化保留，重启归 0；位深变化不自动缩放偏置。"
-  },
-  "en": {
-    "title": "Global offset and manual black subtraction",
-    "text": "The first Image processing row contains one DN offset input, without a separate reset button. Integer range -65535 to 65535, default 0; Enter or leaving the field commits. Empty or invalid input restores the last valid value; enter 0 to clear. Available for MONO, Bayer and Quad CFA. Each valid decoded sample is clamped after adding the offset, before reconstruction and LOD; missing samples stay missing. Negative values subtract a common black level. A nonzero display black point subtracts again; EV, black/white points and applied R/B are not rewritten. Auto range and new white-balance estimates use shifted CFA, while source-clipped and newly clipped/dark samples are rejected for white balance. Original DN inspection, statistics and RAW/Remosaic/RGB48 data exports never include the offset. Remosaic/reconstructed RGB values and current/full PNG and image clipboard output include it. The value survives files, close/open, frames, modes and format changes for this session; restarting restores 0. Bit-depth changes do not rescale its DN units."
-  },
-  "zh-TW": {
-    "title": "整體偏置與手動減黑",
-    "text": "圖像處理首項提供單一整體偏置 DN 輸入框，沒有獨立重設按鈕。整數範圍 -65535～65535，預設 0，Enter 或離開欄位提交；空白或無效輸入恢復最後有效值，輸入 0 清除。適用 MONO、Bayer、Quad CFA。每個有效樣本解碼後先加偏置並限制於 0～滿量程，再進行重建及 LOD；缺失保持缺失。負值可扣除統一黑位準；顯示黑點非零仍會再次扣除，不自動改寫 EV、黑白點或已套用 R/B。自動範圍及新的白平衡估計使用偏置後 CFA，但原始飽和與偏置新增的過暗/封頂樣本不參與白平衡。原始 DN 檢查、統計及 RAW/Remosaic/RGB48 資料匯出均不加偏置；Remosaic/重建 RGB 數值、目前畫面/完整預覽 PNG 與影像剪貼簿包含效果。同一工作階段跨檔案、關閉/開啟、幀、模式與格式保留，重新啟動恢復 0；位元深度改變不自動縮放 DN 偏置。"
-  },
-  "ja": {
-    "title": "全体オフセットと手動黒レベル減算",
-    "text": "画像処理の先頭に DN 入力欄を一つ追加します。専用リセットボタンはありません。整数 -65535～65535、初期値 0。Enter またはフォーカス移動で確定し、空欄・無効入力は直前の有効値に戻します。0 入力で解除します。MONO、Bayer、Quad CFA に対応します。有効な元サンプルのデコード後、再構成と LOD の前に加算して 0～フルスケールに制限し、欠損は維持します。負値で共通黒レベルを減算します。表示黒点が非ゼロならさらに減算されますが、EV・黒点/白点・適用済み R/B は書き換えません。自動範囲と新たなホワイトバランス推定は補正後 CFA を使い、元の飽和と補正による暗部/上限クリップは推定から除外します。元 DN の確認、統計、RAW/Remosaic/RGB48 データ出力は不変です。Remosaic/再構成 RGB 値、現在画面/全体 PNG、画像クリップボードには反映します。ファイル、開閉、フレーム、モード、形式を変えてもセッション中は保持し、再起動で 0 に戻ります。ビット深度変更時も DN 単位を自動換算しません。"
-  },
-  "es": {
-    "title": "Desplazamiento global y resta manual del nivel negro",
-    "text": "La primera fila de Procesamiento contiene un único campo DN, sin botón de reinicio. Enteros de -65535 a 65535, por defecto 0; Intro o salir del campo confirma. Una entrada vacía o inválida recupera el último valor válido; 0 lo anula. Disponible para MONO, Bayer y Quad CFA. Suma a cada muestra válida después de decodificar, limita entre 0 y el máximo y después reconstruye y calcula LOD; los datos ausentes siguen ausentes. Un valor negativo resta un nivel negro común; un punto negro de visualización no nulo vuelve a restar. No cambia EV, puntos negro/blanco ni R/B aplicados. Rango automático y nuevas estimaciones de balance usan CFA desplazado; las muestras saturadas de origen o recortadas/oscuras por el desplazamiento quedan fuera del balance. DN original, estadísticas y exportación RAW/Remosaic/RGB48 no incluyen el efecto; valores Remosaic/RGB reconstruidos, PNG y portapapeles de imagen sí. Persiste entre archivos, aperturas/cierres, fotogramas, modos y formatos durante esta sesión; reiniciar restaura 0. Cambiar la profundidad no reescala las unidades DN."
-  },
-  "fr": {
-    "title": "Décalage global et soustraction manuelle du niveau noir",
-    "text": "La première ligne du traitement contient un seul champ DN, sans bouton de remise à zéro. Entiers de -65535 à 65535, valeur initiale 0 ; Entrée ou quitter le champ valide. Une saisie vide ou invalide rétablit la dernière valeur valide ; saisir 0 annule. Disponible pour MONO, Bayer et Quad CFA. Chaque échantillon valide décodé reçoit le décalage, est limité entre 0 et le maximum, puis participe à la reconstruction et au LOD ; les données manquantes le restent. Une valeur négative soustrait un niveau noir commun ; un point noir d’affichage non nul soustrait encore. EV, points noir/blanc et R/B appliqués restent inchangés. La plage automatique et les nouvelles estimations de balance utilisent le CFA décalé, en excluant de la balance la saturation source et les échantillons devenus trop sombres ou écrêtés. DN d’origine, statistiques et exports RAW/Remosaic/RGB48 n’incluent jamais l’effet ; valeurs Remosaic/RGB reconstruites, PNG et presse-papiers d’image l’incluent. La valeur persiste entre fichiers, ouvertures/fermetures, images, modes et formats de cette session ; un redémarrage rétablit 0. Changer la profondeur ne convertit pas automatiquement les unités DN."
-  },
-  "de": {
-    "title": "Gesamtversatz und manuelle Schwarzpegelsubtraktion",
-    "text": "Die erste Zeile der Bildverarbeitung enthält genau ein DN-Feld ohne eigene Reset-Schaltfläche. Ganzzahlen von -65535 bis 65535, Startwert 0; Enter oder Verlassen übernimmt. Leere oder ungültige Eingaben stellen den letzten gültigen Wert wieder her; Eingabe 0 hebt den Versatz auf. Für MONO, Bayer und Quad CFA verfügbar. Gültige dekodierte Samples werden vor Rekonstruktion und LOD versetzt und auf 0 bis Vollbereich begrenzt; fehlende Samples bleiben fehlend. Negative Werte ziehen einen gemeinsamen Schwarzpegel ab; ein von null verschiedener Anzeigeschwarzpunkt zieht erneut ab. EV, Schwarz-/Weißpunkte und angewendete R/B werden nicht umgeschrieben. Automatischer Bereich und neue Weißabgleichschätzungen verwenden versetzte CFA-Werte; ursprüngliche Sättigung sowie neu zu dunkle oder abgeschnittene Samples werden vom Weißabgleich ausgeschlossen. Original-DN, Statistik und RAW/Remosaic/RGB48-Datenexport bleiben unverändert; Remosaic/rekonstruierte RGB-Werte, PNG und Bildzwischenablage enthalten den Effekt. Der Wert bleibt bei Datei-, Öffnen/Schließen-, Frame-, Modus- und Formatwechsel in dieser Sitzung erhalten; Neustart setzt 0. Bittiefenwechsel skalieren die DN-Einheit nicht automatisch."
-  }
-};
-
-const WHITE_BALANCE_GUIDE: Readonly<Record<ResolvedLocale, readonly { id: string; title: string; text: string }[]>> = {
-  "zh-CN": [
-    {
-      "id": "controls",
-      "title": "显示增益与会话保持",
-      "text": "图像处理组在显示自动归一化下方提供白平衡 R/B，G 固定为 1。范围 0.01～16，显示三位小数，回车或失焦提交；空值或无效输入恢复最后有效值。仅 Demosaic 和 R/G/B 重建视图应用，RAW 强度、CFA 点阵、Remosaic 和 MONO 不应用。已应用增益跨文件、关闭/打开图像、帧、模式、位深和其他格式变化持续保留；只有白平衡自身重置或重启恢复为 1。曝光与黑白点重置不清除白平衡。"
-    },
-    {
-      "id": "sampling",
-      "title": "中性取样与单次估计",
-      "text": "点选取样后左键单击中性灰或白色区域，读取附近 32×32 个 L0 源像素，边缘约束在图像内；拖动不提交，Esc、右键或再次点击取样按钮取消，不改变 ROI。单次自动估计优先使用当前 ROI，否则使用当前整帧。估计按 CFA/Phase 识别通道，以当前显示黑点为零点，按有效样本数合并 Gr/Gb，并用 G 均值与 R、B 均值之比求增益。完整 CFA 小块均匀抽样，最多 1,048,576 个源像素，剔除缺失、近黑和近满量程块。灰世界假设在明显单色场景可能偏差；样本不足或增益越界时保留原增益。"
-    },
-    {
-      "id": "boundaries",
-      "title": "显示、数据与任务边界",
-      "text": "增益在预览转为 8-bit 之前应用，当前画面、完整预览 PNG 和图像剪贴板包含效果；不改变高倍率 DN、图像统计、RAW/Remosaic/RGB48 数据导出或重建算法。取样读取经过整体偏置、未叠加白平衡和曝光的 CFA 数据。整体偏置、文件、帧、ROI、显示黑点或格式变化以及手动输入会废弃尚未完成的旧估计，防止覆盖新状态；取消任务不会清除已应用增益。 显示瓦片保留 16 位 DN，黑白点、白平衡与 EV 在最后一次 8-bit 输出前共同计算。G=1 是通道比例参考；所有彩色重建视图统一除以 max(R,1,B)，为增益留出亮度空间，画面可能变暗，但不会改写 R/B 或 EV。此比例只由增益决定，不分析画面内容；需要时用 EV 调整亮度。已在源 RAW 中饱和的数据无法恢复。"
-    }
-  ],
-  "en": [
-    {
-      "id": "controls",
-      "title": "Display gains and session lifetime",
-      "text": "Image processing provides R/B white balance below display auto normalization; G is fixed at 1. The range is 0.01–16 with three decimal places; Enter or leaving the field commits, while empty or invalid input restores the last valid gain. Applies only to Demosaic and reconstructed R/G/B views, not RAW intensity, CFA, Remosaic or MONO. Applied gains survive files, image close/open, frames, modes, bit depth and other format changes. Only the dedicated white-balance reset or restarting restores 1; exposure and black/white-point reset preserves white balance."
-    },
-    {
-      "id": "sampling",
-      "title": "Neutral picking and one-shot estimation",
-      "text": "Pick neutral reads a 32×32 L0 source-pixel patch around a left-clicked neutral gray/white area, kept inside image boundaries. Dragging does not submit; Esc, right-click or the picker button cancels without changing the ROI. Estimate once uses the current ROI, otherwise the current whole frame. It recognizes CFA/Phase channels, subtracts the display black point, merges Gr/Gb by valid sample counts and derives R/B gains from G-to-channel mean ratios. Complete CFA blocks are sampled evenly, up to 1,048,576 source pixels; missing, near-black and near-full-scale blocks are rejected. The gray-world assumption can be biased by dominant colors. Insufficient samples or out-of-range gains preserve existing values."
-    },
-    {
-      "id": "boundaries",
-      "title": "Display, data and pending operations",
-      "text": "Gains apply before preview 8-bit quantization and appear in current-view/full-preview PNG and image clipboard output. High-zoom DN, statistics, RAW/Remosaic/RGB48 data export and reconstruction algorithms stay unchanged. Sampling reads CFA data after the global offset, without display white balance or exposure. Global offset, file, frame, ROI, display black point or format changes and manual edits invalidate unfinished estimates so late results cannot overwrite newer state; cancelling does not clear applied gains. Display tiles retain 16-bit DN; black/white points, white balance and EV are combined before the final 8-bit output. G=1 is the channel-ratio reference. All reconstructed color views divide by max(R,1,B) for common gain headroom, so the image may darken without changing stored R/B or EV. This scale depends only on gains, not scene content; use EV to adjust brightness. Saturation already present in the source RAW cannot be recovered."
-    }
-  ],
-  "zh-TW": [
-    {
-      "id": "controls",
-      "title": "顯示增益與工作階段保持",
-      "text": "影像處理組在顯示自動正規化下方提供白平衡 R/B，G 固定為 1。範圍 0.01～16，顯示三位小數，Enter 或失去焦點後提交；空值或無效輸入恢復最後有效值。僅 Demosaic 與 R/G/B 重建檢視套用，RAW 強度、CFA 點陣、Remosaic 與 MONO 不套用。已套用增益跨檔案、關閉/開啟影像、幀、模式、位深與其他格式變更持續保留；只有白平衡自身重設或重新啟動才恢復為 1。曝光與黑白點重設不清除白平衡。"
-    },
-    {
-      "id": "sampling",
-      "title": "中性取樣與單次估計",
-      "text": "點選取樣後以左鍵點選中性灰或白色區域，讀取附近 32×32 個 L0 來源像素，邊緣限制於影像內；拖曳不提交，Esc、右鍵或再次點選取樣按鈕可取消，不改變 ROI。單次自動估計優先使用目前 ROI，否則使用目前整幀。依 CFA/Phase 辨識通道，以顯示黑點為零點，按有效樣本數合併 Gr/Gb，再以 G 均值與 R、B 均值之比求增益。完整 CFA 區塊均勻取樣，最多 1,048,576 個來源像素，剔除缺失、近黑與接近滿量程區塊。灰世界假設在明顯單色場景可能偏差；樣本不足或增益越界時保留原增益。"
-    },
-    {
-      "id": "boundaries",
-      "title": "顯示、資料與待完成工作",
-      "text": "增益在預覽轉為 8-bit 之前套用，目前畫面、完整預覽 PNG 與影像剪貼簿包含效果；不改變高倍率 DN、影像統計、RAW/Remosaic/RGB48 資料匯出或重建演算法。取樣讀取經整體偏置、未疊加白平衡及曝光的 CFA 資料。整體偏置、檔案、幀、ROI、顯示黑點或格式變更以及手動輸入會捨棄未完成的舊估計，避免覆蓋新狀態；取消工作不會清除已套用增益。 顯示瓦片保留 16 位 DN，黑白點、白平衡與 EV 於最後一次 8-bit 輸出前共同計算。G=1 是通道比例參考；所有彩色重建檢視統一除以 max(R,1,B)，為增益保留亮度空間，畫面可能變暗，但不改寫 R/B 或 EV。比例僅由增益決定，不分析畫面內容；需要時用 EV 調整亮度。來源 RAW 已飽和的資料無法恢復。"
-    }
-  ],
-  "ja": [
-    {
-      "id": "controls",
-      "title": "表示ゲインとセッション保持",
-      "text": "画像処理の自動正規化の下に R/B ホワイトバランスがあり、G は 1 固定です。範囲 0.01～16、表示は小数点以下三桁。Enter またはフォーカス移動で確定し、空欄や無効値は直前の有効値に戻ります。Demosaic と再構成 R/G/B 表示だけに適用し、RAW 強度・CFA・Remosaic・MONO は対象外です。ゲインはファイル、画像の開閉、フレーム、モード、ビット深度などの形式変更後も保持します。専用リセットまたは再起動だけが 1 に戻し、露出・黒点/白点リセットでは消えません。"
-    },
-    {
-      "id": "sampling",
-      "title": "中性領域の指定と単発推定",
-      "text": "中性色指定後に灰色・白色の中性領域を左クリックすると周囲 32×32 の L0 元画素を読み、端では画像内に収めます。ドラッグでは確定せず、Esc・右クリック・指定ボタンの再クリックで ROI を変えずに取消できます。単発推定は現在の ROI、なければ全フレームを使用します。CFA/Phase から色を識別し、表示黒点を差し引き、Gr/Gb を有効画素数で重み付けして統合し、G と各 R/B の平均比から求めます。完全な CFA ブロックを均等に最大 1,048,576 元画素まで抽出し、欠損・黒付近・フルスケール付近を除外します。単色が支配的な場面では灰色世界仮説が偏る場合があり、サンプル不足や範囲外の推定は既存ゲインを保ちます。"
-    },
-    {
-      "id": "boundaries",
-      "title": "表示・データ・未完了処理",
-      "text": "ゲインはプレビューの 8-bit 量子化前に適用され、現在画面・全体プレビュー PNG と画像クリップボードに反映します。高倍率 DN、統計、RAW/Remosaic/RGB48 出力、再構成処理は変更しません。サンプリングは全体オフセット適用後、表示ホワイトバランスや露出を加える前の CFA データを読みます。全体オフセット、ファイル、フレーム、ROI、表示黒点、形式変更や手入力は未完了の推定を無効化し、遅延結果による上書きを防ぎます。取消しても適用済みゲインは消えません。 表示タイルは 16-bit DN を保持し、黒点・白点、ホワイトバランス、EV を最後の 8-bit 出力前にまとめて計算します。G=1 はチャンネル比の基準です。再構成したカラー表示では共通に max(R,1,B) で割り、ゲイン分の明るさの余裕を確保します。暗くなる場合がありますが R/B と EV は書き換えません。この倍率はゲインだけで決まり、画像内容を解析しません。明るさは EV で調整できます。元 RAW で飽和した信号は復元できません。"
-    }
-  ],
-  "es": [
-    {
-      "id": "controls",
-      "title": "Ganancias y duración de la sesión",
-      "text": "Procesamiento de imagen ofrece R/B bajo la normalización automática, con G fijo en 1. Rango 0.01–16 y tres decimales; Enter o salir del campo confirma, y una entrada vacía o inválida restaura el último valor válido. Solo se aplica en Demosaic y R/G/B reconstruidos, no en intensidad RAW, CFA, Remosaic ni MONO. Persiste entre archivos, cierre/apertura de imágenes, fotogramas, modos, profundidad y otros formatos. Solo su propio reinicio o reiniciar el programa devuelve 1; restablecer exposición y puntos negro/blanco conserva el balance."
-    },
-    {
-      "id": "sampling",
-      "title": "Muestra neutra y estimación única",
-      "text": "Tras Tomar muestra, un clic izquierdo en una zona gris/blanca neutra lee 32×32 píxeles fuente L0 dentro de la imagen. Arrastrar no confirma; Esc, clic derecho o el mismo botón cancela sin cambiar el ROI. Estimar una vez usa el ROI actual o todo el fotograma. Identifica canales CFA/Phase, resta el punto negro, combina Gr/Gb según muestras válidas y calcula R/B con la razón de medias de G y cada canal. Muestrea uniformemente bloques CFA completos hasta 1,048,576 píxeles; excluye bloques incompletos, muy oscuros o próximos al máximo. Un color dominante puede sesgar la hipótesis del mundo gris; si faltan muestras o la ganancia sale del rango, conserva los valores anteriores."
-    },
-    {
-      "id": "boundaries",
-      "title": "Visualización, datos y operaciones pendientes",
-      "text": "Las ganancias se aplican antes de cuantizar la vista a 8 bits e intervienen en PNG de vista actual/completa y portapapeles de imagen. DN ampliado, estadísticas, exportación RAW/Remosaic/RGB48 y algoritmos no cambian. Lee CFA tras el desplazamiento global, sin balance ni exposición de visualización. Cambiar el desplazamiento global, archivo, fotograma, ROI, punto negro o formato, o editar manualmente, invalida estimaciones pendientes para evitar sobrescrituras tardías; cancelar no borra ganancias aplicadas. Los tiles conservan DN de 16 bits; puntos negro/blanco, balance y EV se combinan antes de la salida final de 8 bits. G=1 es la referencia de proporción. Todas las vistas de color reconstruido dividen por max(R,1,B) para dejar margen común a las ganancias; la imagen puede oscurecerse sin cambiar R/B ni EV guardados. La escala depende solo de las ganancias, no de la escena; ajuste el brillo con EV. No se recupera la saturación ya presente en el RAW."
-    }
-  ],
-  "fr": [
-    {
-      "id": "controls",
-      "title": "Gains et durée de la session",
-      "text": "Traitement d’image propose R/B sous la normalisation automatique, avec G fixé à 1. Plage 0.01–16, trois décimales ; Entrée ou quitter le champ valide, une entrée vide ou invalide rétablit la dernière valeur valide. S’applique seulement à Demosaic et R/G/B reconstruits, pas à l’intensité RAW, CFA, Remosaic ou MONO. Les gains persistent entre fichiers, fermeture/ouverture d’images, images, modes, profondeur et formats. Seule la réinitialisation dédiée ou un redémarrage rétablit 1 ; réinitialiser l’exposition et les points noir/blanc conserve la balance."
-    },
-    {
-      "id": "sampling",
-      "title": "Échantillon neutre et estimation ponctuelle",
-      "text": "Après Échantillonner, cliquez à gauche sur une zone grise/blanche neutre : 32×32 pixels source L0 sont lus à l’intérieur de l’image. Glisser ne valide pas ; Échap, clic droit ou le même bouton annule sans changer le ROI. Estimer une fois utilise le ROI courant, sinon l’image entière. Identifie les canaux CFA/Phase, soustrait le point noir, combine Gr/Gb selon leurs effectifs valides et calcule R/B par les rapports des moyennes de G et de chaque canal. Échantillonne uniformément des blocs CFA complets, jusqu’à 1,048,576 pixels ; rejette les blocs manquants, trop sombres ou proches du maximum. Une couleur dominante peut biaiser l’hypothèse du monde gris ; un échantillon insuffisant ou un gain hors plage conserve les valeurs antérieures."
-    },
-    {
-      "id": "boundaries",
-      "title": "Affichage, données et opérations en cours",
-      "text": "Les gains précèdent la quantification 8 bits de l’aperçu et apparaissent dans les PNG de la vue actuelle/complète et le presse-papiers d’image. DN à fort zoom, statistiques, export RAW/Remosaic/RGB48 et algorithmes restent inchangés. Lit le CFA après décalage global, sans balance ni exposition d’affichage. Changer le décalage global, le fichier, l’image, le ROI, le point noir ou le format, ou saisir manuellement, invalide les estimations en cours pour empêcher un résultat tardif de remplacer l’état récent ; annuler n’efface pas les gains appliqués. Les tuiles conservent les DN sur 16 bits ; points noir/blanc, balance et EV sont combinés avant la sortie finale sur 8 bits. G=1 est la référence des rapports entre canaux. Toutes les vues couleur reconstruites divisent par max(R,1,B) pour ménager une marge commune aux gains ; l’image peut s’assombrir sans modifier R/B ni EV mémorisés. Le facteur dépend seulement des gains, pas du contenu ; EV ajuste la luminosité. La saturation déjà présente dans le RAW ne peut être récupérée."
-    }
-  ],
-  "de": [
-    {
-      "id": "controls",
-      "title": "Anzeigeverstärkung und Sitzung",
-      "text": "Bildverarbeitung bietet R/B unter der automatischen Normalisierung; G bleibt 1. Bereich 0.01–16 mit drei Nachkommastellen. Enter oder Verlassen des Felds übernimmt, leere oder ungültige Eingaben stellen den letzten gültigen Wert wieder her. Wirkt nur in Demosaic und rekonstruierten R/G/B-Ansichten, nicht in RAW-Intensität, CFA, Remosaic oder MONO. Die Werte bleiben über Dateien, Bildschließen/-öffnen, Frames, Modi, Bittiefe und Formatwechsel erhalten. Nur der eigene Reset oder Neustart setzt auf 1; Belichtungs- und Schwarz-/Weißpunkt-Reset behält den Weißabgleich."
-    },
-    {
-      "id": "sampling",
-      "title": "Neutrale Messfläche und einmalige Schätzung",
-      "text": "Nach Graupunkt liest ein Linksklick auf eine neutrale graue/weiße Fläche 32×32 L0-Quellpixel innerhalb des Bildes. Ziehen übernimmt nicht; Esc, Rechtsklick oder dieselbe Schaltfläche bricht ohne ROI-Änderung ab. Einmal schätzen verwendet den aktuellen ROI, sonst das ganze Bild. CFA/Phase bestimmt die Kanäle; der Schwarzpunkt wird abgezogen, Gr/Gb werden nach gültigen Anzahlen zusammengeführt und R/B aus den Mittelwertverhältnissen zu G berechnet. Vollständige CFA-Blöcke werden gleichmäßig bis zu 1,048,576 Quellpixeln ausgewählt; fehlende, sehr dunkle oder nahezu übersteuerte Blöcke entfallen. Dominante Farben können die Grauweltannahme verfälschen; zu wenige Werte oder Verstärkung außerhalb des Bereichs behalten alte Werte."
-    },
-    {
-      "id": "boundaries",
-      "title": "Anzeige, Daten und ausstehende Vorgänge",
-      "text": "Die Verstärkung wirkt vor der 8-Bit-Vorschauquantisierung und erscheint in PNG der aktuellen/gesamten Vorschau sowie der Bildzwischenablage. DN bei hohem Zoom, Statistik, RAW/Remosaic/RGB48-Export und Rekonstruktion bleiben unverändert. Gemessen werden CFA-Werte nach dem Gesamtversatz, ohne Anzeige-Weißabgleich oder Belichtung. Versatz-, Datei-, Frame-, ROI-, Schwarzpunkt- oder Formatwechsel sowie manuelle Eingaben verwerfen ausstehende Schätzungen, damit späte Antworten keinen neueren Zustand überschreiben; Abbruch löscht keine angewendeten Werte. Anzeigekacheln behalten 16-Bit-DN; Schwarz-/Weißpunkte, Weißabgleich und EV werden vor der abschließenden 8-Bit-Ausgabe gemeinsam berechnet. G=1 ist die Referenz für die Kanalverhältnisse. Alle rekonstruierten Farbansichten teilen durch max(R,1,B), um gemeinsame Helligkeitsreserve für die Verstärkung zu schaffen. Das Bild kann dunkler werden, gespeicherte R/B und EV bleiben gleich. Der Faktor hängt nur von den Verstärkungen ab, nicht vom Bildinhalt; EV regelt die Helligkeit. Bereits im RAW gesättigte Daten lassen sich nicht wiederherstellen."
-    }
-  ]
-};
-
 const MANUAL_UPDATE_NOTES: Readonly<Record<ResolvedLocale, string>> = {
   "zh-CN": "当前版本在关于页左下提供“检查更新”。只有点击才后台读取 GitHub Latest 的重定向响应头，不使用 GitHub API 或解析发布 HTML；启动、打开 RAW 和打开关于都不自动检查。关闭关于后检查继续，重新打开保留检查中或最终结果，仅在当前进程有效。网络超时会结束检查，不阻塞图像操作；发现适配发布包后由用户点击、交给默认浏览器下载。",
   "en": "eRAW provides Check for updates at the bottom left of About. Only a click starts a background check of GitHub Latest redirect headers; it uses neither the GitHub API nor release HTML parsing. Startup, RAW opening and About opening do not check automatically. Closing About leaves the request running, and reopening retains its pending or completed state for this process only. Network deadlines end stalled checks without blocking image work. A confirmed compatible package opens in the default browser only when clicked.",
@@ -1135,7 +981,11 @@ export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
     const sections = [...catalog.sections];
     const index = sections.findIndex((section) => section.id === "workflow") + 1;
     sections.splice(index, 0, createCliHelpSection(locale));
-    return { ...catalog, sections: sections.map((section) => {
+    sections.push(...createProcessingHelpSections(locale));
+    const byId = new Map(sections.map(section => [section.id, section]));
+    return { ...catalog, sections: HELP_READING_ORDER.map(id => {
+      const section = byId.get(id);
+      if (!section) throw new Error(`help_section_missing:${id}`);
       const note = ["remosaic", "export", "cli"].includes(section.id) ? REORDER_BOUNDARY_NOTES[locale]
         : section.id === "inspection" ? ORIGINAL_DN_NOTES[locale]
         : section.id === "charts" ? CHART_SAMPLING_NOTES[locale]
@@ -1149,14 +999,10 @@ export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
       const fileList = guide ? `<div data-help-file-list>${guide.blocks.map((block) => `<div class="help-prose" data-file-list-topic="${block.id}"><h3>${block.title}</h3><p>${block.text}</p></div>`).join("")}</div>` : "";
       const inputGuide = INPUT_CONTROLS_GUIDE[locale];
       const inputBody = section.id === "workflow" ? `<div class="help-prose" data-help-number-wheel><h3>${inputGuide.wheelTitle}</h3><p>${inputGuide.wheel}</p></div>`
-        : section.id === "rendering" ? `<div class="help-prose" data-help-parameter-groups><h3>${inputGuide.groupTitle}</h3><p>${inputGuide.group}</p></div>` : "";
-      const offsetGuide = section.id === "rendering" ? PREVIEW_OFFSET_GUIDE[locale] : null;
-      const offsetBody = offsetGuide ? `<div class="help-prose" data-help-preview-offset><h3>${offsetGuide.title}</h3><p>${offsetGuide.text}</p></div>` : "";
-      const whiteBalanceGuide = section.id === "rendering" ? WHITE_BALANCE_GUIDE[locale] : null;
-      const whiteBalanceBody = whiteBalanceGuide ? '<div data-help-white-balance>' + whiteBalanceGuide.map((block) =>
-        '<div class="help-prose" data-white-balance-topic="' + block.id + '"><h3>' + block.title + '</h3><p>' + block.text + '</p></div>',
-      ).join("") + '</div>' : "";
-      return paragraphs.length || guide || offsetGuide || whiteBalanceGuide ? { ...section, ...(guide ? { title: guide.title, summary: guide.summary, readingTime: guide.readingTime } : {}), body: `<div class="help-prose">${paragraphs.map((text) => `<p>${text}</p>`).join("")}</div>${section.body}${fileList}${inputBody}${offsetBody}${whiteBalanceBody}` } : section;
+        : section.id === "pipeline" ? `<div class="help-prose" data-help-parameter-groups><h3>${inputGuide.groupTitle}</h3><p>${inputGuide.group}</p></div>` : "";
+      const readingGuide = section.id === "start" ? processingReadingGuide(locale) : "";
+      return { ...section, ...(guide ? { title: guide.title, summary: guide.summary, readingTime: guide.readingTime } : {}),
+        body: `<div class="help-prose">${paragraphs.map(text => `<p>${text}</p>`).join("")}</div>${readingGuide}${section.body}${fileList}${inputBody}` };
     }) };
   };
   if (locale === "zh-CN") return withCli({ groups: HELP_GROUPS, sections: HELP_SECTIONS, ui: ZH_CN_UI });

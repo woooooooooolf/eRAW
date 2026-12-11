@@ -58,7 +58,7 @@ try{
   await execute('window.dispatchEvent(new KeyboardEvent("keydown",{key:"F1",bubbles:true}))');
   let handles;await waitFor(async()=>{handles=await request('GET',`/session/${session}/window/handles`);return handles.length===2},'single help window');
   const handle=handles.find(h=>h!==main);await request('POST',`/session/${session}/window`,{handle});
-  await waitFor(()=>execute('return document.querySelectorAll(".help-section").length===15||!!document.querySelector(".fatal-error")'),'manual startup');
+  await waitFor(()=>execute('return document.querySelectorAll(".help-section").length===20||!!document.querySelector(".fatal-error")'),'manual startup');
   await settled();return handle;
  }
  let help;
@@ -70,15 +70,21 @@ try{
   assert.equal(await execute('return new URLSearchParams(location.search).get("lang")'),locale,'initial language arrives with the URL');
   await checkGlyphs(`manual/${locale}`,await execute('return document.querySelector(".help-window").textContent'));
   await execute('window.__helpErrors=[];addEventListener("error",e=>window.__helpErrors.push(e.message));addEventListener("unhandledrejection",e=>window.__helpErrors.push(String(e.reason)))');
+  for(const target of ['pipeline','preview-offset','white-balance','display-exposure','rendering']){
+   await execute('document.querySelector(`.help-section:not([hidden]) [data-help-target="${arguments[0]}"]`).click()',[target]);
+   await settled();const linked={crossLink:true,...await metrics()};records.push(linked);assertVisible(linked);assert.equal(linked.active,target);
+  }
   const ids=await execute('return Array.from(document.querySelectorAll("[data-help-section]"),e=>e.dataset.helpSection)');
-  assert.equal(ids.length,15);
+  assert.equal(ids.length,20);
   for(const size of [{width:1120,height:780},{width:780,height:560}]){
    await request('POST',`/session/${session}/window/rect`,size);
    for(const id of [...ids,'start']){
     await execute('document.querySelector(`[data-help-section="${arguments[0]}"]`).click()',[id]);await settled();
     const r={locale,size,...await metrics()};records.push(r);assertVisible(r);
-    assert.equal(r.active,id);assert.equal(await execute('return document.querySelectorAll(".help-section:not([hidden])").length'),1);
-    if((id==='start'||id==='rendering')&&size.width===1120)await shot(`${locale}-${id}`);
+    assert.equal(r.active,id);
+    if(id==='display-range')assert.ok(await execute('return document.querySelector("#display-range").textContent.includes("0≤L<U≤F")'),'the inequality is visible text');
+    assert.equal(await execute('return document.querySelectorAll(".help-section:not([hidden])").length'),1);
+    if((['pipeline','preview-offset','display-range','white-balance','display-exposure','rendering'].includes(id))&&size.width===1120)await shot(`${locale}-${id}`);
     // A page change must reset a previous long article's scroll.
     await execute('const article=document.querySelector(".help-document");article.scrollTop=article.scrollHeight');
    }
@@ -89,17 +95,17 @@ try{
  // Keep one window open while the main UI changes language/theme. Its current
  // page and visibility must survive rebuilding the localized catalog.
  await request('POST',`/session/${session}/window`,{handle:main});help=await openHelp();
- await execute('document.querySelector("[data-help-section=rendering]").click()');
+ await execute('document.querySelector("[data-help-section=white-balance]").click()');
  for(const locale of ['ja','zh-TW','fr','zh-CN','de','es','en']){
   await request('POST',`/session/${session}/window`,{handle:main});await language(locale);
   await execute('document.querySelector("#theme-button").click();document.querySelector("[data-theme-value=light-frost]").click()');
   await request('POST',`/session/${session}/window`,{handle:help});
   await waitFor(()=>execute('return document.documentElement.lang===arguments[0]&&document.documentElement.dataset.theme==="light-frost"',[locale]),'language/theme state');
-  await settled();const r={liveSync:true,...await metrics()};records.push(r);assertVisible(r);assert.equal(r.active,'rendering');
+  await settled();const r={liveSync:true,...await metrics()};records.push(r);assertVisible(r);assert.equal(r.active,'white-balance');
  }
- await shot('en-light-rendering');
+ await shot('en-light-white-balance');
  await closeNativeWindow({ label: "help", mainWindow: main, session, request, execute, waitFor });
- console.log(`Linux system-font coverage: ${fontReports.length} UI/manual catalogs; ${records.length} visible-page cases, seven fresh help windows, all 15 articles, minimum window and live language/theme sync passed.`);
+ console.log(`Linux system-font coverage: ${fontReports.length} UI/manual catalogs; ${records.length} visible-page cases, seven fresh help windows, all 20 articles, minimum window and live language/theme sync passed.`);
 }finally{
  await writeFile(join(output,'metrics.json'),JSON.stringify(records,null,2));
  await writeFile(join(output,'font-coverage.json'),JSON.stringify({files:fontRows.map(row=>row.split('\t')[0]),catalogs:fontReports},null,2));

@@ -42,6 +42,7 @@ Veröffentlicht werden eine eigenständige Windows-EXE und Linux-DEB/AppImage, j
 - Hierarchisches Kachel-Rendering, LOD und GPU-Kachelcache für große Bilder.
 - Zoom, Verschieben, Pixelprüfung, Erkennung des ursprünglichen CFA-Kanals und DN-Anzeige.
 - Zwölf Oberflächenthemen und sieben Sprachen, zur Laufzeit wechselbar. Der Entwicklungsstand ergänzt Windows Vista Aero Hell/Dunkel und Windows XP Luna (blaue Standardansicht); noch nicht veröffentlicht.
+- Das Entwicklungshandbuch umfasst 20 Artikel in sieben Sprachen mit eigenen Kapiteln zu Pipeline, Gesamtversatz, Anzeigefenster/Normierung, Weißabgleich und Belichtung. Vorschau, Originalstatistik und Datenexport bleiben klar getrennt (noch nicht veröffentlicht).
 
 ## Formate und Anzeige
 

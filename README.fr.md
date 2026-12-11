@@ -42,6 +42,7 @@ Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun
 - Rendu hiérarchique par tuiles, LOD et cache de tuiles GPU pour les grandes images.
 - Zoom, déplacement, inspection des pixels, identification du canal CFA d’origine et lecture du DN.
 - Douze thèmes d’interface et sept langues, commutables à tout moment. Le code de développement ajoute Windows Vista Aero clair/sombre et Windows XP Luna (apparence bleue par défaut) ; pas encore publié.
+- Le manuel de développement comporte 20 articles en sept langues : pipeline, décalage global, fenêtre/normalisation, balance et exposition ont leurs propres chapitres. Il sépare aperçu, statistiques originales et exports de données (pas encore publié).
 
 ## Formats et affichage
 

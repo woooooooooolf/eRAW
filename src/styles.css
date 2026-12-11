@@ -2154,3 +2154,11 @@ html[data-theme="light-xp-luna"] .export-progress { height: 14px; border: 1px so
   html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .primary-actions .tool-button { padding-inline: 8px; }
   html:is([data-theme$="-vista-aero"], [data-theme="light-xp-luna"]) .primary-actions .tool-button > span { display: none; }
 }
+
+/* Manual-only reading aids reuse the active theme without changing application chrome. */
+.help-pipeline-flow { grid-template-columns: minmax(0, 1fr); gap: 0; margin-bottom: 24px; }
+.help-related { display: flex; flex-wrap: wrap; gap: 9px 18px; margin: 18px 0; padding: 14px 0; border-block: 1px solid var(--border); font-family: system-ui, sans-serif; font-size: var(--font-sm); }
+.help-related strong { flex: 0 0 100%; color: var(--text); }
+.help-related a { color: var(--cyan-bright); text-decoration: underline; text-underline-offset: 3px; overflow-wrap: anywhere; }
+.help-related a:hover { color: var(--text); }
+.help-related a:focus-visible { outline: 1px solid var(--cyan); outline-offset: 3px; }
