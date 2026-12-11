@@ -27,7 +27,7 @@
 
 ## 当前工程快照
 
-- 当前版本：`V1.1.1`
+- 当前版本：`V1.2.0`
 - 目标平台：Windows x64、Ubuntu 24.04 LTS x64（GNOME；Linux 首版提供 DEB/AppImage）
 - 桌面框架：Tauri 2.13
 - Rust 最低构建版本：1.94

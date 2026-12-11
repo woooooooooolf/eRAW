@@ -36,13 +36,13 @@ Les versions proposent un EXE Windows autonome et des DEB/AppImage Linux, chacun
 - Prise en charge de Mono, de quatre motifs Bayer et de quatre motifs Quad CFA.
 - Taille active, décalage d’en-tête, stride et alignement des lignes/trames configurables, avec navigation multiframe.
 - Affichages de l’intensité RAW, du CFA, du Remosaic, du Demosaic et des canaux R/G/B individuels.
-- La balance des blancs d’affichage propose des gains R/B manuels, un échantillon neutre et une estimation ponctuelle du ROI ou de l’image entière. Les gains persistent entre fichiers, images et formats ; les PNG incluent l’effet, tandis que DN, statistiques et données exportées restent inchangés (source de développement, non publiée). L’affichage conserve les DN sur 16 bits jusqu’à la sortie finale et réserve une marge commune aux gains ; l’image peut s’assombrir et EV permet de régler la luminosité.
-- Le décalage global ajoute et limite des DN entiers avant la reconstruction de l’aperçu, pour soustraire un niveau noir commun. Un seul champ ; 0 annule. Statistiques et exports RAW/RGB48 utilisent toujours les données d’origine (développement, non publié).
-- Les paramètres séparent traitement et présentation. Les champs numériques ayant le focus prennent en charge la molette verticale sans modificateur selon leur pas et leurs limites (développement, non publié).
+- La balance des blancs d’affichage propose des gains R/B manuels, un échantillon neutre et une estimation ponctuelle du ROI ou de l’image entière. Les gains persistent entre fichiers, images et formats ; les PNG incluent l’effet, tandis que DN, statistiques et données exportées restent inchangés. L’affichage conserve les DN sur 16 bits jusqu’à la sortie finale et réserve une marge commune aux gains ; l’image peut s’assombrir et EV permet de régler la luminosité.
+- Le décalage global ajoute et limite des DN entiers avant la reconstruction de l’aperçu, pour soustraire un niveau noir commun. Un seul champ ; 0 annule. Statistiques et exports RAW/RGB48 utilisent toujours les données d’origine.
+- Les paramètres séparent traitement et présentation. Les champs numériques ayant le focus prennent en charge la molette verticale sans modificateur selon leur pas et leurs limites.
 - Rendu hiérarchique par tuiles, LOD et cache de tuiles GPU pour les grandes images.
 - Zoom, déplacement, inspection des pixels, identification du canal CFA d’origine et lecture du DN.
-- Douze thèmes d’interface et sept langues, commutables à tout moment. Le code de développement ajoute Windows Vista Aero clair/sombre et Windows XP Luna (apparence bleue par défaut) ; pas encore publié.
-- Le manuel de développement comporte 20 articles en sept langues : pipeline, décalage global, fenêtre/normalisation, balance et exposition ont leurs propres chapitres. Il sépare aperçu, statistiques originales et exports de données (pas encore publié).
+- Douze thèmes d’interface et sept langues, commutables à tout moment. Inclut Windows Vista Aero clair/sombre et Windows XP Luna (apparence bleue par défaut).
+- Le manuel intégré comporte 20 articles en sept langues : pipeline, décalage global, fenêtre/normalisation, balance et exposition ont leurs propres chapitres. Il sépare aperçu, statistiques originales et exports de données.
 
 ## Formats et affichage
 
@@ -122,7 +122,7 @@ Consultez l’[index de la documentation technique](docs/README.md) pour les dé
 
 - eRAW sert au diagnostic des données brutes du capteur ; il n’effectue pas d’amélioration photographique telle que la réduction du bruit, l’accentuation, l’étalonnage colorimétrique du capteur ou la réparation des pixels défectueux.
 - Le Demosaic utilise actuellement un algorithme bilinéaire.
-- La sélection d’un ROI rectangulaire, la saisie de coordonnées et les statistiques de région sur les DN CFA RAW L0 sont prises en charge. Le ROI sélectionné affiche ses coordonnées et dimensions adaptées au thème en haut à droite de l’aperçu ; sans sélection, l’indication est masquée (source en développement, non publié). La sélection du ROI à la souris et sa bordure fonctionnent dans tous les modes disponibles, dont Demosaic, R/G/B et Remosaic. Changer de mode conserve le ROI et l’état de sélection. Les coordonnées restent celles de l’image source et les statistiques lisent les DN CFA bruts L0.
+- La sélection d’un ROI rectangulaire, la saisie de coordonnées et les statistiques de région sur les DN CFA RAW L0 sont prises en charge. Le ROI sélectionné affiche ses coordonnées et dimensions adaptées au thème en haut à droite de l’aperçu ; sans sélection, l’indication est masquée. La sélection du ROI à la souris et sa bordure fonctionnent dans tous les modes disponibles, dont Demosaic, R/G/B et Remosaic. Changer de mode conserve le ROI et l’état de sélection. Les coordonnées restent celles de l’image source et les statistiques lisent les DN CFA bruts L0.
 - Aucun traitement par lots générique n’est proposé.
 
 ## Maintenance et contributions
@@ -139,4 +139,4 @@ eRAW est distribué sous la [GNU General Public License v3.0 or later](LICENSE).
 
 La première cible Linux est Ubuntu 24.04 LTS x64 (GNOME), avec DEB et AppImage et un fichier `.sha256` pour chacun. Après installation du DEB, utilisez `eraw` ; accordez le droit d’exécution à l’AppImage. Consultez le [guide Linux](docs/LINUX.md) pour la compilation, l’installation, les tests WSL/automatisés et les limites de validation du bureau natif.
 
-Linux utilise les polices système pour l’interface et le manuel. Si des caractères manquent sur un système minimal ou avec AppImage, installez `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math` ; le DEB local non publié déclare ces dépendances.
+Linux utilise les polices système pour l’interface et le manuel. Si des caractères manquent sur un système minimal ou avec AppImage, installez `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math` ; le DEB déclare ces dépendances.

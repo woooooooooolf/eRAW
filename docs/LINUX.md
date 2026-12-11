@@ -22,7 +22,7 @@ eraw --version
 eraw --check ./image.raw --width 640 --height 480 --packing unpacked8 --cfa MONO
 ```
 
-DEB 由 Tauri 生成桌面入口和图标，声明 GTK/WebKitGTK 及本程序原生 TLS 所需的 `libssl3t64` 等运行依赖，以及用于七语界面和 MathML 的 `fonts-dejavu-core`、`fonts-noto-cjk`、`fonts-texgyre-math` 系统字体包（本地待发布变更）；使用 apt 安装以处理依赖。软件包名为 `e-raw`，可通过 `sudo apt remove e-raw` 卸载。
+DEB 由 Tauri 生成桌面入口和图标，声明 GTK/WebKitGTK 及本程序原生 TLS 所需的 `libssl3t64` 等运行依赖，以及用于七语界面和 MathML 的 `fonts-dejavu-core`、`fonts-noto-cjk`、`fonts-texgyre-math` 系统字体包；使用 apt 安装以处理依赖。软件包名为 `e-raw`，可通过 `sudo apt remove e-raw` 卸载。
 
 AppImage 无需系统安装，下载后设置执行权限：
 

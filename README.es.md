@@ -36,13 +36,13 @@ Se distribuyen un EXE independiente de Windows y DEB/AppImage de Linux, cada uno
 - Admite Mono, cuatro patrones Bayer y cuatro patrones Quad CFA.
 - Permite configurar el tamaño activo, el desplazamiento de cabecera y el stride y la alineación de filas y fotogramas, con navegación entre varios fotogramas.
 - Vistas de intensidad RAW, CFA, Remosaic, Demosaic y canales R/G/B individuales.
-- El balance de blancos de visualización ofrece ganancias R/B manuales, selección de una zona neutra y estimación única del ROI o fotograma completo. Las ganancias persisten entre archivos, fotogramas y formatos; PNG incluye el efecto, mientras DN, estadísticas y datos exportados no cambian (código de desarrollo; aún no publicado). La visualización conserva DN de 16 bits hasta la salida final y deja margen común para las ganancias; la imagen puede oscurecerse y EV permite ajustar el brillo.
-- El desplazamiento global suma y limita DN enteros antes de reconstruir la vista previa y permite restar un nivel negro común. Un solo campo; 0 lo anula. Estadísticas y exportaciones RAW/RGB48 siempre usan datos originales (desarrollo; aún no publicado).
-- Los parámetros se agrupan en procesamiento y presentación. Los campos numéricos enfocados admiten la rueda vertical sin modificadores según su paso y límites (desarrollo; aún no publicado).
+- El balance de blancos de visualización ofrece ganancias R/B manuales, selección de una zona neutra y estimación única del ROI o fotograma completo. Las ganancias persisten entre archivos, fotogramas y formatos; PNG incluye el efecto, mientras DN, estadísticas y datos exportados no cambian. La visualización conserva DN de 16 bits hasta la salida final y deja margen común para las ganancias; la imagen puede oscurecerse y EV permite ajustar el brillo.
+- El desplazamiento global suma y limita DN enteros antes de reconstruir la vista previa y permite restar un nivel negro común. Un solo campo; 0 lo anula. Estadísticas y exportaciones RAW/RGB48 siempre usan datos originales.
+- Los parámetros se agrupan en procesamiento y presentación. Los campos numéricos enfocados admiten la rueda vertical sin modificadores según su paso y límites.
 - Renderizado jerárquico por mosaicos, LOD y caché de mosaicos en la GPU para imágenes grandes.
 - Zoom, desplazamiento, inspección de píxeles, identificación del canal CFA original y lectura de DN.
-- Doce temas de interfaz y siete idiomas, intercambiables al instante. El código de desarrollo añade Windows Vista Aero claro/oscuro y Windows XP Luna (apariencia azul predeterminada); aún no publicado.
-- El manual de desarrollo reúne 20 artículos en siete idiomas: pipeline, desplazamiento global, ventana/normalización, balance y exposición tienen capítulos propios. Separa vista previa, estadísticas originales y exportación de datos (aún no publicado).
+- Doce temas de interfaz y siete idiomas, intercambiables al instante. Incluye Windows Vista Aero claro/oscuro y Windows XP Luna (apariencia azul predeterminada).
+- El manual integrado reúne 20 artículos en siete idiomas: pipeline, desplazamiento global, ventana/normalización, balance y exposición tienen capítulos propios. Separa vista previa, estadísticas originales y exportación de datos.
 
 ## Formatos y visualización
 
@@ -122,7 +122,7 @@ Consulta el [índice de documentación técnica](docs/README.md) para conocer la
 
 - eRAW diagnostica datos sin procesar del sensor; no realiza mejoras fotográficas como reducción de ruido, enfoque, calibración de color del sensor o reparación de píxeles defectuosos.
 - Demosaic utiliza actualmente un algoritmo bilineal.
-- Se admiten la selección de ROI rectangular, la entrada de coordenadas y las estadísticas regionales sobre DN CFA RAW de nivel L0. El ROI seleccionado muestra coordenadas y dimensiones adaptadas al tema arriba a la derecha de la vista previa; sin selección se oculta (código en desarrollo, aún no publicado). La selección de ROI con el ratón y su borde funcionan en todos los modos disponibles, incluidos Demosaic, R/G/B y Remosaic. Cambiar de modo conserva el ROI y el estado de selección. Las coordenadas pertenecen a la imagen de origen y las estadísticas leen DN CFA originales de L0.
+- Se admiten la selección de ROI rectangular, la entrada de coordenadas y las estadísticas regionales sobre DN CFA RAW de nivel L0. El ROI seleccionado muestra coordenadas y dimensiones adaptadas al tema arriba a la derecha de la vista previa; sin selección se oculta. La selección de ROI con el ratón y su borde funcionan en todos los modos disponibles, incluidos Demosaic, R/G/B y Remosaic. Cambiar de modo conserva el ROI y el estado de selección. Las coordenadas pertenecen a la imagen de origen y las estadísticas leen DN CFA originales de L0.
 - No hay un flujo de procesamiento por lotes de propósito general.
 
 ## Mantenimiento y contribuciones
@@ -139,4 +139,4 @@ eRAW se publica bajo la [GNU General Public License v3.0 or later](LICENSE).
 
 El primer destino Linux es Ubuntu 24.04 LTS x64 (GNOME), con DEB y AppImage y un `.sha256` para cada archivo. Tras instalar el DEB, use `eraw`; conceda permiso de ejecución al AppImage. Consulte la [guía de Linux](docs/LINUX.md) para compilación, instalación, pruebas WSL/automatizadas y límites de validación del escritorio nativo.
 
-Linux usa fuentes del sistema para la interfaz y el manual. Si faltan caracteres en un sistema mínimo o con AppImage, instale `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math`; el DEB local aún no publicado declara estas dependencias.
+Linux usa fuentes del sistema para la interfaz y el manual. Si faltan caracteres en un sistema mínimo o con AppImage, instale `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math`; el DEB declara estas dependencias.

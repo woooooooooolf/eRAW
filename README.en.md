@@ -36,13 +36,13 @@ Releases provide a standalone Windows EXE and Linux DEB/AppImage files, each wit
 - Supports Mono, four Bayer patterns, and four Quad CFA patterns.
 - Configurable active size, file-header offset, row/frame stride and alignment, with multi-frame navigation.
 - RAW intensity, CFA, Remosaic, Demosaic, and individual R/G/B channel views.
-- Display white balance offers manual R/B gains, neutral-patch picking and one-shot ROI/full-frame estimation. Gains persist across files, frames and format changes; PNG captures include the effect while DN, statistics and data exports stay unchanged (development source; not released yet). Display keeps 16-bit DN until final output and reserves common brightness headroom for white-balance gains; the image may darken and EV adjusts brightness.
-- Global offset adds/clamps integer DN before preview reconstruction for simple manual black subtraction. One input; enter 0 to clear. Statistics and RAW/RGB48 data exports always use source data (development source; not released yet).
-- Parameters are grouped into Image processing and Image presentation. Focused numeric inputs support plain vertical wheel stepping within their bounds (development source; not released yet).
+- Display white balance offers manual R/B gains, neutral-patch picking and one-shot ROI/full-frame estimation. Gains persist across files, frames and format changes; PNG captures include the effect while DN, statistics and data exports stay unchanged. Display keeps 16-bit DN until final output and reserves common brightness headroom for white-balance gains; the image may darken and EV adjusts brightness.
+- Global offset adds/clamps integer DN before preview reconstruction for simple manual black subtraction. One input; enter 0 to clear. Statistics and RAW/RGB48 data exports always use source data.
+- Parameters are grouped into Image processing and Image presentation. Focused numeric inputs support plain vertical wheel stepping within their bounds.
 - Hierarchical tiled rendering, LOD, and a GPU tile cache for large images.
 - Zooming, panning, pixel inspection, raw CFA channel identification, and DN readout.
-- Twelve UI themes and seven interface languages, switchable at runtime. Development source adds Windows Vista Aero Light/Dark and Windows XP Luna (default blue appearance); not released yet.
-- The development manual has 20 articles in seven languages, with a pipeline overview and separate global-offset, display-window/normalization, white-balance and exposure chapters. It distinguishes preview, source statistics and data exports (not released yet).
+- Twelve UI themes and seven interface languages, switchable at runtime. Includes Windows Vista Aero Light/Dark and Windows XP Luna (default blue appearance).
+- The built-in manual has 20 articles in seven languages, with a pipeline overview and separate global-offset, display-window/normalization, white-balance and exposure chapters. It distinguishes preview, source statistics and data exports.
 
 ## Formats and display
 
@@ -122,7 +122,7 @@ See the [engineering documentation index](docs/README.md) for product decisions,
 
 - eRAW diagnoses raw sensor data; it does not perform photo enhancement such as denoising, sharpening, sensor color calibration, or bad-pixel repair.
 - Demosaic currently uses a bilinear algorithm.
-- Rectangular ROI selection, coordinate entry, and region statistics over L0 raw CFA DN are supported. A selected ROI shows theme-aware coordinates and dimensions at the preview’s top-right; the hint is hidden without a selection (development source; not released yet). Mouse ROI selection and its boundary work in every available display mode, including Demosaic, R/G/B and Remosaic. Mode changes preserve the selection and mouse-selection state. Coordinates always refer to the source image, and statistics still read L0 raw CFA DN.
+- Rectangular ROI selection, coordinate entry, and region statistics over L0 raw CFA DN are supported. A selected ROI shows theme-aware coordinates and dimensions at the preview’s top-right; the hint is hidden without a selection. Mouse ROI selection and its boundary work in every available display mode, including Demosaic, R/G/B and Remosaic. Mode changes preserve the selection and mouse-selection state. Coordinates always refer to the source image, and statistics still read L0 raw CFA DN.
 - There is no general-purpose batch-processing workflow.
 
 ## Maintenance and contributions
@@ -139,4 +139,4 @@ eRAW is released under the [GNU General Public License v3.0 or later](LICENSE).
 
 The first Linux target is Ubuntu 24.04 LTS x64 (GNOME), with both DEB and AppImage plus a separate `.sha256` for each. After DEB installation use `eraw`; give the AppImage execute permission before running it. See [Linux support](docs/LINUX.md) for builds, installation, WSL/automated verification and native desktop validation limits.
 
-Linux uses system fonts for the UI and manual. On minimal systems or with AppImage, install `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math` if glyphs are missing; the local unreleased DEB declares these dependencies.
+Linux uses system fonts for the UI and manual. On minimal systems or with AppImage, install `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math` if glyphs are missing; the DEB declares these dependencies.

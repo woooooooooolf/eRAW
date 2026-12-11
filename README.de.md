@@ -36,13 +36,13 @@ Veröffentlicht werden eine eigenständige Windows-EXE und Linux-DEB/AppImage, j
 - Unterstützt Mono, vier Bayer-Muster und vier Quad-CFA-Muster.
 - Konfigurierbare aktive Größe, Datei-Header-Offset, Zeilen-/Frame-Stride und Ausrichtung mit Navigation durch mehrere Frames.
 - Ansichten für RAW-Intensität, CFA, Remosaic, Demosaic und einzelne R/G/B-Kanäle.
-- Der Anzeige-Weißabgleich bietet manuelle R/B-Verstärkung, einen neutralen Messpunkt und eine einmalige ROI-/Ganzbildschätzung. Die Werte bleiben über Datei-, Frame- und Formatwechsel erhalten; PNG enthält den Effekt, DN, Statistik und Datenexport bleiben unverändert (Entwicklungsstand, noch nicht veröffentlicht). Die Anzeige behält 16-Bit-DN bis zur finalen Ausgabe und schafft gemeinsame Helligkeitsreserve für die Verstärkung; das Bild kann dunkler werden, EV regelt die Helligkeit.
-- Der Gesamtversatz addiert und begrenzt ganzzahlige DN vor der Vorschau-Rekonstruktion und kann einen gemeinsamen Schwarzpegel abziehen. Ein Eingabefeld; 0 hebt den Versatz auf. Statistik und RAW/RGB48-Export verwenden stets Quelldaten (Entwicklungsstand, noch nicht veröffentlicht).
-- Parameter sind in Bildverarbeitung und Bilddarstellung gegliedert. Fokussierte Zahlenfelder unterstützen das vertikale Mausrad ohne Zusatztaste gemäß Schrittweite und Grenzen (Entwicklungsstand, noch nicht veröffentlicht).
+- Der Anzeige-Weißabgleich bietet manuelle R/B-Verstärkung, einen neutralen Messpunkt und eine einmalige ROI-/Ganzbildschätzung. Die Werte bleiben über Datei-, Frame- und Formatwechsel erhalten; PNG enthält den Effekt, DN, Statistik und Datenexport bleiben unverändert. Die Anzeige behält 16-Bit-DN bis zur finalen Ausgabe und schafft gemeinsame Helligkeitsreserve für die Verstärkung; das Bild kann dunkler werden, EV regelt die Helligkeit.
+- Der Gesamtversatz addiert und begrenzt ganzzahlige DN vor der Vorschau-Rekonstruktion und kann einen gemeinsamen Schwarzpegel abziehen. Ein Eingabefeld; 0 hebt den Versatz auf. Statistik und RAW/RGB48-Export verwenden stets Quelldaten.
+- Parameter sind in Bildverarbeitung und Bilddarstellung gegliedert. Fokussierte Zahlenfelder unterstützen das vertikale Mausrad ohne Zusatztaste gemäß Schrittweite und Grenzen.
 - Hierarchisches Kachel-Rendering, LOD und GPU-Kachelcache für große Bilder.
 - Zoom, Verschieben, Pixelprüfung, Erkennung des ursprünglichen CFA-Kanals und DN-Anzeige.
-- Zwölf Oberflächenthemen und sieben Sprachen, zur Laufzeit wechselbar. Der Entwicklungsstand ergänzt Windows Vista Aero Hell/Dunkel und Windows XP Luna (blaue Standardansicht); noch nicht veröffentlicht.
-- Das Entwicklungshandbuch umfasst 20 Artikel in sieben Sprachen mit eigenen Kapiteln zu Pipeline, Gesamtversatz, Anzeigefenster/Normierung, Weißabgleich und Belichtung. Vorschau, Originalstatistik und Datenexport bleiben klar getrennt (noch nicht veröffentlicht).
+- Zwölf Oberflächenthemen und sieben Sprachen, zur Laufzeit wechselbar. Enthalten sind Windows Vista Aero Hell/Dunkel und Windows XP Luna (blaue Standardansicht).
+- Das integrierte Handbuch umfasst 20 Artikel in sieben Sprachen mit eigenen Kapiteln zu Pipeline, Gesamtversatz, Anzeigefenster/Normierung, Weißabgleich und Belichtung. Vorschau, Originalstatistik und Datenexport bleiben klar getrennt.
 
 ## Formate und Anzeige
 
@@ -122,7 +122,7 @@ Im [Index der technischen Dokumentation](docs/README.md) finden Sie Produktentsc
 
 - eRAW dient der Diagnose roher Sensordaten; Fotoverbesserungen wie Rauschreduzierung, Schärfung, Farbkalibrierung des Sensors oder Reparatur defekter Pixel werden nicht durchgeführt.
 - Demosaic verwendet derzeit einen bilinearen Algorithmus.
-- Rechteckige ROI-Auswahl, Koordinateneingabe und Bereichsstatistiken über rohe L0-CFA-DN werden unterstützt. Ein ausgewählter ROI zeigt themengerechte Koordinaten und Abmessungen rechts oben in der Vorschau; ohne Auswahl bleibt der Hinweis verborgen (Entwicklungsstand, noch nicht veröffentlicht). Maus-ROI und Auswahlrahmen funktionieren in allen verfügbaren Anzeigemodi, einschließlich Demosaic, R/G/B und Remosaic. Ein Moduswechsel behält ROI und Auswahlzustand bei. Die Koordinaten beziehen sich auf das Quellbild; die Statistik liest weiterhin rohe L0-CFA-DN.
+- Rechteckige ROI-Auswahl, Koordinateneingabe und Bereichsstatistiken über rohe L0-CFA-DN werden unterstützt. Ein ausgewählter ROI zeigt themengerechte Koordinaten und Abmessungen rechts oben in der Vorschau; ohne Auswahl bleibt der Hinweis verborgen. Maus-ROI und Auswahlrahmen funktionieren in allen verfügbaren Anzeigemodi, einschließlich Demosaic, R/G/B und Remosaic. Ein Moduswechsel behält ROI und Auswahlzustand bei. Die Koordinaten beziehen sich auf das Quellbild; die Statistik liest weiterhin rohe L0-CFA-DN.
 - Es gibt keinen allgemeinen Stapelverarbeitungsablauf.
 
 ## Wartung und Beiträge
@@ -139,4 +139,4 @@ eRAW wird unter der [GNU General Public License v3.0 or later](LICENSE) veröffe
 
 Das erste Linux-Ziel ist Ubuntu 24.04 LTS x64 (GNOME), mit DEB und AppImage sowie einer eigenen `.sha256`-Datei für jedes Paket. Nach der DEB-Installation verwenden Sie `eraw`; das AppImage benötigt Ausführungsrechte. Hinweise zu Build, Installation, WSL/automatisierten Tests und den Grenzen der nativen Desktop-Prüfung stehen im [Linux-Leitfaden](docs/LINUX.md).
 
-Linux verwendet Systemschriften für Oberfläche und Handbuch. Bei fehlenden Zeichen auf Minimalsystemen oder mit AppImage installieren Sie `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math`; das lokale, noch unveröffentlichte DEB deklariert diese Abhängigkeiten.
+Linux verwendet Systemschriften für Oberfläche und Handbuch. Bei fehlenden Zeichen auf Minimalsystemen oder mit AppImage installieren Sie `fonts-dejavu-core fonts-noto-cjk fonts-texgyre-math`; das DEB deklariert diese Abhängigkeiten.
