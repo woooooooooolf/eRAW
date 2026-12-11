@@ -135,6 +135,7 @@ jobs:
         run: |
           xvfb-run -a node tests/linux-webdriver.mjs
           xvfb-run -a node tests/help-localization-webdriver.mjs
+          xvfb-run -a node tests/theme-components-webdriver.mjs
           xvfb-run -a node tests/roi-modes-webdriver.mjs
           xvfb-run -a node tests/file-list-layout-webdriver.mjs
           xvfb-run -a node tests/white-balance-webdriver.mjs

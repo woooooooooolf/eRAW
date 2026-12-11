@@ -1,3 +1,4 @@
+import { applyWindowTheme, nativeThemeFor } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { emitTo, listen } from "@tauri-apps/api/event";
 import { WebviewWindow } from "@tauri-apps/api/webviewWindow";
@@ -360,6 +361,7 @@ export class ErawApp {
 
   constructor(root: HTMLElement, startup: StartupDocument | null = null) {
     this.root = root;
+    void applyWindowTheme(this.settings.theme);
     if (startup) {
       this.descriptor = startup.document.descriptor;
       this.processing = startup.processing;
@@ -2097,7 +2099,7 @@ export class ErawApp {
   }
 
   private applyTheme(): void {
-    document.documentElement.dataset.theme = this.settings.theme;
+    void applyWindowTheme(this.settings.theme);
     const selected = THEMES.find((theme) => theme.id === this.settings.theme)!;
     const selectedName = t(themeMessageKey(selected.id));
     const button = this.get("theme-button");
@@ -2288,6 +2290,7 @@ export class ErawApp {
       return;
     }
     const helpWindow = new WebviewWindow("help", {
+      theme: nativeThemeFor(this.settings.theme),
       url: `index.html?${new URLSearchParams({ help: "1", lang: this.settings.language, theme: this.settings.theme })}`,
       title: `eRAW - ${t("helpWindow.title")}`,
       width: 1120,
@@ -2448,7 +2451,8 @@ export class ErawApp {
       return;
     }
     const statisticsWindow = new WebviewWindow("statistics", {
-      url: "index.html?statistics=1",
+      theme: nativeThemeFor(this.settings.theme),
+      url: `index.html?${new URLSearchParams({ statistics: "1", theme: this.settings.theme })}`,
       title: `eRAW - ${t("statistics.title")}`,
       width: 1180,
       height: 760,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
+import { readFile, readdir } from "node:fs/promises";
 import test from "node:test";
 import ts from "typescript";
 
@@ -170,4 +170,14 @@ test("the empty-state RGGB mark animates only while motion is allowed", () => {
     styleSource,
     /html\[data-reduce-motion="true"\] \.empty-grid span\s*\{[^}]*animation:\s*none !important/,
   );
+});
+
+
+test("desktop CSS custom properties have CSS or runtime definitions", async () => {
+  const files=(await readdir(new URL("../src/",import.meta.url))).filter(name=>name.endsWith(".ts"));
+  const runtime=(await Promise.all(files.map(name=>readFile(new URL(`../src/${name}`,import.meta.url),"utf8")))).join("\n");
+  const definitions=new Set([...styleSource.matchAll(/(--[\w-]+)\s*:/g),...runtime.matchAll(/(--[\w-]+)\s*:/g)].map(match=>match[1]));
+  for(const match of runtime.matchAll(/setProperty\(["'](--[\w-]+)/g))definitions.add(match[1]);
+  const missing=[...new Set([...styleSource.matchAll(/var\(\s*(--[\w-]+)/g)].map(match=>match[1]))].filter(name=>!definitions.has(name));
+  assert.deepEqual(missing,[],"a component must not fall back from an undefined theme variable");
 });

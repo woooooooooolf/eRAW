@@ -1110,6 +1110,16 @@ const LINUX_FONT_NOTES: Readonly<Record<ResolvedLocale, string>> = {
   de: "Linux verwendet Systemschriften für Oberfläche, Dateinamen und Handbuchformeln. Bei fehlenden Zeichen auf Minimalsystemen oder mit AppImage installieren Sie fonts-dejavu-core, fonts-noto-cjk und fonts-texgyre-math; eRAW liefert keine Schriftdateien mit. Die Hilfe zeigt eine Lademeldung und Startfehler an. Warten Sie, bis Inhaltsverzeichnis und aktueller Artikel sichtbar sind.",
 };
 
+const THEME_UI_NOTES: Readonly<Record<ResolvedLocale, string>> = {
+  "zh-CN": "九套主题统一控制画布工具、帧选择、滚动条、导出提示和图表辅助控件的底色、文字、边框及交互状态；扁平主题使用平整的选中态，高对比主题强调边界。主窗口、独立统计和帮助手册同步主题；平台支持时也同步原生窗口明暗，系统托管的对话框保留平台外观。主题不改变 DN、统计、图像内容、R/G/B 通道语义色或用户自选网格与缺失颜色。",
+  en: "The nine themes cover canvas controls, frame selection, scrollbars, export messages and chart controls, including surfaces, text, borders and interaction states. Flat themes use flat selection fills; high contrast emphasizes boundaries. The main, statistics and manual windows stay synchronized, with native light/dark hints where supported; system dialogs retain platform styling. Themes do not alter DN, statistics, image content, R/G/B meanings or custom grid/missing-data colors.",
+  "zh-TW": "九套主題統一控制畫布工具、影格選擇、捲動條、匯出提示與圖表輔助控制項的底色、文字、邊框和互動狀態；扁平主題使用平整選取色，高對比主題強調邊界。主視窗、獨立統計與說明手冊同步主題；平台支援時也同步原生視窗明暗，系統對話框保留平台外觀。主題不改變 DN、統計、影像內容、R/G/B 語意或自訂網格與缺失顏色。",
+  ja: "9 種類のテーマはキャンバス操作、フレーム選択、スクロールバー、出力メッセージ、グラフ操作部の背景・文字・枠・状態を統一します。フラットでは選択色を平坦にし、高コントラストでは境界を強調します。メイン・独立統計・マニュアルは同期し、対応環境ではネイティブウィンドウの明暗も同期します。システムダイアログは OS の外観に従います。DN、統計、画像内容、R/G/B の意味、指定したグリッドや欠損色は変えません。",
+  es: "Los nueve temas incluyen controles del lienzo, fotogramas, barras de desplazamiento, mensajes de exportación y controles de gráficos, con superficies, texto, bordes y estados coherentes. Los temas planos usan rellenos planos; el alto contraste destaca los bordes. Las ventanas principal, estadística y del manual se sincronizan, con indicaciones nativas claras/oscuras cuando se admiten; los diálogos del sistema conservan su estilo. No se alteran DN, estadísticas, imagen, significado R/G/B ni colores personalizados de cuadrícula o datos faltantes.",
+  fr: "Les neuf thèmes harmonisent les commandes du canevas, les images, les barres de défilement, les messages d’export et les commandes des graphiques : fond, texte, bordures et états. Les thèmes plats emploient des aplats ; le contraste élevé renforce les limites. Les fenêtres principale, statistiques et manuel restent synchronisées, avec une indication native claire/sombre si disponible ; les dialogues système gardent leur apparence. DN, statistiques, contenu de l’image, sens R/G/B et couleurs personnalisées de grille ou de données manquantes restent inchangés.",
+  de: "Die neun Themen umfassen Canvas-Steuerung, Frame-Auswahl, Bildlaufleisten, Exportmeldungen und Diagrammsteuerung mit einheitlichen Flächen, Texten, Rändern und Zuständen. Flache Themen nutzen flache Auswahlflächen, hoher Kontrast betont Grenzen. Haupt-, Statistik- und Handbuchfenster bleiben synchron; native Hell-/Dunkelhinweise werden unterstützt, soweit die Plattform dies erlaubt. Systemdialoge behalten ihren Plattformstil. DN, Statistik, Bildinhalt, R/G/B-Bedeutung und eigene Raster-/Fehlfarben bleiben unverändert.",
+};
+
 export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
   const withCli = (catalog: HelpCatalog): HelpCatalog => {
     const sections = [...catalog.sections];
@@ -1122,6 +1132,7 @@ export function getHelpCatalog(locale: ResolvedLocale): HelpCatalog {
         : section.id === "rendering" ? CAPTURE_LIFECYCLE_NOTES[locale] : "";
       const paragraphs = [note, IMPLEMENTATION_DETAILS[locale][section.id],
         section.id === "workflow" ? MANUAL_UPDATE_NOTES[locale] : "",
+        section.id === "workflow" ? THEME_UI_NOTES[locale] : "",
         section.id === "boundaries" ? LINUX_FONT_NOTES[locale] : ""].filter(Boolean);
       const guide = section.id === "workflow" ? FILE_LIST_GUIDE[locale] : null;
       const fileList = guide ? `<div data-help-file-list>${guide.blocks.map((block) => `<div class="help-prose" data-file-list-topic="${block.id}"><h3>${block.title}</h3><p>${block.text}</p></div>`).join("")}</div>` : "";

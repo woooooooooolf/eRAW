@@ -1,3 +1,4 @@
+import { applyWindowTheme } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { emit, emitTo, listen } from "@tauri-apps/api/event";
 import { getCurrentWindow } from "@tauri-apps/api/window";
@@ -47,7 +48,7 @@ export class StatisticsWindowApp {
   private async initialize(): Promise<void> {
     await listen<StatisticsWindowPayload>("statistics:state", (event) => {
       setLanguagePreference(event.payload.language);
-      document.documentElement.dataset.theme = event.payload.theme;
+      void applyWindowTheme(event.payload.theme);
       this.panel.setState(event.payload.state);
       document.title = event.payload.state.documentName
         ? `${event.payload.state.documentName} — ${t("statistics.title")}`

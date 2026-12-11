@@ -33,7 +33,7 @@
 
 ## README 示例截图
 
-当前截图使用内置 image_gen 生成的高山湖泊与花海彩图。将原 RGB 像素按 `round(byte*4095/255)` 映射后采样为 RGGB、12bit、Unpacked16 LE LSB RAW，由当前构建的 eRAW 执行 Demosaic 并展示；没有手工改写软件界面。七语 README 与中英文主页的深浅主题截图同时核对参数栏、统计栏和文件列表；示例选中 X[200, 1450]、Y[100, 840] 的 ROI，以实际坐标信息条展示当前选区。截图更新流程见 [WORKFLOW.md](WORKFLOW.md#readme-与界面截图同步)。
+当前截图使用内置 image_gen 生成的高山湖泊与花海彩图。将原 RGB 像素按 `round(byte*4095/255)` 映射后采样为 RGGB、12bit、Unpacked16 LE LSB RAW，由当前构建的 eRAW 执行 Demosaic 并展示；演示文件连续存放该图的两帧相同原始像素，以展示多帧控制条。没有手工改写软件界面。七语 README 与中英文主页的深浅主题截图同时核对参数栏、统计栏和文件列表；示例选中 X[200, 1450]、Y[100, 840] 的 ROI，以实际坐标信息条展示当前选区。截图更新流程见 [WORKFLOW.md](WORKFLOW.md#readme-与界面截图同步)。
 
 生成提示词：
 

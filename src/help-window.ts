@@ -1,3 +1,4 @@
+import { applyWindowTheme } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
 import { getHelpCatalog, type HelpCatalog } from "./help-content-localized";
@@ -147,7 +148,7 @@ export class HelpWindowApp {
   private setState(payload: HelpWindowPayload): void {
     const previousLocale = getResolvedLocale();
     setLanguagePreference(payload.language);
-    document.documentElement.dataset.theme = payload.theme;
+    void applyWindowTheme(payload.theme);
     document.title = `eRAW - ${t("helpWindow.title")}`;
     if (getResolvedLocale() !== previousLocale) {
       this.catalog = getHelpCatalog(getResolvedLocale());

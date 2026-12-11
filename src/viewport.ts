@@ -416,11 +416,16 @@ export class RawViewport {
     track.addEventListener("pointerdown", (event) => {
       event.preventDefault();
       track.setPointerCapture(event.pointerId);
+      thumb.classList.add("dragging");
       update(event);
     });
     track.addEventListener("pointermove", (event) => {
       if (track.hasPointerCapture(event.pointerId)) update(event);
     });
+    const finish = () => thumb.classList.remove("dragging");
+    track.addEventListener("pointerup", finish);
+    track.addEventListener("pointercancel", finish);
+    track.addEventListener("lostpointercapture", finish);
   }
 
   setDocument(document: DocumentInfo, preserveView = false): void {

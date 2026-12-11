@@ -101,6 +101,11 @@ function mixRgb(left: string, right: string, ratio: number): string {
   return `rgb(${a.map((value, index) => Math.round(value * (1 - ratio) + b[index] * ratio)).join(" ")})`;
 }
 
+function translucentRgb(color: string, alpha: number): string {
+  const channels = color.match(/[\d.]+/g)?.slice(0, 3) ?? ["128", "128", "128"];
+  return `rgba(${channels.join(",")},${alpha})`;
+}
+
 function groupColors(root: HTMLElement): Record<string, string> {
   const style = getComputedStyle(root);
   const red = rgbVariable(style, "--channel-red-rgb", "239 91 111");
@@ -354,7 +359,7 @@ export class StatisticsCharts {
         textStyle: { color: text, fontSize: 12 },
         axisPointer: {
           type: "cross",
-          label: { color: text, backgroundColor: dim },
+          label: { color: text, backgroundColor: surface, borderColor: border, borderWidth: 1 },
           lineStyle: { color: muted, type: "dashed" },
         },
       },
@@ -394,6 +399,20 @@ export class StatisticsCharts {
     const border = cssValue(style, "--border", "rgba(128, 150, 164, .28)");
     const surface = cssValue(style, "--soft-fill", "rgba(128, 150, 164, .08)");
     const dim = cssValue(style, "--dim", "#6f818d");
+    const selectedBackground = {
+      lineStyle: { color: colors.all, width: 1, opacity: 1 },
+      areaStyle: { color: colors.all, opacity: 0.14 },
+    };
+    const sliderPalette = {
+      dataBackground: { lineStyle: { color: dim, width: 1, opacity: 0.7 }, areaStyle: { color: dim, opacity: 0.08 } },
+      selectedDataBackground: selectedBackground,
+      moveHandleStyle: { color: colors.all, opacity: 0.7 },
+      brushStyle: { color: colors.all, opacity: 0.18 },
+      emphasis: {
+        handleStyle: { color: colors.all, borderColor: colors.all },
+        moveHandleStyle: { color: colors.all, opacity: 1 },
+      },
+    };
     const range = (value: StatisticsAxisRange | null) => value
       ? { startValue: value.start, endValue: value.end }
       : { start: 0, end: 100 };
@@ -405,7 +424,9 @@ export class StatisticsCharts {
       {
         id: `${chartKey}-x-slider`, type: "slider", xAxisIndex: 0, filterMode: "none",
         height: 16, bottom: 12, borderColor: border, backgroundColor: surface,
-        fillerColor: colors.all.replace(/\)$/, " / .16)"),
+        fillerColor: translucentRgb(colors.all, 0.16),
+        showDataShadow: true,
+        ...sliderPalette,
         handleStyle: { color: colors.all, borderColor: colors.all },
         textStyle: { color: dim, fontSize: 9 }, showDetail: false, ...range(xRange),
       },
@@ -416,7 +437,9 @@ export class StatisticsCharts {
       {
         id: `${chartKey}-y-slider`, type: "slider", yAxisIndex: 0, orient: "vertical", filterMode: "none",
         width: 14, right: 8, top: 38, bottom: 66, borderColor: border, backgroundColor: surface,
-        fillerColor: colors.all.replace(/\)$/, " / .12)"),
+        fillerColor: translucentRgb(colors.all, 0.12),
+        showDataShadow: true,
+        ...sliderPalette,
         handleStyle: { color: colors.all, borderColor: colors.all },
         textStyle: { color: dim, fontSize: 9 }, showDetail: false, ...range(yRange),
       },

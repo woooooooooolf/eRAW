@@ -1,6 +1,7 @@
 import "./styles.css";
 import { isLanguagePreference, setLanguagePreference, t } from "./i18n";
 import { isAppTheme } from "./theme-catalog";
+import { applyWindowTheme } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { getSystemUiLanguages, takeStartupDocument } from "./api";
 import { initializeSystemLanguage } from "./system-language";
@@ -26,8 +27,6 @@ function showHelpLoading(page: URLSearchParams): void {
   if (page.get("help") !== "1") return;
   const language = page.get("lang");
   if (isLanguagePreference(language)) setLanguagePreference(language);
-  const theme = page.get("theme");
-  if (isAppTheme(theme)) document.documentElement.dataset.theme = theme;
   document.title = `eRAW - ${t("helpWindow.title")}`;
   const loading = document.createElement("main");
   loading.className = "startup-message";
@@ -38,6 +37,8 @@ function showHelpLoading(page: URLSearchParams): void {
 
 async function start(): Promise<void> {
   const page = new URLSearchParams(window.location.search);
+  const theme = page.get("theme");
+  if (isAppTheme(theme)) void applyWindowTheme(theme);
   showHelpLoading(page);
   await initializeSystemLanguage(isTauri() ? getSystemUiLanguages : null);
   if (page.get("help") === "1") {

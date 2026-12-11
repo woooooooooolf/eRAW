@@ -38,7 +38,7 @@ test("help page is routed independently and receives language and theme updates"
   assert.doesNotMatch(entrySource, /appRoot\.innerHTML/);
   assert.match(windowSource, /listen<HelpWindowPayload>\("help:state"/);
   assert.match(windowSource, /setLanguagePreference\(payload\.language\)/);
-  assert.match(windowSource, /document\.documentElement\.dataset\.theme = payload\.theme/);
+  assert.match(windowSource, /applyWindowTheme\(payload\.theme\)/);
   assert.match(windowSource, /help:ready/);
   assert.deepEqual(JSON.parse(capabilitySource).windows, ["main", "statistics", "help"]);
 });
