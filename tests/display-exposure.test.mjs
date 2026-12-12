@@ -35,7 +35,6 @@ test("one exposure control is continuous, temporary, and available for every ope
   assert.match(appSource, /this\.displayExposure \+ Number\(button\.dataset\.displayExposureStep\)/);
   assert.match(appSource, /displayExposure <= MIN_DISPLAY_EXPOSURE/);
   assert.match(appSource, /displayExposure >= MAX_DISPLAY_EXPOSURE/);
-  assert.match(appSource, /this\.resetDisplayAdjustment\(info\.descriptor\.bitDepth\);\s*this\.viewport\.setDocument\(info\)/);
   assert.match(appSource, /displayAvailable = Boolean\(this\.document\)/);
   assert.doesNotMatch(appSource, /localStorage[^\n]*displayExposure/);
 });

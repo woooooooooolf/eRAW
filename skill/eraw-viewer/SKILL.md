@@ -68,7 +68,9 @@ silently choosing another file. Later entries open only on explicit user action.
 
 With `--check`, all files are checked sequentially and processing continues after
 individual failures. Exit 3 means at least one file failed. Successful reports go
-to stdout and failures to stderr. The requested initial frame is validated only
+to stdout and failures to stderr. Each file or layout error identifies the input
+path. Use that path to match failures to files across the two output streams.
+The requested initial frame is validated only
 for the first file. File-list entries are process-local and are not saved on exit.
 The GUI can append files by dropping them on the list, sort/select/remove entries,
 and dock the list independently on either side of parameters or below the workspace.
@@ -149,7 +151,7 @@ Display tiles retain 16-bit DN until the final screen/PNG mapping combines the d
 
 The first Image processing row has one integer DN input (-65535 to 65535, default 0), without a separate reset button. Enter 0 to clear it. The offset is applied to valid decoded samples and clamped to the current bit depth before preview reconstruction and LOD. Negative values can subtract a common black level. It works for MONO, Bayer and Quad CFA, survives file/frame/format changes in this session, and resets to 0 on restart. It is not a CLI option and never changes the source file.
 
-Auto display range and new white-balance estimates use the shifted CFA; source saturation remains invalid even after a negative offset. Existing EV, display black/white points and applied R/B are retained. A nonzero display black point still subtracts on top of the offset. Source statistics and all RAW/Remosaic/RGB48 data exports always ignore the offset, just as they ignore display EV and white balance. PNG captures and image clipboard output include it. Original DN remains source data; Remosaic and reconstructed RGB inspection follows the preview offset.
+Auto display range (P1–P99) includes every valid shifted CFA sample in the full frame, including values that were saturated in the source. Only missing samples are excluded. White-balance estimation also checks the original samples and rejects blocks near black or saturation before or after the shift. Existing EV, display black/white points and applied R/B are retained. A nonzero display black point still subtracts on top of the offset. Source statistics and all RAW/Remosaic/RGB48 data exports always ignore the offset, just as they ignore display EV and white balance. PNG captures and image clipboard output include it. Original DN remains source data; Remosaic and reconstructed RGB inspection follows the preview offset.
 
 ## Parameter groups and numeric wheel input
 

@@ -265,6 +265,38 @@ fn group_indices(site: CfaSite) -> &'static [usize] {
     }
 }
 
+// Four samples span a whole number of periods for MONO, Bayer, and Quad CFA.
+// Absolute image coordinates keep the same phase for every ROI origin.
+const SITE_REPEAT: usize = 4;
+
+#[derive(Clone, Copy)]
+struct SampleGroups {
+    indices: &'static [usize],
+    atom_index: usize,
+}
+
+fn sample_groups(descriptor: &RawDescriptor) -> [[SampleGroups; SITE_REPEAT]; SITE_REPEAT] {
+    let period = cfa_period(descriptor.cfa) as usize;
+    debug_assert!(SITE_REPEAT.is_multiple_of(period));
+    std::array::from_fn(|y| {
+        std::array::from_fn(|x| {
+            let (x, y) = (x as u32, y as u32);
+            let site = cfa_site_with_phase(
+                descriptor.cfa,
+                descriptor.cfa_phase_x,
+                descriptor.cfa_phase_y,
+                x,
+                y,
+            );
+            let (phase_x, phase_y) = cfa_atomic_position(descriptor, x, y);
+            SampleGroups {
+                indices: group_indices(site),
+                atom_index: usize::from(phase_x) * period + usize::from(phase_y),
+            }
+        })
+    })
+}
+
 pub(crate) fn validated_roi(
     descriptor: &RawDescriptor,
     roi: Option<AnalysisRect>,
@@ -331,21 +363,16 @@ pub fn analyze_image(
         .map(|_| Accumulator::new(bin_count))
         .collect::<Vec<_>>();
 
+    let sites = sample_groups(descriptor);
     for (row_index, y) in (roi.y..roi.y + roi.height).enumerate() {
         if row_index % 32 == 0 && !should_continue() {
             return Err("stale_analysis".into());
         }
+        let site_row = &sites[y as usize % SITE_REPEAT];
         for (column_index, x) in (roi.x..roi.x + roi.width).enumerate() {
-            let site = cfa_site_with_phase(
-                descriptor.cfa,
-                descriptor.cfa_phase_x,
-                descriptor.cfa_phase_y,
-                x,
-                y,
-            );
-            let atomic_position = cfa_atomic_position(descriptor, x, y);
+            let site = site_row[x as usize % SITE_REPEAT];
             let value = read_pixel(data, descriptor, layout, request.frame, x, y);
-            for &group_index in group_indices(site) {
+            for &group_index in site.indices {
                 let group = &mut groups[group_index];
                 let row = &mut row_profiles[group_index][row_index];
                 let column = &mut column_profiles[group_index][column_index];
@@ -358,9 +385,7 @@ pub fn analyze_image(
                     column.push(value);
                 }
             }
-            let atom_index =
-                usize::from(atomic_position.0) * period_usize + usize::from(atomic_position.1);
-            let atom = &mut atoms[atom_index];
+            let atom = &mut atoms[site.atom_index];
             atom.expect();
             if let Some(value) = value {
                 atom.push(value);
@@ -605,6 +630,36 @@ mod tests {
         assert_eq!(result.missing_count, 5);
         assert_eq!(result.minimum, Some(10));
         assert_eq!(result.maximum, Some(30));
+    }
+
+    #[test]
+    fn precomputed_groups_match_direct_sites_for_every_pattern_phase_and_offset() {
+        use CfaPattern::*;
+        for pattern in [Mono, Rggb, Bggr, Gbrg, Grbg, Qrggb, Qbggr, Qgbrg, Qgrbg] {
+            let period = cfa_period(pattern) as usize;
+            for phase_y in 0..4 {
+                for phase_x in 0..4 {
+                    let d = RawDescriptor {
+                        cfa_phase_x: phase_x,
+                        cfa_phase_y: phase_y,
+                        ..descriptor(17, 11, pattern)
+                    };
+                    let table = sample_groups(&d);
+                    for y in 1..d.height {
+                        for x in 3..d.width {
+                            let expected = cfa_site_with_phase(pattern, phase_x, phase_y, x, y);
+                            let (px, py) = cfa_atomic_position(&d, x, y);
+                            let entry = table[y as usize % SITE_REPEAT][x as usize % SITE_REPEAT];
+                            assert_eq!(entry.indices, group_indices(expected));
+                            assert_eq!(
+                                entry.atom_index,
+                                usize::from(px) * period + usize::from(py)
+                            );
+                        }
+                    }
+                }
+            }
+        }
     }
 
     #[test]

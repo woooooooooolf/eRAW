@@ -3,9 +3,10 @@ use crate::analysis::{
     calculate_raw_display_range as calculate_raw_display_range_impl,
 };
 use crate::raw::{
-    ExportRequest, ExportResult, PixelInspectionRequest, PixelSample, RawDescriptor, RawLayout,
-    RawWarning, TileRequest, calculate_layout, cfa_name_at, export_raw_cancellable, inspect_pixels,
-    read_pixel, render_tile_cancellable, write_output_bytes,
+    ExportError, ExportRequest, ExportResult, OutputStage, PixelInspectionRequest, PixelSample,
+    RawDescriptor, RawLayout, RawWarning, TileRequest, calculate_layout, cfa_name_at,
+    export_raw_cancellable, inspect_pixels, read_pixel, render_tile_cancellable,
+    write_output_bytes,
 };
 use crate::white_balance::{
     WhiteBalanceRequest, WhiteBalanceResult, estimate_white_balance as estimate_white_balance_impl,
@@ -61,6 +62,51 @@ impl CommandError {
     }
 }
 
+impl From<ExportError> for CommandError {
+    fn from(error: ExportError) -> Self {
+        let mut result = Self::new("output_io_failed");
+        let (stage, source) = match error {
+            ExportError::Validation(message) => return Self::from(message),
+            ExportError::Cancelled => return Self::new("export_cancelled"),
+            ExportError::Io { stage, source } => {
+                let name = match stage {
+                    OutputStage::Create => "create",
+                    OutputStage::Write => "write",
+                    OutputStage::Flush => "flush",
+                    OutputStage::Backup => "backup",
+                    OutputStage::Commit => "commit",
+                };
+                (name, source)
+            }
+            ExportError::Restored { commit } => {
+                result.arguments.insert("restored".into(), true.into());
+                ("commit", commit)
+            }
+            ExportError::RestoreFailed {
+                commit,
+                restore,
+                backup,
+            } => {
+                result.arguments.insert("restored".into(), false.into());
+                result.arguments.insert(
+                    "backupPath".into(),
+                    backup.to_string_lossy().into_owned().into(),
+                );
+                result.arguments.insert(
+                    "restoreIoKind".into(),
+                    format!("{:?}", restore.kind()).into(),
+                );
+                if let Some(code) = restore.raw_os_error() {
+                    result.arguments.insert("restoreOsCode".into(), code.into());
+                }
+                ("restore", commit)
+            }
+        };
+        result.arguments.insert("stage".into(), stage.into());
+        result.with_io_cause(source)
+    }
+}
+
 impl From<String> for CommandError {
     fn from(cause: String) -> Self {
         if let Some(edges) = cause.strip_prefix("export_reorder_boundary:") {
@@ -78,7 +124,6 @@ impl From<String> for CommandError {
             "stale_render" => "stale_render",
             "stale_analysis" => "stale_analysis",
             "stale_display_range" => "stale_display_range",
-            "export_cancelled" => "export_cancelled",
             "analysis_invalid_roi" => "analysis_invalid_roi",
             "analysis_invalid_frame" => "analysis_invalid_frame",
             "display_range_invalid_frame" => "display_range_invalid_frame",
@@ -125,6 +170,19 @@ struct RawDocument {
     layout: RawLayout,
     warnings: Vec<RawWarning>,
     generation: u64,
+}
+
+/// A worker keeps the mapping alive without holding the document lock.
+struct DocumentSnapshot {
+    map: Option<Arc<Mmap>>,
+    descriptor: RawDescriptor,
+    layout: RawLayout,
+}
+
+impl DocumentSnapshot {
+    fn bytes(&self) -> &[u8] {
+        self.map.as_deref().map_or(&[], |map| &map[..])
+    }
 }
 
 /// A file mapped once, before committing it to a GUI session.
@@ -220,6 +278,21 @@ impl AppState {
         Ok(info)
     }
 
+    fn snapshot(&self, generation: u64) -> Result<DocumentSnapshot, CommandError> {
+        let guard = lock_document(self)?;
+        let document = guard
+            .as_ref()
+            .ok_or_else(|| CommandError::new("document_not_open"))?;
+        if document.generation != generation {
+            return Err(CommandError::new("stale_generation"));
+        }
+        Ok(DocumentSnapshot {
+            map: document.map.clone(),
+            descriptor: document.descriptor.clone(),
+            layout: document.layout,
+        })
+    }
+
     fn next_generation(&self) -> u64 {
         self.generation_clock.fetch_add(1, Ordering::AcqRel) + 1
     }
@@ -259,9 +332,9 @@ impl From<&RawDocument> for DocumentInfo {
     }
 }
 
-fn lock_document<'a>(
-    state: &'a State<'_, AppState>,
-) -> Result<std::sync::MutexGuard<'a, Option<RawDocument>>, CommandError> {
+fn lock_document(
+    state: &AppState,
+) -> Result<std::sync::MutexGuard<'_, Option<RawDocument>>, CommandError> {
     state
         .document
         .lock()
@@ -388,21 +461,7 @@ pub async fn render_raw_tile(
     state: State<'_, AppState>,
 ) -> Result<Response, CommandError> {
     let task = claim_render_task(&state, request.render_revision, capture_revision)?;
-    let (map, descriptor, layout, generation) = {
-        let guard = lock_document(&state)?;
-        let document = guard
-            .as_ref()
-            .ok_or_else(|| CommandError::new("document_not_open"))?;
-        (
-            document.map.clone(),
-            document.descriptor.clone(),
-            document.layout,
-            document.generation,
-        )
-    };
-    if request.generation != generation {
-        return Err(CommandError::new("stale_generation"));
-    }
+    let snapshot = state.snapshot(request.generation)?;
     let cache_key = format!(
         "{}:{}:{:?}:{:?}:{}:{}:{}:{}:{}",
         request.generation,
@@ -427,14 +486,16 @@ pub async fn render_raw_tile(
     let generation_clock = state.generation_clock.clone();
     let preview_cache = state.preview_cache.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes: &[u8] = match map.as_ref() {
-            Some(value) => value.as_ref(),
-            None => &[],
-        };
-        let rendered = render_tile_cancellable(bytes, &descriptor, &layout, &request, || {
-            generation_clock.load(Ordering::Acquire) == request.generation
-                && task.clock.load(Ordering::Acquire) == task.revision
-        })
+        let rendered = render_tile_cancellable(
+            snapshot.bytes(),
+            &snapshot.descriptor,
+            &snapshot.layout,
+            &request,
+            || {
+                generation_clock.load(Ordering::Acquire) == request.generation
+                    && task.clock.load(Ordering::Acquire) == task.revision
+            },
+        )
         .map_err(CommandError::from)?;
         if generation_clock.load(Ordering::Acquire) != request.generation {
             return Err(CommandError::new("stale_generation"));
@@ -541,29 +602,16 @@ pub async fn inspect_raw_pixels(
     request: PixelInspectionRequest,
     state: State<'_, AppState>,
 ) -> Result<Response, CommandError> {
-    let (map, descriptor, layout, generation) = {
-        let guard = lock_document(&state)?;
-        let document = guard
-            .as_ref()
-            .ok_or_else(|| CommandError::new("document_not_open"))?;
-        (
-            document.map.clone(),
-            document.descriptor.clone(),
-            document.layout,
-            document.generation,
-        )
-    };
-    if request.generation != generation {
-        return Err(CommandError::new("stale_generation"));
-    }
+    let snapshot = state.snapshot(request.generation)?;
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes: &[u8] = match map.as_ref() {
-            Some(value) => value.as_ref(),
-            None => &[],
-        };
-        inspect_pixels(bytes, &descriptor, &layout, &request)
-            .map(Response::new)
-            .map_err(CommandError::from)
+        inspect_pixels(
+            snapshot.bytes(),
+            &snapshot.descriptor,
+            &snapshot.layout,
+            &request,
+        )
+        .map(Response::new)
+        .map_err(CommandError::from)
     })
     .await
     .map_err(|error| CommandError::new("pixel_task_failed").with_cause(error))?
@@ -580,32 +628,20 @@ pub async fn analyze_raw_image(
     if previous_revision > request.analysis_revision {
         return Err(CommandError::new("stale_analysis"));
     }
-    let (map, descriptor, layout, generation) = {
-        let guard = lock_document(&state)?;
-        let document = guard
-            .as_ref()
-            .ok_or_else(|| CommandError::new("document_not_open"))?;
-        (
-            document.map.clone(),
-            document.descriptor.clone(),
-            document.layout,
-            document.generation,
-        )
-    };
-    if request.generation != generation {
-        return Err(CommandError::new("stale_generation"));
-    }
+    let snapshot = state.snapshot(request.generation)?;
     let generation_clock = state.generation_clock.clone();
     let analysis_revision = state.analysis_revision.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes: &[u8] = match map.as_ref() {
-            Some(value) => value.as_ref(),
-            None => &[],
-        };
-        let result = analyze_image(bytes, &descriptor, &layout, &request, || {
-            generation_clock.load(Ordering::Acquire) == request.generation
-                && analysis_revision.load(Ordering::Acquire) == request.analysis_revision
-        })
+        let result = analyze_image(
+            snapshot.bytes(),
+            &snapshot.descriptor,
+            &snapshot.layout,
+            &request,
+            || {
+                generation_clock.load(Ordering::Acquire) == request.generation
+                    && analysis_revision.load(Ordering::Acquire) == request.analysis_revision
+            },
+        )
         .map_err(CommandError::from)?;
         if generation_clock.load(Ordering::Acquire) != request.generation {
             return Err(CommandError::new("stale_generation"));
@@ -637,35 +673,22 @@ pub async fn calculate_raw_display_range(
     if previous_revision > request.display_range_revision {
         return Err(CommandError::new("stale_display_range"));
     }
-    let (map, descriptor, layout, generation) = {
-        let guard = lock_document(&state)?;
-        let document = guard
-            .as_ref()
-            .ok_or_else(|| CommandError::new("document_not_open"))?;
-        (
-            document.map.clone(),
-            document.descriptor.clone(),
-            document.layout,
-            document.generation,
-        )
-    };
-    if request.generation != generation {
-        return Err(CommandError::new("stale_generation"));
-    }
+    let snapshot = state.snapshot(request.generation)?;
     let generation_clock = state.generation_clock.clone();
     let display_range_revision = state.display_range_revision.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes: &[u8] = match map.as_ref() {
-            Some(value) => value.as_ref(),
-            None => &[],
-        };
-        let result =
-            calculate_raw_display_range_impl(bytes, &descriptor, &layout, &request, || {
+        let result = calculate_raw_display_range_impl(
+            snapshot.bytes(),
+            &snapshot.descriptor,
+            &snapshot.layout,
+            &request,
+            || {
                 generation_clock.load(Ordering::Acquire) == request.generation
                     && display_range_revision.load(Ordering::Acquire)
                         == request.display_range_revision
-            })
-            .map_err(CommandError::from)?;
+            },
+        )
+        .map_err(CommandError::from)?;
         if generation_clock.load(Ordering::Acquire) != request.generation {
             return Err(CommandError::new("stale_generation"));
         }
@@ -696,32 +719,21 @@ pub async fn estimate_raw_white_balance(
     if previous_revision > request.white_balance_revision {
         return Err(CommandError::new("stale_white_balance"));
     }
-    let (map, descriptor, layout, generation) = {
-        let guard = lock_document(&state)?;
-        let document = guard
-            .as_ref()
-            .ok_or_else(|| CommandError::new("document_not_open"))?;
-        (
-            document.map.clone(),
-            document.descriptor.clone(),
-            document.layout,
-            document.generation,
-        )
-    };
-    if request.generation != generation {
-        return Err(CommandError::new("stale_generation"));
-    }
+    let snapshot = state.snapshot(request.generation)?;
     let generation_clock = state.generation_clock.clone();
     let white_balance_revision = state.white_balance_revision.clone();
     tauri::async_runtime::spawn_blocking(move || {
-        let bytes: &[u8] = match map.as_ref() {
-            Some(value) => value.as_ref(),
-            None => &[],
-        };
-        let result = estimate_white_balance_impl(bytes, &descriptor, &layout, &request, || {
-            generation_clock.load(Ordering::Acquire) == request.generation
-                && white_balance_revision.load(Ordering::Acquire) == request.white_balance_revision
-        })
+        let result = estimate_white_balance_impl(
+            snapshot.bytes(),
+            &snapshot.descriptor,
+            &snapshot.layout,
+            &request,
+            || {
+                generation_clock.load(Ordering::Acquire) == request.generation
+                    && white_balance_revision.load(Ordering::Acquire)
+                        == request.white_balance_revision
+            },
+        )
         .map_err(CommandError::from)?;
         if generation_clock.load(Ordering::Acquire) != request.generation {
             return Err(CommandError::new("stale_generation"));
@@ -876,7 +888,106 @@ pub async fn save_png(
     tauri::async_runtime::spawn_blocking(move || write_output_bytes(Path::new(&path), &png))
         .await
         .map_err(|error| CommandError::new("capture_save_failed").with_cause(error))?
-        .map_err(|error| CommandError::new("capture_save_failed").with_cause(error))
+        .map_err(CommandError::from)
+}
+
+#[cfg(test)]
+mod command_tests {
+    use super::*;
+    use std::io;
+
+    #[test]
+    fn snapshots_require_the_current_document_and_keep_the_original_layout() {
+        let state = AppState::default();
+        assert!(matches!(state.snapshot(0), Err(error) if error.code == "document_not_open"));
+        let install = |width| {
+            let descriptor = RawDescriptor {
+                width,
+                ..Default::default()
+            };
+            let (layout, warnings) = calculate_layout(&descriptor, 0);
+            let document = RawDocument {
+                path: "empty.raw".into(),
+                name: "empty.raw".into(),
+                file_size: 0,
+                map: None,
+                descriptor,
+                layout,
+                warnings,
+                generation: 0,
+            };
+            state.install_prepared(PreparedDocument(document)).unwrap()
+        };
+        let first = install(100);
+        let original = state.snapshot(first.generation).unwrap();
+        let next = install(150);
+        assert!(
+            matches!(state.snapshot(first.generation), Err(error) if error.code == "stale_generation")
+        );
+        assert_eq!(original.descriptor.width, 100);
+        assert_eq!(original.layout.row_bytes, first.layout.row_bytes);
+        assert!(original.bytes().is_empty());
+        assert_eq!(
+            state.snapshot(next.generation).unwrap().descriptor.width,
+            150
+        );
+    }
+
+    #[test]
+    fn output_errors_keep_io_codes_and_recovery_details_across_ipc() {
+        for (stage, expected) in [
+            (OutputStage::Create, "create"),
+            (OutputStage::Write, "write"),
+            (OutputStage::Flush, "flush"),
+            (OutputStage::Backup, "backup"),
+            (OutputStage::Commit, "commit"),
+        ] {
+            let error = CommandError::from(ExportError::Io {
+                stage,
+                source: io::ErrorKind::PermissionDenied.into(),
+            });
+            assert_eq!(error.code, "output_io_failed");
+            assert_eq!(error.arguments["stage"], expected);
+            assert_eq!(error.arguments["ioKind"], "PermissionDenied");
+            assert!(!error.arguments.contains_key("restored"));
+            assert!(!error.arguments.contains_key("osCode"));
+        }
+
+        let restored = CommandError::from(ExportError::Restored {
+            commit: io::ErrorKind::StorageFull.into(),
+        });
+        assert_eq!(restored.arguments["stage"], "commit");
+        assert_eq!(restored.arguments["restored"], true);
+        assert!(!restored.arguments.contains_key("backupPath"));
+
+        let commit = io::Error::from_raw_os_error(5);
+        let restore = io::Error::from_raw_os_error(32);
+        let expected_commit_kind = format!("{:?}", commit.kind());
+        let expected_restore_kind = format!("{:?}", restore.kind());
+        let error = CommandError::from(ExportError::RestoreFailed {
+            commit,
+            restore,
+            backup: "原始图像.raw.backup".into(),
+        });
+        let serialized = serde_json::to_value(error).unwrap();
+        assert_eq!(serialized["code"], "output_io_failed");
+        let args = &serialized["arguments"];
+        assert_eq!(args["stage"], "restore");
+        assert_eq!(args["restored"], false);
+        assert_eq!(args["ioKind"], expected_commit_kind);
+        assert_eq!(args["osCode"], 5);
+        assert_eq!(args["restoreIoKind"], expected_restore_kind);
+        assert_eq!(args["restoreOsCode"], 32);
+        assert_eq!(args["backupPath"], "原始图像.raw.backup");
+
+        assert_eq!(
+            CommandError::from(ExportError::Cancelled).code,
+            "export_cancelled"
+        );
+        let invalid =
+            CommandError::from(ExportError::Validation("裁剪区域超出有效图像范围".into()));
+        assert_eq!(invalid.code, "export_crop_outside");
+    }
 }
 
 #[cfg(all(test, windows))]

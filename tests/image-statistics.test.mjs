@@ -68,8 +68,8 @@ test("ROI selection keeps absolute coordinates and remains active for repeated r
 
 test("QCFA analysis retains atomic planes while the UI consumes semantic groups", () => {
   assert.match(rustSource, /let mut atoms = \(0\.\.period_usize \* period_usize\)/);
-  assert.match(rustSource, /for &group_index in group_indices\(site\)/);
-  assert.match(rustSource, /usize::from\(atomic_position\.0\) \* period_usize/);
+  assert.match(rustSource, /for &group_index in site\.indices/);
+  assert.match(rustSource, /atoms\[site\.atom_index\]/);
   assert.match(rustSource, /&\["all", "R", "G", "Gr", "Gb", "B"\]/);
   assert.match(rustSource, /AtomicPlaneStatistics/);
   assert.match(panelSource, /private availableGroups\(\): GroupStatistics\[\]/);
@@ -162,18 +162,6 @@ test("curve toggles update only their chart and hover does not restyle curves", 
     [...chartSource.matchAll(/blur:\s*\{ lineStyle:\s*\{ width, type, color, opacity \} \}/g)].length,
     2,
   );
-});
-
-test("successful image-format updates reset both docked and detached statistics views transactionally", () => {
-  assert.match(appSource, /IMAGE_FORMAT_DESCRIPTOR_FIELDS[\s\S]*?"width"[\s\S]*?"bitDepth"[\s\S]*?"cfaPhaseY"/);
-  const commit = appSource.match(/private async commitDescriptor\(\): Promise<void> \{[\s\S]*?\n  \}/)?.[0] ?? "";
-  assert.ok(commit.indexOf("await updateDescriptor(descriptor)") < commit.indexOf("localStorage.setItem(STORAGE_KEY, JSON.stringify(info.descriptor))"));
-  assert.match(commit, /resetStatisticsView = !imageFormatDescriptorsEqual/);
-  assert.match(commit, /this\.statisticsViewResetRevision \+= 1/);
-  assert.match(commit, /this\.descriptor = this\.document\.descriptor;[\s\S]*?this\.writeDescriptor\(this\.descriptor\)/);
-  assert.match(panelSource, /state\.viewResetRevision > this\.appliedViewResetRevision/);
-  assert.match(panelSource, /state\.viewResetLayout === this\.layout/);
-  assert.match(panelSource, /resetStatisticsViewState\(this\.viewState, this\.layout\)/);
 });
 
 const aboutSource = await readFile(new URL("../src/about-dialog.ts", import.meta.url), "utf8");

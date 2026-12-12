@@ -198,6 +198,8 @@ export class FileListPanel {
     const scroll = this.list.scrollTop;
     const existing = new Map(Array.from(this.list.querySelectorAll<HTMLElement>(".file-list-row")).map(child => [Number(child.dataset.id), child]));
     const orderedRows: HTMLElement[] = [];
+    const currentKey = this.currentPath === null ? null : filePathKey(this.currentPath);
+    const openingKey = this.openingPath === null ? null : filePathKey(this.openingPath);
     const wanted = new Set(this.model.entries.map(entry => entry.id));
     for (const [id, row] of existing) if (!wanted.has(id)) row.remove();
     for (const entry of this.model.entries) {
@@ -208,7 +210,8 @@ export class FileListPanel {
       row.setAttribute("role", "option");
       row.setAttribute("aria-selected", String(this.model.selected.has(entry.id)));
       row.title = entry.path;
-      const current = this.currentPath !== null && filePathKey(this.currentPath) === filePathKey(entry.path);
+      const key = filePathKey(entry.path);
+      const current = currentKey === key;
       row.classList.toggle("current", current);
       row.classList.toggle("focused", this.model.focused === entry.id);
       if (current) row.setAttribute("aria-current", "true");
@@ -216,7 +219,7 @@ export class FileListPanel {
       const marker = row.querySelector<HTMLElement>(".file-list-marker") ?? document.createElement("span");
       marker.className = "file-list-marker";
       marker.setAttribute("aria-hidden", "true");
-      marker.textContent = this.openingPath && filePathKey(entry.path) === filePathKey(this.openingPath) ? "…" : current ? "▶" : entry.error ? "!" : "";
+      marker.textContent = openingKey === key ? "…" : current ? "▶" : entry.error ? "!" : "";
       const name = row.querySelector<HTMLElement>(".file-list-name") ?? document.createElement("span");
       name.className = "file-list-name";
       name.textContent = entry.name;

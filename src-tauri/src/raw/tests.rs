@@ -30,6 +30,8 @@ fn render_tile(
         .collect())
 }
 use std::{
+    fs,
+    path::PathBuf,
     sync::atomic::{AtomicU64, Ordering},
     time::{SystemTime, UNIX_EPOCH},
 };
@@ -129,10 +131,98 @@ fn cancelled_export_keeps_existing_output_and_reports_progress() {
     )
     .unwrap_err();
 
-    assert_eq!(error, "export_cancelled");
+    assert!(matches!(error, ExportError::Cancelled));
     assert_eq!(fs::read(&output).unwrap(), b"existing");
     assert_eq!(*progress.borrow(), vec![(1, 6), (2, 6)]);
     fs::remove_file(&output).unwrap();
+}
+
+#[test]
+fn cancellation_during_row_or_frame_padding_never_commits_or_reports_completion() {
+    use std::cell::Cell;
+
+    let descriptor = RawDescriptor {
+        width: 1,
+        height: 1,
+        bit_depth: 8,
+        packing: Packing::Unpacked8,
+        cfa: CfaPattern::Mono,
+        ..RawDescriptor::default()
+    };
+    let layout = calculate_layout(&descriptor, 1).0;
+    let directory = test_output_path("padding");
+    fs::create_dir(&directory).unwrap();
+    let target = directory.join("target.raw");
+    fs::write(&target, b"old").unwrap();
+    for (row, frame) in [(4_194_304, 1), (1, 4_194_304)] {
+        let mut request = test_export_request(&descriptor, &target, ExportTarget::OriginalCfa);
+        request.row_alignment = row;
+        request.frame_alignment = frame;
+        let checks = Cell::new(0);
+        let mut progress = Vec::new();
+        let result = export_raw_cancellable(
+            &[7],
+            &descriptor,
+            &layout,
+            &request,
+            || {
+                checks.set(checks.get() + 1);
+                checks.get() <= 5
+            },
+            |completed, total| progress.push((completed, total)),
+        );
+        assert!(matches!(result, Err(ExportError::Cancelled)));
+        assert!(progress.is_empty());
+        assert_eq!(fs::read(&target).unwrap(), b"old");
+        assert_eq!(fs::read_dir(&directory).unwrap().count(), 1);
+    }
+
+    let mut request = test_export_request(&descriptor, &target, ExportTarget::OriginalCfa);
+    request.row_alignment = 4;
+    request.frame_alignment = 16;
+    let mut progress = Vec::new();
+    let result = export_raw_cancellable(
+        &[7],
+        &descriptor,
+        &layout,
+        &request,
+        || true,
+        |completed, total| {
+            let bytes = fs::read(&target).unwrap();
+            assert_eq!(bytes[0], 7);
+            assert_eq!(&bytes[1..], &[0; 15]);
+            progress.push((completed, total));
+        },
+    )
+    .unwrap();
+    assert_eq!(result.bytes_written, 16);
+    assert_eq!(progress, vec![(1, 1)]);
+    fs::remove_file(target).unwrap();
+    fs::remove_dir(directory).unwrap();
+}
+
+#[test]
+fn empty_payload_reports_no_frame_without_hiding_partial_frames_or_duplicating_errors() {
+    let mut descriptor = RawDescriptor {
+        width: 4,
+        height: 2,
+        ..RawDescriptor::default()
+    };
+    for (file_size, offset, frames, warning) in [
+        (0, 0, 0, "no_decodable_frame"),
+        (32, 32, 0, "no_decodable_frame"),
+        (32, 33, 0, "header_outside_file"),
+        (32, 31, 1, "partial_first_frame"),
+    ] {
+        descriptor.header_offset = offset;
+        let (layout, warnings) = calculate_layout(&descriptor, file_size);
+        assert_eq!(layout.frame_count, frames);
+        assert_eq!(warnings.len(), 1);
+        assert_eq!(warnings[0].code, warning);
+        if frames == 0 {
+            assert!(matches!(warnings[0].severity, WarningSeverity::Error));
+        }
+    }
 }
 
 #[test]
@@ -1102,10 +1192,10 @@ fn export_rejects_reorder_geometry_before_replacing_output_and_checks_rgb_halo()
     let output = test_output_path("reorder-boundary");
     fs::write(&output, b"existing").unwrap();
     let mut request = test_export_request(&d, &output, ExportTarget::Remosaic);
-    assert_eq!(
-        export_raw(&source, &d, &layout, &request).unwrap_err(),
-        "export_reorder_boundary:left,right"
-    );
+    assert!(matches!(
+        export_raw(&source, &d, &layout, &request),
+        Err(ExportError::Validation(message)) if message == "export_reorder_boundary:left,right"
+    ));
     assert_eq!(fs::read(&output).unwrap(), b"existing");
     request.crop_x = 1;
     request.crop_width = 6;
@@ -1118,11 +1208,10 @@ fn export_rejects_reorder_geometry_before_replacing_output_and_checks_rgb_halo()
         0
     );
     request.target = ExportTarget::Demosaic;
-    assert!(
-        export_raw(&source, &d, &layout, &request)
-            .unwrap_err()
-            .starts_with("export_reorder_boundary:")
-    );
+    assert!(matches!(
+        export_raw(&source, &d, &layout, &request),
+        Err(ExportError::Validation(message)) if message.starts_with("export_reorder_boundary:")
+    ));
     request.crop_x = 2;
     request.crop_width = 4;
     assert_eq!(
@@ -2141,6 +2230,99 @@ fn preview_offset_follows_unpacking_endianness_and_bit_alignment() {
                             (i32::from(value) + amount).clamp(0, i32::from(full)) as u16
                         );
                         assert_eq!(read_pixel(&bytes, &d, &layout, 0, i as u32, 0), Some(value));
+                    }
+                }
+            }
+        }
+    }
+}
+
+#[test]
+fn l0_rgb_matches_full_neighborhood_for_all_bayer_sites_edges_and_partial_frames() {
+    use CfaChannel::{Blue, Green, Red};
+    use CfaPattern::*;
+    let data: Vec<u8> = (0..99).map(|i| (i * 53 + 5) as u8).collect();
+    for cfa in [Rggb, Bggr, Gbrg, Grbg, Qrggb, Qbggr, Qgbrg, Qgrbg] {
+        for phase in 0..16 {
+            let descriptor = RawDescriptor {
+                width: 11,
+                height: 9,
+                packing: Packing::Unpacked8,
+                bit_depth: 8,
+                cfa,
+                cfa_phase_x: phase % 4,
+                cfa_phase_y: phase / 4,
+                ..RawDescriptor::default()
+            };
+            for reconstruct in [false, true] {
+                let mut processing = ProcessingSettings::default();
+                processing.remosaic.same_color_reconstruction = reconstruct;
+                for (size, shift) in [(99, 0), (81, -42), (81, 64)] {
+                    let source = &data[..size];
+                    let (layout, _) = calculate_layout(&descriptor, size as u64);
+                    let offset = PreviewOffset::new(shift, 8).unwrap();
+                    let read = |x, y| {
+                        processed_bayer_value(
+                            source,
+                            &descriptor,
+                            &layout,
+                            0,
+                            x,
+                            y,
+                            processing,
+                            offset,
+                        )
+                    };
+                    for y in 0..descriptor.height {
+                        for x in 0..descriptor.width {
+                            // Independent reference: enumerate every in-bounds site and select by color.
+                            let reference = |wanted| {
+                                if processed_bayer_channel(&descriptor, x, y) == wanted {
+                                    return read(x, y);
+                                }
+                                let mut sum = 0u32;
+                                let mut count = 0u32;
+                                for ny in y.saturating_sub(1)..=(y + 1).min(descriptor.height - 1) {
+                                    for nx in
+                                        x.saturating_sub(1)..=(x + 1).min(descriptor.width - 1)
+                                    {
+                                        if processed_bayer_channel(&descriptor, nx, ny) == wanted
+                                            && let Some(value) = read(nx, ny)
+                                        {
+                                            count += 1;
+                                            sum += u32::from(value);
+                                        }
+                                    }
+                                }
+                                sum.checked_div(count).map(|value| value as u16)
+                            };
+                            let sample = |mode| {
+                                sampled_rgb_l0(
+                                    source,
+                                    &descriptor,
+                                    &layout,
+                                    0,
+                                    (x, y),
+                                    mode,
+                                    processing,
+                                    offset,
+                                )
+                            };
+                            let [red, green, blue] = [Red, Green, Blue].map(reference);
+                            let expected = red.zip(green).zip(blue).map(|((r, g), b)| [r, g, b]);
+                            assert_eq!(
+                                sample(DisplayMode::Demosaic),
+                                expected,
+                                "{cfa:?} {phase} ({x},{y})"
+                            );
+                            for (mode, expected) in [
+                                (DisplayMode::Red, red),
+                                (DisplayMode::Green, green),
+                                (DisplayMode::Blue, blue),
+                            ] {
+                                assert_eq!(sample(mode), expected.map(|value| [value; 3]));
+                            }
+                        }
                     }
                 }
             }

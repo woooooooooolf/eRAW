@@ -59,6 +59,7 @@ interface StatisticsPanelOptions {
   onProfileHover?(hover: StatisticsProfileHover | null): void;
   onChartError?(error: unknown): void;
   onChartRecovery?(): void;
+  onPreferenceSave?(saved: boolean): void;
 }
 
 function escapeHtml(value: string): string {
@@ -124,8 +125,9 @@ export class StatisticsPanel {
   private resizePointerId: number | null = null;
   private resizeStartY = 0;
   private resizeStartHeight = 0;
-  private appliedViewResetRevision = 0;
+  private appliedViewResetRevision: number | null = null;
   private appliedChartHeightResetRevision: number | null = null;
+  private preferenceSaveFailed = false;
   private readonly chartFailures = new Set<StatisticsChartKey>();
   private linkedPixel: StatisticsLinkedPixel | null = null;
 
@@ -137,7 +139,7 @@ export class StatisticsPanel {
     this.charts = new StatisticsCharts(root, {
       onRangeChange: (chart, axis, range) => {
         this.viewState.charts[chart][axis === "x" ? "xRange" : "yRange"] = range;
-        saveStatisticsViewState(this.viewState);
+        this.saveViewState();
       },
       onProfileHover: (hover) => this.options.onProfileHover?.(hover),
       onRenderStart: () => {
@@ -158,25 +160,37 @@ export class StatisticsPanel {
     this.render();
   }
 
+  private saveViewState(): void {
+    try {
+      saveStatisticsViewState(this.viewState);
+    } catch {
+      if (!this.preferenceSaveFailed) this.options.onPreferenceSave?.(false);
+      this.preferenceSaveFailed = true;
+      return;
+    }
+    if (this.preferenceSaveFailed) this.options.onPreferenceSave?.(true);
+    this.preferenceSaveFailed = false;
+  }
+
   setState(state: StatisticsPanelState): void {
-    const shouldReset = state.viewResetRevision > this.appliedViewResetRevision
-      && state.viewResetLayout === this.layout;
-    this.appliedViewResetRevision = Math.max(this.appliedViewResetRevision, state.viewResetRevision);
+    const first = this.appliedViewResetRevision === null;
+    const shouldReset = this.appliedViewResetRevision !== null
+      && state.viewResetRevision > this.appliedViewResetRevision;
     const shouldResetHeights = this.appliedChartHeightResetRevision !== null
       && state.chartHeightResetRevision > this.appliedChartHeightResetRevision;
-    if (this.appliedChartHeightResetRevision === null || shouldResetHeights) {
-      // Newly opened windows read current preferences instead of replaying an old reset.
+    if (first || shouldReset || shouldResetHeights) {
+      // Reload the other layouts before writing, even when the main panel is hidden.
       this.viewState = loadStatisticsViewState();
     }
+    this.appliedViewResetRevision = Math.max(this.appliedViewResetRevision ?? 0, state.viewResetRevision);
     this.appliedChartHeightResetRevision = Math.max(this.appliedChartHeightResetRevision ?? 0, state.chartHeightResetRevision);
     this.state = state;
     this.charts.setLinkedPixel(resolveLinkedPixel(this.linkedPixel, state.result));
     if (shouldResetHeights) resetStatisticsChartHeights(this.viewState);
-    if (shouldReset) resetStatisticsViewState(this.viewState, this.layout);
-    if (shouldReset || shouldResetHeights) {
-      saveStatisticsViewState(this.viewState);
-      this.savedScrollTop = 0;
-    }
+    if (shouldReset) resetStatisticsViewState(this.viewState, state.viewResetLayout);
+    // The main panel owns automatic resets, including while the detached window is closed.
+    // Newly created windows adopt the current snapshot without replaying historical requests.
+    if ((shouldReset || shouldResetHeights) && !this.options.detached) this.saveViewState();
     this.sanitizeViewState();
     this.render(!shouldReset && !shouldResetHeights);
   }
@@ -207,7 +221,7 @@ export class StatisticsPanel {
 
   resetView(): void {
     resetStatisticsViewState(this.viewState, this.layout);
-    saveStatisticsViewState(this.viewState);
+    this.saveViewState();
     this.savedScrollTop = 0;
     this.render(false);
   }
@@ -282,7 +296,7 @@ export class StatisticsPanel {
     }
     if (this.active && result) {
       window.requestAnimationFrame(() => {
-        if (this.state.result === result) this.charts.render(result, this.viewState);
+        if (this.active && this.state.result === result) this.charts.render(result, this.viewState);
       });
     }
   }
@@ -368,7 +382,7 @@ export class StatisticsPanel {
         const current = new Set(this.visibleGroups(key));
         if (current.has(group)) current.delete(group); else current.add(group);
         this.viewState.charts[key].visibleGroups = [...current];
-        saveStatisticsViewState(this.viewState);
+        this.saveViewState();
         const visible = current.has(group);
         button.classList.toggle("active", visible);
         button.setAttribute("aria-pressed", String(visible));
@@ -397,7 +411,7 @@ export class StatisticsPanel {
       handle.addEventListener("dblclick", () => {
         const key = handle.dataset.statResize as StatisticsChartKey;
         this.viewState.heights[this.layout][key] = DEFAULT_STATISTICS_CHART_HEIGHT[this.layout];
-        saveStatisticsViewState(this.viewState);
+        this.saveViewState();
         this.render();
       });
     });
@@ -425,7 +439,7 @@ export class StatisticsPanel {
     const current = normalizeStatisticsRange(this.viewState.charts[key].xRange, domain.start, domain.end) ?? domain;
     const range = normalizeManualStatisticsRange(edge, value, current, domain.start, domain.end);
     this.viewState.charts[key].xRange = normalizeStatisticsRange(range, domain.start, domain.end);
-    saveStatisticsViewState(this.viewState);
+    this.saveViewState();
     this.charts.applyXRange(key, this.viewState.charts[key].xRange);
   }
 
@@ -456,6 +470,6 @@ export class StatisticsPanel {
     this.resizeKey = null;
     this.resizePointerId = null;
     this.root.classList.remove("resizing-statistics-chart");
-    saveStatisticsViewState(this.viewState);
+    this.saveViewState();
   }
 }

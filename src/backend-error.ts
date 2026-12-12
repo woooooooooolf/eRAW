@@ -40,6 +40,7 @@ const ERROR_MESSAGES: Record<string, MessageKey> = {
   white_balance_task_failed: "backend.whiteBalanceTaskFailed",
   export_task_failed: "backend.exportTaskFailed",
   export_cancelled: "backend.exportCancelled",
+  preferences_save_failed: "backend.preferenceSaveFailed",
   backend_operation_failed: "backend.operationFailed",
   export_snapshot_stale: "backend.exportSnapshotStale",
   export_overwrites_source: "backend.exportOverwritesSource",
@@ -76,11 +77,38 @@ export function backendErrorCode(error: unknown): string | null {
   return parseBackendError(error)?.code ?? null;
 }
 
+const OUTPUT_ERRORS: Record<string, MessageKey> = {
+  create: "backend.outputCreate",
+  write: "backend.outputWrite",
+  flush: "backend.outputFlush",
+  backup: "backend.outputBackup",
+  commit: "backend.outputCommit",
+  restore: "backend.outputRestoreFailed",
+};
+
+function outputErrorMessage(args: BackendError["arguments"] = {}): string {
+  const stage = String(args.stage);
+  if (!Object.hasOwn(OUTPUT_ERRORS, stage)) return t("backend.operationFailed");
+  const key = stage === "commit" && args.restored === true ? "backend.outputRestored" : OUTPUT_ERRORS[stage];
+  const detail = (kind: unknown, code: unknown) => {
+    const name = typeof kind === "string" ? kind : "I/O";
+    return typeof code === "number" ? `${name} · ${code}` : name;
+  };
+  return t(key, {
+    error: detail(args.ioKind, args.osCode),
+    restoreError: detail(args.restoreIoKind, args.restoreOsCode),
+    path: String(args.backupPath ?? "—"),
+  });
+}
+
 export function localizeBackendError(error: unknown): { code?: string; field?: string; message: string } {
   const backend = parseBackendError(error);
   if (!backend) {
     const raw = String(error).replace(/^Error:\s*/, "").trim();
     return { message: raw || t("backend.operationFailed") };
+  }
+  if (backend.code === "output_io_failed") {
+    return { code: backend.code, message: outputErrorMessage(backend.arguments) };
   }
   if (backend.code === "export_reorder_boundary") {
     const edges = (["left", "right", "top", "bottom"] as const).filter((edge) => backend.arguments?.[edge] === true);

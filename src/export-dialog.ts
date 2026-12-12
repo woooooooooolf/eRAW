@@ -2,6 +2,7 @@ import { cancelRawExport, chooseExportFile, exportDocument } from "./api";
 import { backendErrorCode, localizeBackendError, localizeReorderBoundary } from "./backend-error";
 import { unsupportedReorderEdges } from "./remosaic-boundary";
 import { t } from "./i18n";
+import { fixedPackingBitDepth } from "./packing-controls";
 import type {
   BitAlignment,
   CfaPattern,
@@ -29,6 +30,12 @@ interface ExportSnapshot {
   processing: ProcessingSettings;
   frame: number;
   partial: boolean;
+}
+
+interface ExportOperation {
+  readonly revision: number;
+  choosingPath: boolean;
+  cancelRequested: boolean;
 }
 
 interface ExportDialogCallbacks {
@@ -156,10 +163,8 @@ export class ExportDialog {
   private readonly callbacks: ExportDialogCallbacks;
   private snapshot: ExportSnapshot | null = null;
   private rangeMode: RangeMode = "size";
-  private busy = false;
-  private cancelRequested = false;
   private exportRevision = 0;
-  private activeExportRevision = 0;
+  private activeExport: ExportOperation | null = null;
 
   constructor(root: HTMLElement, callbacks: ExportDialogCallbacks) {
     this.root = root;
@@ -168,10 +173,12 @@ export class ExportDialog {
   }
 
   get isOpen(): boolean {
-    return this.get<HTMLDialogElement>("export-dialog").open;
+    // File operations must also wait for a pending picker or native writer.
+    return this.activeExport !== null || this.get<HTMLDialogElement>("export-dialog").open;
   }
 
   open(document: DocumentInfo, frame: number, processing: ProcessingSettings, target: ExportTarget): void {
+    if (this.isOpen) return;
     this.snapshot = {
       path: document.path,
       name: document.name,
@@ -188,7 +195,7 @@ export class ExportDialog {
     this.rangeMode = "size";
     this.clearAllErrors();
     this.showMessage("", "info");
-    this.setBusy(false);
+    this.updateActions();
 
     const targetName = this.targetName(target);
     this.get("export-title").textContent = targetName;
@@ -237,9 +244,14 @@ export class ExportDialog {
   }
 
   private bindEvents(): void {
+    this.get("export-dialog").addEventListener("cancel", (event) => {
+      if (!this.activeExport) return;
+      event.preventDefault();
+      void this.cancelExport();
+    });
     this.get("close-export").addEventListener("click", () => this.close());
     this.get("cancel-export").addEventListener("click", () => {
-      if (this.busy) void this.cancelExport(); else this.close();
+      if (this.activeExport) void this.cancelExport(); else this.close();
     });
     this.get<HTMLFormElement>("export-form").addEventListener("submit", (event) => {
       event.preventDefault();
@@ -299,32 +311,40 @@ export class ExportDialog {
   }
 
   private close(): void {
-    if (!this.busy) this.get<HTMLDialogElement>("export-dialog").close();
+    if (!this.activeExport) this.get<HTMLDialogElement>("export-dialog").close();
   }
 
-  private setBusy(busy: boolean): void {
-    const wasBusy = this.busy;
-    this.busy = busy;
-    if (!busy) this.cancelRequested = false;
-    this.get<HTMLButtonElement>("confirm-export").disabled = busy;
-    this.get<HTMLButtonElement>("cancel-export").disabled = busy && this.cancelRequested;
-    this.get<HTMLButtonElement>("close-export").disabled = busy;
-    this.get<HTMLButtonElement>("confirm-export").textContent = busy ? t("export.exporting") : t("export.choose");
-    this.get<HTMLButtonElement>("cancel-export").textContent = busy ? t("export.cancelExport") : t("common.cancel");
+  private updateActions(): void {
+    const active = this.activeExport;
+    const writing = active !== null && !active.choosingPath;
+    this.get<HTMLButtonElement>("confirm-export").disabled = active !== null;
+    this.get<HTMLButtonElement>("cancel-export").disabled = active?.cancelRequested ?? false;
+    this.get<HTMLButtonElement>("close-export").disabled = active !== null;
+    this.get("confirm-export").textContent = writing ? t("export.exporting") : t("export.choose");
+    this.get("cancel-export").textContent = writing ? t("export.cancelExport") : t("common.cancel");
     const progress = this.get<HTMLProgressElement>("export-progress");
-    progress.hidden = !busy;
-    if (busy && !wasBusy) progress.value = 0;
+    progress.hidden = !writing;
+    if (!writing) {
+      progress.value = 0;
+      progress.setAttribute("aria-valuetext", "0%");
+    }
   }
 
   private async cancelExport(): Promise<void> {
-    if (!this.busy || this.cancelRequested) return;
-    this.cancelRequested = true;
-    this.setBusy(true);
+    const active = this.activeExport;
+    if (!active || active.cancelRequested) return;
+    active.cancelRequested = true;
+    this.updateActions();
+    // A native picker has no writer to cancel. Discard its result when it returns.
+    if (active.choosingPath) return;
     this.showMessage(t("export.cancelling"), "info");
     this.exportRevision += 1;
     try {
       await cancelRawExport(this.exportRevision);
     } catch (error) {
+      if (this.activeExport !== active) return;
+      active.cancelRequested = false;
+      this.updateActions();
       this.showMessage(localizeBackendError(error).message, "error");
     }
   }
@@ -447,14 +467,9 @@ export class ExportDialog {
     }
     const packing = this.get<HTMLSelectElement>("export-packing").value as Packing;
     const depth = this.get<HTMLSelectElement>("export-depth");
-    const fixedDepth: Partial<Record<Packing, number>> = {
-      unpacked8: 8,
-      mipiRaw10: 10,
-      mipiRaw12: 12,
-      mipiRaw14: 14,
-    };
-    if (fixedDepth[packing] !== undefined) depth.value = String(fixedDepth[packing]);
-    depth.disabled = packing !== "unpacked16";
+    const fixedDepth = fixedPackingBitDepth(packing);
+    if (fixedDepth !== undefined) depth.value = String(fixedDepth);
+    depth.disabled = fixedDepth !== undefined;
     const containerOptionsApply = packing === "unpacked16";
     this.get<HTMLSelectElement>("export-endian").disabled = !containerOptionsApply;
     this.get<HTMLSelectElement>("export-bit-alignment").disabled = !containerOptionsApply;
@@ -561,10 +576,9 @@ export class ExportDialog {
     return valid;
   }
 
-  private buildRequest(path: string): ExportRequest {
+  private buildRequest(): Omit<ExportRequest, "path"> {
     const snapshot = this.snapshot!;
     return {
-      path,
       sourcePath: snapshot.path,
       sourceGeneration: snapshot.generation,
       sourceDescriptor: { ...snapshot.descriptor },
@@ -596,38 +610,52 @@ export class ExportDialog {
   }
 
   private async performExport(): Promise<void> {
-    if (this.busy || !this.snapshot || !this.validate()) return;
+    const dialog = this.get<HTMLDialogElement>("export-dialog");
+    if (!dialog.open || this.activeExport || !this.snapshot || !this.validate()) return;
     const suffix: Record<ExportTarget, string> = {
       originalCfa: "_extracted.raw",
       remosaic: "_remosaic.raw",
       demosaic: "_demosaic_rgb48.raw",
     };
     const defaultPath = this.snapshot.path.replace(/(?:\.[^\\/.]+)?$/, suffix[this.snapshot.target]);
+    const request = this.buildRequest();
+    const active: ExportOperation = { revision: ++this.exportRevision, choosingPath: true, cancelRequested: false };
+    this.activeExport = active;
+    // Preserve disabled states imposed by the packing and export target.
+    const controls = this.get("export-form").querySelectorAll<HTMLInputElement | HTMLSelectElement | HTMLButtonElement>(
+      "input, select, [data-range-mode]",
+    );
+    const locked = Array.from(controls).filter(control => !control.disabled);
+    for (const control of locked) control.disabled = true;
+    this.updateActions();
     try {
       const path = await chooseExportFile(defaultPath);
-      if (!path) return;
-      const revision = ++this.exportRevision;
-      this.activeExportRevision = revision;
-      this.setBusy(true);
+      if (!path || !dialog.open || this.activeExport !== active || active.cancelRequested) return;
+      active.choosingPath = false;
+      this.updateActions();
       this.showMessage(t("export.writing"), "info");
-      const result = await exportDocument(this.buildRequest(path), revision, (progress) => {
-        if (this.activeExportRevision !== revision || this.cancelRequested) return;
-        const percent = progress.totalRows > 0
-          ? Math.min(100, Math.round(progress.completedRows * 100 / progress.totalRows))
-          : 0;
+      const result = await exportDocument({ ...request, path }, active.revision, (progress) => {
+        if (this.activeExport !== active || active.cancelRequested) return;
+        const { completedRows, totalRows } = progress;
+        // Only the final notification confirms the output was committed.
+        const percent = totalRows <= 0 ? 0 : completedRows >= totalRows
+          ? 100
+          : Math.min(99, Math.round(completedRows * 100 / totalRows));
         const progressElement = this.get<HTMLProgressElement>("export-progress");
         progressElement.value = percent;
         progressElement.setAttribute("aria-valuetext", `${percent}%`);
         this.showMessage(t("export.progress", {
           percent,
-          completed: progress.completedRows,
-          total: progress.totalRows,
+          completed: completedRows,
+          total: totalRows,
         }), "info");
       });
-      if (this.activeExportRevision !== revision) return;
-      this.get<HTMLDialogElement>("export-dialog").close();
+      // The writer may have committed before a concurrent cancel arrived.
+      if (this.activeExport !== active) return;
+      dialog.close();
       this.callbacks.onSuccess(this.successMessage(result));
     } catch (error) {
+      if (this.activeExport !== active || (active.choosingPath && active.cancelRequested)) return;
       if (backendErrorCode(error) === "export_cancelled") {
         this.showMessage(t("export.cancelled"), "warning");
         return;
@@ -636,8 +664,11 @@ export class ExportDialog {
       if (normalized.field) this.setFieldError(this.fieldId(normalized.field), normalized.message);
       this.showMessage(normalized.message, "error");
     } finally {
-      this.activeExportRevision = 0;
-      this.setBusy(false);
+      if (this.activeExport === active) {
+        this.activeExport = null;
+        for (const control of locked) control.disabled = false;
+        this.updateActions();
+      }
     }
   }
 
@@ -698,7 +729,7 @@ export class ExportDialog {
   }
 
   private restoreSnapshotMessage(): void {
-    if (this.busy) return;
+    if (this.activeExport) return;
     const edges = this.reorderEdges();
     if (edges.length) {
       this.showMessage(localizeReorderBoundary(edges), "warning");

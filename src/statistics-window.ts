@@ -39,6 +39,7 @@ export class StatisticsWindowApp {
       {
         detached: true,
         onAction: (action) => void this.handleAction(action),
+        onPreferenceSave: saved => void emitTo("main", "statistics:preference-save", saved),
         onProfileHover: (hover) => void this.emitProfileHover(hover),
       },
     );

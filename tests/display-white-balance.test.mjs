@@ -91,7 +91,7 @@ function harness() {
     previewOffset: 0, whiteBalance: { red: 1, blue: 1 }, whiteBalanceRevision: 0, whiteBalanceLoading: false, whiteBalancePicking: false,
     document: { generation: 7, layout: { frameCount: 3 }, descriptor: { bitDepth: 10 } },
     descriptor: { cfa: "RGGB", bitDepth: 10 }, displayMode: "demosaic", frame: 0,
-    displayWindow: { blackPoint: 64, whitePoint: 464 }, fileOperationInProgress: false, committing: false,
+    displayWindow: { blackPoint: 64, whitePoint: 464 }, fileOperationInProgress: false, pendingDescriptorCommit: null,
     viewport: { setWhiteBalancePicker() {}, setDisplayExposure() {}, cancelSelection: () => false },
     modalOpen: false, menuOpen: false, diagnosticsOpen: false,
     root: { querySelector(selector) {

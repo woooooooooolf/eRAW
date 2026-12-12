@@ -376,6 +376,22 @@ try {
   await waitForStatisticsCharts(detachedRoot);
   for (const key of chartKeys) await resizeStatisticsChart(key,-160,detachedRoot);
   assert.deepEqual(await statisticsChartHeights(detachedRoot),[240,240,240]);
+  // A format reset is also a one-time operation, even when the view is detached.
+  await request("POST", `/session/${session}/window`, { handle: mainWindow });
+  await execute(`
+    const width = document.getElementById("descriptor-width");
+    width.value = "32";
+    width.dispatchEvent(new Event("blur"));
+  `);
+  await waitFor(() => execute('return document.getElementById("frame-total").textContent === "2"'), "format change in main window");
+  await selectDetachedStatistics();
+  await waitFor(() => execute('return document.querySelector(".statistics-roi-readout")?.textContent.includes("X[0, 31]")'), "new detached statistics dimensions");
+  await waitForStatisticsCharts(detachedRoot);
+  await execute(`
+    const start = document.querySelector('[data-stat-range-chart="histogram"][data-stat-range-edge="start"]');
+    start.value = "12";
+    start.dispatchEvent(new Event("change", { bubbles: true }));
+  `);
   for (const key of chartKeys) await resizeStatisticsChart(key,60,detachedRoot);
   const customizedDetachedHeights = await statisticsChartHeights(detachedRoot);
   assert.ok(customizedDetachedHeights.every(height=>height>240));
@@ -385,6 +401,7 @@ try {
   await execute('document.querySelector("#statistics-panel [data-stat-action=detach]").click()');
   await selectDetachedStatistics();
   assert.deepEqual(await statisticsChartHeights(detachedRoot),customizedDetachedHeights,"new window does not replay a historical reset");
+  assert.equal(await execute('return document.querySelector("[data-stat-range-chart=histogram][data-stat-range-edge=start]").value'), "12", "new window preserves manual range after format reset");
   await request("POST",`/session/${session}/window`,{handle:mainWindow});
   await execute('document.querySelector("#settings-button").click();document.querySelector("#reset-settings").click()');
   await selectDetachedStatistics();

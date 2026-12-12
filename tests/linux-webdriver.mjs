@@ -11,9 +11,11 @@ const binary = resolve(process.env.ERAW_TEST_BINARY ?? join(process.env.CARGO_TA
 const profile = await mkdtemp(join(tmpdir(), "eraw-webdriver-"));
 const output = resolve(process.env.ERAW_TEST_OUTPUT ?? "artifacts/linux-smoke");
 await mkdir(output, { recursive: true });
-const raw = join(profile, "图像 smoke.raw");
+// A literal backslash in a Linux filename must not collide with a subdirectory.
+const raw = join(profile, "图像 smoke\\第二个无后缀");
+await mkdir(join(profile, "图像 smoke"));
 await writeFile(raw, Uint8Array.from({ length: 64 * 32 * 2 }, (_, i) => i % 256));
-const secondRaw = join(profile, "第二个无后缀");
+const secondRaw = join(profile, "图像 smoke", "第二个无后缀");
 await writeFile(secondRaw, Uint8Array.from({ length: 64 * 32 * 2 }, (_, i) => 255 - i % 256));
 const port = Number(process.env.ERAW_WEBDRIVER_PORT ?? 4444);
 const base = `http://127.0.0.1:${port}`;
@@ -70,6 +72,10 @@ try {
   await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "CLI file list initialization");
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), raw);
   assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), false);
+  assert.deepEqual(await execute('return Array.from(document.querySelectorAll(".file-list-name"), el => el.textContent)'),
+    ["图像 smoke\\第二个无后缀", "第二个无后缀"]);
+  const currentFiles = () => execute('return Array.from(document.querySelectorAll(".file-list-row[aria-current=true]"), row => row.title)');
+  assert.deepEqual(await currentFiles(), [raw]);
   assert.equal(await execute('const row = document.querySelector(".file-list-row"); row.click(); return row.isConnected && document.querySelector(".file-list-row") === row'), true);
   await execute('const rows = document.querySelectorAll(".file-list-row"); rows[1].dispatchEvent(new MouseEvent("click", {bubbles:true, shiftKey:true}));');
   assert.equal(await execute('return document.querySelectorAll(".file-list-row[aria-selected=true]").length'), 2);
@@ -82,6 +88,7 @@ try {
   const zoomBefore = await execute('return document.querySelector("#zoom-status").textContent');
   await execute('document.querySelectorAll(".file-list-row")[1].dispatchEvent(new MouseEvent("dblclick", {bubbles:true}));');
   await waitFor(() => execute('return document.querySelector("#file-status").textContent === arguments[0] && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)', [secondRaw]), "double-click second input");
+  assert.deepEqual(await currentFiles(), [secondRaw]);
   assert.equal(await execute('return document.querySelector("#zoom-status").textContent'), zoomBefore);
   assert.equal(await execute('const hint=document.querySelector("#roi-readout");return !hint.hidden&&hint.textContent.includes("10 × 8")'),true,"compatible file/frame retains ROI hint");
   assert.equal(await execute('return document.querySelector("#presentation-display-exposure").value'), "1.5");
@@ -102,8 +109,9 @@ try {
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);
   // Exercise the native Tauri event route with controlled paths/physical coordinates.
   // This is not a real OS file-manager drag acceptance test.
-  await execute('const rect=document.querySelector("#file-list-panel").getBoundingClientRect(); return window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event:"tauri://drag-drop",payload:{paths:arguments[0],position:{x:Math.round((rect.left+20)*devicePixelRatio),y:Math.round((rect.top+50)*devicePixelRatio)}}});', [[raw, secondRaw]]);
+  await execute('const rect=document.querySelector("#file-list-panel").getBoundingClientRect(); return window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event:"tauri://drag-drop",payload:{paths:arguments[0],position:{x:Math.round((rect.left+20)*devicePixelRatio),y:Math.round((rect.top+50)*devicePixelRatio)}}});', [[raw, secondRaw, raw, secondRaw]]);
   await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "native file-drop append route");
+  assert.deepEqual(await currentFiles(), [secondRaw]);
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);
   await execute('const rows=document.querySelectorAll(".file-list-row"); rows[0].click(); rows[1].dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true})); rows[1].dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:500,clientY:180})); document.querySelector(".file-list-menu button").click();');
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);
@@ -135,11 +143,18 @@ try {
   await waitFor(() => execute('return !document.querySelector("#about-dialog").open'), "about close");
   await execute('document.querySelector("#next-frame").click()');
   await waitFor(() => execute('return document.querySelector("#frame-input").value === "2" && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)'), "second RAW frame");
+  const clampedFrame = await execute(`
+    const field = document.getElementById("frame-input");
+    field.value = "99";
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    return field.value;
+  `);
+  assert.equal(clampedFrame, "2", "the displayed number follows the clamped current frame");
   await execute('window.dispatchEvent(new KeyboardEvent("keydown", {key:"F1", bubbles:true}))');
   let handles;
   await waitFor(async () => { handles = await request("GET", `/session/${session}/window/handles`); return handles.length >= 2; }, "help window");
   await request("POST", `/session/${session}/window`, { handle: handles.find(handle => handle !== mainWindow) });
-  await waitFor(() => execute('return document.querySelectorAll("[data-help-section-content]").length >= 15 && document.documentElement.lang === "de"'), "native help WebView");
+  await waitFor(() => execute('return document.querySelectorAll("[data-help-section-content]").length === 20 && document.documentElement.lang === "de"'), "native help WebView");
   assert.equal(await execute("return document.documentElement.lang"), "de");
   await closeNativeWindow({ label: "help", mainWindow, session, request, execute, waitFor });
   await request("POST", `/session/${session}/window`, { handle: mainWindow });
@@ -148,6 +163,41 @@ try {
   await execute('document.querySelector("#open-button").click()');
   await waitFor(() => execute('return document.querySelector("#frame-total").textContent === "0"'), "close document");
   assert.equal(await execute('return document.querySelector("#roi-readout").hidden'),true,"closing the document hides the hint");
+  await execute('document.querySelector(".file-list-row").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));');
+  await waitFor(() => execute('return document.querySelector("#file-status").textContent === arguments[0] && document.querySelector("#frame-input").value === "2"', [raw]), "reopen after explicit close");
+  assert.deepEqual(await currentFiles(), [raw]);
+  assert.deepEqual(await execute('return ["exposure","black-point","white-point"].map(id => Number(document.getElementById("presentation-display-"+id).value))'), [1.5, 17, 222]);
+  const editDescriptor = (field, value) => execute(`
+    const input = document.getElementById("descriptor-" + arguments[0]);
+    input.value = String(arguments[1]);
+    input.dispatchEvent(new Event("blur"));
+  `, [field, value]);
+  await editDescriptor("headerOffset", 64 * 32 * 2);
+  await waitFor(() => execute('return document.getElementById("frame-total").textContent === "0"'), "header at EOF");
+  assert.equal(await execute('return document.getElementById("status-warning").classList.contains("error")'), true);
+  assert.equal(await execute('return document.getElementById("export-button").disabled'), true);
+  assert.equal(await execute('return document.getElementById("auto-normalize-display").disabled'), true);
+  await editDescriptor("headerOffset", 0);
+  await waitFor(() => execute('return document.getElementById("frame-total").textContent === "2"'), "restore header");
+  // An isolated WebView profile can exercise a quota exception without filling the disk.
+  await execute(`
+    window.__originalStorageWrite = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "eraw.rawDescriptor.v1") throw new DOMException("Test quota", "QuotaExceededError");
+      return window.__originalStorageWrite.call(this, key, value);
+    };
+  `);
+  try {
+    await editDescriptor("width", 32);
+    await waitFor(() => execute('return document.getElementById("frame-total").textContent === "4" && document.getElementById("status-warning").classList.contains("error")'), "new layout despite preference failure");
+    assert.equal(await execute('return JSON.parse(localStorage.getItem("eraw.rawDescriptor.v1")).width'), 64);
+  } finally {
+    await execute("Storage.prototype.setItem = window.__originalStorageWrite; delete window.__originalStorageWrite");
+  }
+  await editDescriptor("width", 32);
+  await waitFor(() => execute('return JSON.parse(localStorage.getItem("eraw.rawDescriptor.v1")).width === 32 && !document.getElementById("status-warning").classList.contains("error")'), "retry saving the same descriptor");
+  await execute('document.querySelector("#open-button").click()');
+  await waitFor(() => execute('return document.querySelector("#frame-total").textContent === "0"'), "close reopened file");
   console.log("Linux WebKitGTK: RAW rendering, two frames, English/German, minimum window, settings, About/license, help window and document close passed");
 } finally {
   if (session) { try { await request("DELETE", `/session/${session}`); } catch {} }

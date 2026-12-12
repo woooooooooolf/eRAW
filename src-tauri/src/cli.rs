@@ -4,7 +4,11 @@ use crate::raw::{
     BitAlignment, CfaPattern, DisplayMode, Endianness, Packing, ProcessingSettings, RawDescriptor,
     unsupported_reorder_edges,
 };
-use std::{collections::BTreeMap, ffi::OsString, path::PathBuf};
+use std::{
+    collections::BTreeMap,
+    ffi::OsString,
+    path::{Path, PathBuf},
+};
 
 pub const MAX_SAFE_INTEGER: u64 = 9_007_199_254_740_991;
 pub const SKILL: &str = include_str!("../../skill/eraw-viewer/SKILL.md");
@@ -64,6 +68,7 @@ Partial frames and overlapping strides remain viewable and produce warnings.
 Only-reorder processing can require pixels beyond the image edges; warnings do
 not fail preflight. Processed export requires a supported crop or explicit reconstruction.
 The requested --frame applies to the first input; later --check inputs use frame 1.
+File and layout errors identify the affected input on stderr.
 CLI values initialize this window only. Later user edits follow normal save settings.
 Finish writing the source file before launch; keep it unchanged while viewing.
 
@@ -111,7 +116,7 @@ impl CliError {
     }
 }
 
-#[derive(Debug, Clone)]
+#[derive(Debug)]
 pub struct LaunchOptions {
     pub paths: Vec<PathBuf>,
     pub descriptor: RawDescriptor,
@@ -398,20 +403,42 @@ pub fn parse(args: impl IntoIterator<Item = OsString>) -> Result<Action, CliErro
     }))
 }
 
-pub(crate) fn preflight(options: &LaunchOptions) -> Result<PreparedDocument, CliError> {
+fn resolve_path(input: &Path) -> Result<String, CliError> {
+    let absolute = std::path::absolute(input).map_err(|_| {
+        CliError::preflight(format!(
+            "cannot resolve the input path.\n  File: {}\n  Check the caller's working directory.",
+            input.display()
+        ))
+    })?;
+    absolute.into_os_string().into_string().map_err(|_| {
+        CliError::preflight(format!(
+            "the input path must be valid Unicode.\n  File: {}",
+            input.display()
+        ))
+    })
+}
+
+pub(crate) fn resolved_paths(options: &LaunchOptions) -> Result<Vec<String>, CliError> {
+    options
+        .paths
+        .iter()
+        .map(|path| resolve_path(path))
+        .collect()
+}
+
+/// Validate and report the same input with the same frame. Only the first
+/// file uses --frame, even when that file failed to open.
+pub(crate) fn preflight(
+    options: &LaunchOptions,
+    index: usize,
+) -> Result<(PreparedDocument, String), CliError> {
     let input = options
         .paths
-        .first()
+        .get(index)
         .ok_or_else(|| CliError::preflight("missing input file."))?;
-    let path = std::path::absolute(input).map_err(|_| {
-        CliError::preflight(
-            "cannot resolve the input path.\n  Check the caller's working directory.",
-        )
-    })?;
-    let path = path
-        .to_str()
-        .ok_or_else(|| CliError::preflight("the input path must be valid Unicode."))?;
-    let prepared = prepare_document(path.to_owned(), options.descriptor.clone()).map_err(|error| {
+    let frame = if index == 0 { options.frame } else { 0 };
+    let path = resolve_path(input)?;
+    let prepared = prepare_document(path.clone(), options.descriptor.clone()).map_err(|error| {
         let reason = match error.code {
             "file_open_failed" => "cannot open the input file. Check the path, permissions, and whether it is a regular file.",
             "file_metadata_failed" => "cannot read input file metadata.",
@@ -425,22 +452,12 @@ pub(crate) fn preflight(options: &LaunchOptions) -> Result<PreparedDocument, Cli
         if let Some(code) = error.arguments.get("osCode") { detail.push_str(&format!("\n  OS code: {code}")); }
         CliError::preflight(detail)
     })?;
-    validate_layout(&prepared.info(), options.frame)?;
-    Ok(prepared)
-}
-
-pub(crate) fn resolved_paths(options: &LaunchOptions) -> Result<Vec<String>, CliError> {
-    options
-        .paths
-        .iter()
-        .map(|path| {
-            std::path::absolute(path)
-                .map_err(|_| CliError::preflight("cannot resolve an input path."))?
-                .into_os_string()
-                .into_string()
-                .map_err(|_| CliError::preflight("input paths must be valid Unicode."))
-        })
-        .collect()
+    let info = prepared.info();
+    validate_layout(&info, frame).map_err(|mut error| {
+        error.message.push_str(&format!("\n  File: {}", info.path));
+        error
+    })?;
+    Ok((prepared, preflight_report(&info, options, frame)))
 }
 
 fn validate_layout(info: &DocumentInfo, frame: u64) -> Result<(), CliError> {
@@ -483,7 +500,7 @@ fn validate_layout(info: &DocumentInfo, frame: u64) -> Result<(), CliError> {
     Ok(())
 }
 
-pub(crate) fn preflight_report(info: &DocumentInfo, options: &LaunchOptions) -> String {
+fn preflight_report(info: &DocumentInfo, options: &LaunchOptions, frame: u64) -> String {
     let d = &info.descriptor;
     let packing = serde_json::to_value(d.packing).expect("packing enum");
     let cfa = serde_json::to_value(d.cfa).expect("CFA enum");
@@ -501,7 +518,7 @@ pub(crate) fn preflight_report(info: &DocumentInfo, options: &LaunchOptions) -> 
         info.layout.frame_stride,
         info.layout.complete_frame_count,
         info.layout.frame_count,
-        options.frame + 1,
+        frame + 1,
     );
     if matches!(d.packing, Packing::Unpacked16) {
         report.push_str(&format!(
@@ -719,11 +736,10 @@ mod tests {
     fn preflight_preserves_partial_frames_and_english_diagnostics() {
         let input = InputFile::new(&[1, 2, 3, 4, 5, 6, 7]);
         let options = input.options();
-        let prepared = preflight(&options).unwrap();
+        let (prepared, report) = preflight(&options, 0).unwrap();
         let info = prepared.info();
         assert_eq!(info.layout.frame_count, 1);
         assert_eq!(info.layout.complete_frame_count, 0);
-        let report = preflight_report(&info, &options);
         assert!(report.contains("Preflight passed"));
         assert!(report.contains("Warning [partial_first_frame]"));
         assert!(report.contains("Initial mode:     raw"));
@@ -750,13 +766,22 @@ mod tests {
                 "directory" => options.paths = vec![std::env::temp_dir()],
                 _ => unreachable!(),
             }
-            let Err(error) = preflight(&options) else {
+            let Err(error) = preflight(&options, 0) else {
                 panic!("accepted {change}")
             };
             assert_eq!(error.exit_code, 3);
+            let path = resolve_path(&options.paths[0]).unwrap();
+            assert!(error.message.contains(&format!("File: {path}")), "{change}");
         }
         let empty = InputFile::new(&[]);
-        assert!(preflight(&empty.options()).is_err());
+        let Err(error) = preflight(&empty.options(), 0) else {
+            panic!("accepted empty file")
+        };
+        assert!(
+            error
+                .message
+                .contains(&format!("File: {}", empty.0.display()))
+        );
     }
 
     #[test]

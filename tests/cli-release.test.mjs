@@ -109,11 +109,31 @@ test("Release checks all list entries in order and continues after a file failur
   const success = run(["--check", file, other, ...parameters]);
   assert.equal(success.status, 0, success.stderr);
   assert.equal(success.stdout.match(/Preflight passed/g)?.length, 2);
-  assert.ok(success.stdout.indexOf(file) < success.stdout.indexOf(other));
+  assert.deepEqual([...success.stdout.matchAll(/^  File: +(.+)$/gm)].map(match => match[1]), [file, other]);
   const failure = run(["--check", join(directory, "missing-first"), other, ...parameters]);
   assert.equal(failure.status, 3);
   assert.match(failure.stderr, /file_open_failed/);
   assert.ok(failure.stdout.includes(other));
+});
+
+test("mixed preflight failures identify each input and do not interrupt later checks", () => {
+  const valid = join(directory, "valid after failure.raw");
+  const empty = join(directory, "empty.raw");
+  const missing = join(directory, "missing.raw");
+  const short = join(directory, "短文件.raw");
+  writeFileSync(valid, Buffer.alloc(10));
+  writeFileSync(empty, Buffer.alloc(0));
+  writeFileSync(short, Buffer.alloc(2));
+  const result = run(["--check", file, valid, empty, missing, short, valid, ...base.slice(1),
+    "--header-offset", "2", "--frame", "2"]);
+  assert.equal(result.status, 3);
+  assert.match(result.stderr, /requested frame 2 is outside/);
+  assert.match(result.stderr, /file_open_failed/);
+  assert.equal(result.stderr.match(/no image data/g)?.length, 2);
+  const files = text => [...text.matchAll(/^  File: +(.+)$/gm)].map(match => match[1]);
+  assert.deepEqual(files(result.stderr), [file, empty, missing, short]);
+  assert.deepEqual(files(result.stdout), [valid, valid]);
+  assert.deepEqual([...result.stdout.matchAll(/Initial frame:\s+(\d+)/g)].map(match => match[1]), ["1", "1"]);
 });
 
 test("the CLI initial frame applies to the first file rather than later list entries", () => {

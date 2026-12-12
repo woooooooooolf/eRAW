@@ -98,16 +98,9 @@ pub fn run() {
         cli::Action::Open(options) => {
             if options.check {
                 let mut failed = false;
-                for (index, path) in options.paths.iter().enumerate() {
-                    let mut current = options.clone();
-                    current.paths = vec![path.clone()];
-                    if index > 0 {
-                        current.frame = 0;
-                    }
-                    match cli::preflight(&current) {
-                        Ok(prepared) => {
-                            print_output(&cli::preflight_report(&prepared.info(), &current), false)
-                        }
+                for index in 0..options.paths.len() {
+                    match cli::preflight(&options, index) {
+                        Ok((_, report)) => print_output(&report, false),
                         Err(error) => {
                             print_output(&error.report(), true);
                             failed = true;
@@ -126,14 +119,14 @@ pub fn run() {
                     std::process::exit(error.exit_code);
                 }
             };
-            let prepared = match cli::preflight(&options) {
+            let (prepared, report) = match cli::preflight(&options, 0) {
                 Ok(value) => value,
                 Err(error) => {
                     print_output(&error.report(), true);
                     std::process::exit(error.exit_code);
                 }
             };
-            print_output(&cli::preflight_report(&prepared.info(), &options), false);
+            print_output(&report, false);
             let document = match app_state.install_prepared(prepared) {
                 Ok(value) => value,
                 Err(_) => {
