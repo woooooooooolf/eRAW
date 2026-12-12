@@ -1724,6 +1724,7 @@ html[data-reduce-motion="true"] .empty-grid span::before { content: none; animat
 .about-credits > div:last-child { border-bottom: 0; }
 .about-credits span { min-width: 0; overflow-wrap: anywhere; color: var(--dim); font-size: var(--font-sm); }
 .about-credits strong { color: var(--text); font-size: var(--font-md); font-weight: 560; overflow-wrap: anywhere; }
+.about-credits bdi { white-space: nowrap; }
 .about-entry { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 3px 12px; align-items: baseline; width: 100%; min-height: 40px; margin-bottom: 10px; padding: 10px 12px; border: 1px solid var(--border); border-radius: 8px; color: var(--muted); background: var(--soft-fill); text-align: left; text-decoration: none; }
 .about-entry:last-child { margin-bottom: 0; }
 .about-entry:hover { color: var(--text); border-color: var(--border-strong); background: var(--soft-hover); }

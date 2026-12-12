@@ -8,7 +8,7 @@ export function aboutDialogTemplate(version: string, buildTime: string, iconUrl:
     <div class="about-copy">
       <div class="about-credits">
         <div><span>产品设计</span><strong>凌净清河</strong></div>
-        <div><span>工程实现</span><strong>Codex (GPT-5.6 Sol/GPT-6.1 Sol/GPT-6.3 Astra)</strong></div>
+        <div><span>工程实现</span><strong>Codex (<bdi>GPT-5.6 Sol</bdi>/<wbr><bdi>GPT-6.1 Sol</bdi>/<wbr><bdi>GPT-6.3 Astra</bdi>)</strong></div>
       </div>
       <a id="about-repository" class="about-entry" href="https://github.com/woooooooooolf/eRAW" target="_blank" rel="noopener noreferrer"><strong>GitHub</strong><span class="about-entry-detail">github.com/woooooooooolf/eRAW</span><b aria-hidden="true">↗</b></a>
       <button id="about-license" type="button" class="about-entry" aria-haspopup="dialog"><strong>软件许可证</strong><span class="about-entry-detail">GPL-3.0-or-later</span><b aria-hidden="true">›</b></button>
