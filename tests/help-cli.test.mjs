@@ -1,20 +1,26 @@
 import assert from "node:assert/strict";
-import { readFile } from "node:fs/promises";
 import test from "node:test";
-import ts from "typescript";
 import { renderToString } from "katex";
+import { loadTsModule } from "./ts-module-loader.mjs";
 
-const url = (source) => `data:text/javascript;base64,${Buffer.from(source).toString("base64")}`;
-const compile = async (file) => ts.transpileModule(await readFile(new URL(file, import.meta.url), "utf8"), {
-  compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 },
-}).outputText;
-const [base, cli, processing, localized] = await Promise.all([
-  compile("../src/help-content.ts"), compile("../src/help-cli.ts"), compile("../src/help-processing.ts"), compile("../src/help-content-localized.ts"),
-]);
-const { getHelpCatalog } = await import(url(localized
-  .replaceAll('"./help-content"', JSON.stringify(url(base)))
-  .replaceAll('"./help-cli"', JSON.stringify(url(cli)))
-  .replaceAll('"./help-processing"', JSON.stringify(url(processing.replaceAll('"./help-content"', JSON.stringify(url(base))))))));
+// A different build version catches stale literals even before the next release.
+const injectedVersion = "42.17.23";
+async function loadManual() {
+  globalThis.__ERAW_VERSION__ = injectedVersion;
+  try {
+    return await loadTsModule("help-content-localized");
+  } finally {
+    delete globalThis.__ERAW_VERSION__;
+  }
+}
+const { getHelpCatalog } = await loadManual();
+
+test("every manual displays the injected version exactly once in its glossary", () => {
+  for (const locale of ["en", "zh-CN", "zh-TW", "ja", "es", "fr", "de"]) {
+    const glossary = getHelpCatalog(locale).sections.find(section => section.id === "glossary");
+    assert.deepEqual(glossary.body.match(/eRAW V\d+\.\d+\.\d+/g), [`eRAW V${injectedVersion}`], locale);
+  }
+});
 
 test("all seven runtime manuals insert exactly one localized CLI article without losing existing pages", () => {
   let examples;

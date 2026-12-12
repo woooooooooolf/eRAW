@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { access, readFile } from "node:fs/promises";
 import test from "node:test";
+import { fileURLToPath } from "node:url";
+import { loadConfigFromFile } from "vite";
 import { validateReleaseNotes } from "../scripts/validate-release-notes.mjs";
 
 const root = new URL("../", import.meta.url);
@@ -12,7 +14,7 @@ const [
   cargoLockSource,
   tauriSource,
   appSource,
-  helpWindowSource,
+  packageLockSource,
   ciSource,
   releaseSource,
   pagesSource,
@@ -29,7 +31,7 @@ const [
   read("src-tauri/Cargo.lock"),
   read("src-tauri/tauri.conf.json"),
   read("src/app.ts"),
-  read("src/help-window.ts"),
+  read("package-lock.json"),
   read(".github/workflows/ci.yml"),
   read(".github/workflows/release.yml"),
   read(".github/workflows/pages.yml"),
@@ -53,16 +55,24 @@ const [
 const packageJson = JSON.parse(packageSource);
 const tauriConfig = JSON.parse(tauriSource);
 
-test("public package metadata and application versions stay synchronized", () => {
-  assert.equal(packageJson.version, "1.2.0");
+test("public package metadata and application versions stay synchronized", async () => {
+  const packageLock = JSON.parse(packageLockSource);
+  assert.match(packageJson.version, /^\d+\.\d+\.\d+$/);
+  assert.equal(packageLock.version, packageJson.version);
+  assert.equal(packageLock.packages[""].version, packageJson.version);
   assert.equal(packageJson.license, "GPL-3.0-or-later");
   assert.equal(packageJson.repository.url, "git+https://github.com/woooooooooolf/eRAW.git");
   assert.equal(tauriConfig.version, packageJson.version);
-  assert.match(cargoSource, new RegExp(`version = "${packageJson.version.replaceAll(".", "\\.")}"`));
+  assert.equal(cargoSource.match(/^version = "([^"]+)"$/m)?.[1], packageJson.version);
+  assert.equal(cargoLockSource.match(/^name = "eraw"\r?\nversion = "([^"]+)"$/m)?.[1], packageJson.version);
   assert.match(cargoSource, /rust-version = "1\.94"/);
   assert.match(cargoSource, /repository = "https:\/\/github\.com\/woooooooooolf\/eRAW"/);
-  assert.match(appSource, new RegExp(`const VERSION = "${packageJson.version.replaceAll(".", "\\.")}"`));
-  assert.match(helpWindowSource, new RegExp(`eRAW V${packageJson.version.replaceAll(".", "\\.")}`));
+  const vite = await loadConfigFromFile(
+    { command: "build", mode: "production" },
+    fileURLToPath(new URL("vite.config.ts", root)),
+  );
+  assert.equal(vite.config.define.__ERAW_VERSION__, JSON.stringify(packageJson.version));
+  assert.match(appSource, /aboutDialogTemplate\(__ERAW_VERSION__,/);
 });
 
 test("community files express a maintenance-focused contribution policy", async () => {
@@ -97,6 +107,35 @@ test("dependency automation covers npm, Cargo, and GitHub Actions", () => {
   assert.match(publicationSource, /RUSTSEC-2026-0195/);
 });
 
+// Scope ordering checks to named steps in one job, so a command from a
+// different platform or the publishing job cannot satisfy a missing step.
+function jobSteps(workflow, jobId) {
+  const job = workflow.replaceAll("\r\n", "\n").split(/^  (?=\S)/m).find(section => section.startsWith(`${jobId}:\n`));
+  assert.ok(job, `Missing job: ${jobId}`);
+  return job.split(/^      - name: /m).slice(1);
+}
+
+function assertStepOrder(steps, expected) {
+  let previous = -1;
+  for (const [name, command] of expected) {
+    const index = steps.findIndex(step => step.startsWith(name + "\n"));
+    assert.ok(index >= 0, `Missing step: ${name}`);
+    assert.ok(index > previous, `Step out of order: ${name}`);
+    assert.match(steps[index], command, `Missing command in ${name}`);
+    previous = index;
+  }
+}
+
+test("step checks reject missing commands, wrong order and steps in another job", () => {
+  const workflow = "jobs:\n  a:\n      - name: Build\n        run: build\n  b:\n      - name: Test\n        run: test\n";
+  const build = ["Build", /run: build/];
+  const testStep = ["Test", /run: test/];
+  const steps = jobSteps(workflow, "a");
+  assert.throws(() => assertStepOrder(steps, [testStep, build]), /Missing step: Test/);
+  assert.throws(() => assertStepOrder(steps, [["Build", /run: wrong/]]), /Missing command/);
+  assert.throws(() => assertStepOrder([...steps, ...jobSteps(workflow, "b")], [testStep, build]), /out of order/);
+});
+
 test("workflows pin actions and protect build and release integrity", () => {
   for (const workflow of [ciSource, releaseSource, pagesSource]) {
     const uses = [...workflow.matchAll(/^\s*uses:\s*([^\s#]+).*$/gm)].map((match) => match[1]);
@@ -106,12 +145,28 @@ test("workflows pin actions and protect build and release integrity", () => {
   assert.match(ciSource, /Verify third-party dependency notices/);
   assert.match(ciSource, /npm\.cmd run check:site/);
   assert.match(ciSource, /npm\.cmd run build:site/);
-  assert.ok(ciSource.indexOf("run: npm.cmd run release") < ciSource.indexOf("run: npm.cmd run test:cli"));
-  assert.ok(releaseSource.indexOf("name: Build release artifacts") < releaseSource.indexOf("run: npm run test:cli"));
-  const buildStep = releaseSource.indexOf("name: Build release artifacts");
-  assert.ok(releaseSource.indexOf("name: Run optimized Linux regression") < buildStep);
-  assert.ok(buildStep < releaseSource.indexOf("name: Verify real Linux WebView"));
-  assert.ok(releaseSource.lastIndexOf("cargo test ") < buildStep, "Cargo integration tests must not replace the production binary after bundling");
+  assertStepOrder(jobSteps(ciSource, "verify"), [
+    ["Build standalone release executable", /^ +run: npm\.cmd run release$/m],
+    ["Verify Release CLI feedback and exit status", /^ +run: npm\.cmd run test:cli$/m],
+  ]);
+  const optimizedRegression = /^ +run: cargo test .*--release .*--test glib_variant_str_iter$/m;
+  assertStepOrder(jobSteps(ciSource, "linux"), [
+    ["Run optimized glib regression", optimizedRegression],
+    ["Build Linux DEB and AppImage", /^ +run: npm run release:linux$/m],
+    ["Verify Linux CLI and installation packages", /^ +npm run test:cli$/m],
+    ["Exercise real Linux WebView", /xvfb-run -a node tests\/linux-webdriver\.mjs/],
+  ]);
+  const releaseSteps = jobSteps(releaseSource, "build");
+  assertStepOrder(releaseSteps, [
+    ["Run Rust tests", /^ +run: cargo test --locked /m],
+    ["Run optimized Linux regression", optimizedRegression],
+    ["Build release artifacts", /^ +run: \$\{\{ matrix\.command \}\}$/m],
+    ["Verify Release CLI feedback and exit status", /^ +run: npm run test:cli$/m],
+    ["Verify real Linux WebView", /xvfb-run -a node tests\/linux-webdriver\.mjs/],
+  ]);
+  const buildStep = releaseSteps.findIndex(step => step.startsWith("Build release artifacts\n"));
+  assert.doesNotMatch(releaseSteps.slice(buildStep + 1).join("\n"), /cargo test /,
+    "Cargo integration tests must not replace the production binary after bundling");
   assert.match(releaseSource, /platform: windows/);
   assert.match(releaseSource, /platform: linux/);
   assert.match(releaseSource, /runner: ubuntu-24\.04/);

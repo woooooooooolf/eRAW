@@ -148,7 +148,6 @@ import {
   isQuadCfa,
 } from "./types";
 
-const VERSION = "1.2.0";
 const BUILD_TIME_SOURCE = __ERAW_BUILD_TIME__;
 const STORAGE_KEY = "eraw.rawDescriptor.v1";
 const SETTINGS_KEY = "eraw.appSettings.v1";
@@ -723,7 +722,7 @@ export class ErawApp {
         ${this.roiCoordinateDialogTemplate()}
         ${settingsDialogTemplate()}
         ${this.shortcutsDialogTemplate()}
-        ${aboutDialogTemplate(VERSION, BUILD_TIME_SOURCE, erawIconUrl)}
+        ${aboutDialogTemplate(__ERAW_VERSION__, BUILD_TIME_SOURCE, erawIconUrl)}
       </div>`;
   }
 

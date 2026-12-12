@@ -1,6 +1,7 @@
 import { applyWindowTheme } from "./window-theme";
 import { isTauri } from "@tauri-apps/api/core";
 import { emit, listen } from "@tauri-apps/api/event";
+import { HELP_VERSION } from "./help-content";
 import { getHelpCatalog, type HelpCatalog } from "./help-content-localized";
 import { renderHelpMath } from "./help-math";
 import {
@@ -71,7 +72,7 @@ export class HelpWindowApp {
       </section>`).join("");
     return `<main class="help-window" data-help-locale="${getResolvedLocale()}">
       <aside class="help-sidebar">
-        <header><div class="help-mark">Σ</div><div><small>eRAW V1.2.0</small><strong>${ui.manualTitle}</strong><span>${ui.subtitle}</span></div></header>
+        <header><div class="help-mark">Σ</div><div><small>${HELP_VERSION}</small><strong>${ui.manualTitle}</strong><span>${ui.subtitle}</span></div></header>
         <nav aria-label="${ui.navigationLabel}">${navigation}</nav>
         <footer><button type="button" data-help-home><span>⌂</span><span>${ui.home}</span></button></footer>
       </aside>
