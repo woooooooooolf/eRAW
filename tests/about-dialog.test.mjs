@@ -22,7 +22,7 @@ test("About presents minimal branding and a localized repository link", () => {
   assert.match(styleSource, /\.about-product-name\s*\{[^}]*linear-gradient\([^}]*background-clip:\s*text/s);
   assert.match(aboutSource, /id="about-repository"[^>]*href="https:\/\/github\.com\/woooooooooolf\/eRAW"[^>]*target="_blank"[^>]*rel="noopener noreferrer"/);
   assert.match(appSource, /text\("#about-repository strong", "about\.repository"\)/);
-  assert.match(aboutSource, /Codex \(GPT-5\.6 Sol\/GPT-6\.1 Sol\)/);
+  assert.ok(aboutSource.includes("<strong>Codex (GPT-5.6 Sol/GPT-6.1 Sol/GPT-6.3 Astra)</strong>"));
   assert.doesNotMatch(appSource + i18nSource, /repositoryAvailability|以仓库实际公开情况为准/);
   assert.match(apiSource, /invoke\("open_project_repository"\)/);
   assert.match(commandsSource, /pub fn open_project_repository\(app: tauri::AppHandle\)/);
