@@ -32,12 +32,15 @@ export interface FileListMetadata {
   modified: number | null;
 }
 
+// Use the target OS, since a backslash is a valid filename character on Linux.
 export function filePathKey(path: string): string {
+  if (!__ERAW_WINDOWS_PATHS__) return path;
   return path.replaceAll("\\", "/").replace(/^([A-Z]):/, (_, drive: string) => `${drive.toLowerCase()}:`);
 }
 
 export function fileName(path: string): string {
-  return path.split(/[\\/]/).at(-1) || path;
+  const separator = __ERAW_WINDOWS_PATHS__ ? /[\\/]/ : "/";
+  return path.split(separator).at(-1) || path;
 }
 
 export class FileListModel {
@@ -51,8 +54,9 @@ export class FileListModel {
     const known = new Set(this.entries.map(entry => filePathKey(entry.path)));
     const added: FileListEntry[] = [];
     for (const path of paths) {
-      if (!path || known.has(filePathKey(path))) continue;
-      known.add(filePathKey(path));
+      const key = filePathKey(path);
+      if (!key || known.has(key)) continue;
+      known.add(key);
       const entry = { id: ++this.sequence, path, name: fileName(path), added: this.sequence };
       this.entries.push(entry);
       added.push(entry);

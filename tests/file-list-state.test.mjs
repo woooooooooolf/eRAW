@@ -5,7 +5,12 @@ import ts from "typescript";
 
 const source = await readFile(new URL("../src/file-list-state.ts", import.meta.url), "utf8");
 const { outputText } = ts.transpileModule(source, { compilerOptions: { module: ts.ModuleKind.ESNext, target: ts.ScriptTarget.ES2022 } });
-const { FileListModel, filePathKey, defaultFileListView, fileListNavigationIndex } = await import(`data:text/javascript;base64,${Buffer.from(outputText).toString("base64")}`);
+function loadFileList(windowsPaths) {
+  const code = `const __ERAW_WINDOWS_PATHS__ = ${windowsPaths};\n${outputText}`;
+  return import(`data:text/javascript;base64,${Buffer.from(code).toString("base64")}`);
+}
+const { FileListModel, filePathKey, defaultFileListView, fileListNavigationIndex } = await loadFileList(false);
+const windows = await loadFileList(true);
 const names = model => model.entries.map(entry => entry.name);
 const selected = model => model.entries.filter(entry => model.selected.has(entry.id)).map(entry => entry.name);
 
@@ -17,11 +22,30 @@ test("append accepts arbitrary suffixes and suffixless paths, preserving append 
   assert.deepEqual(names(model), ["frame2.dat", "frame10.raw", "无后缀", "frame1.bin"]);
 });
 
-test("duplicate paths are ignored while equal names in different directories remain", () => {
+test("Windows treats drive-letter and separator variants as one file without changing the open path", () => {
+  const model = new windows.FileListModel();
+  const original = "C:\\data\\frame.raw";
+  const key = "c:/data/frame.raw";
+  const rows = model.append([original, key, "D:\\data\\frame.raw"]);
+  assert.equal(windows.filePathKey(original), key);
+  assert.deepEqual(names(model), ["frame.raw", "frame.raw"]);
+  assert.equal(rows[0].path, original);
+  assert.equal(model.append([key, original]).length, 0);
+  model.applyMetadata(rows, [{ path: key, isFile: true, size: 42, modified: 10 }]);
+  assert.equal(rows[0].size, 42);
+  assert.equal(rows[1].size, undefined);
+});
+
+test("Linux retains literal backslashes, case and drive-like names in keys and metadata", () => {
   const model = new FileListModel();
-  model.append(["C:\\data\\frame.raw", "c:/data/frame.raw", "D:\\data\\frame.raw"]);
-  assert.equal(model.entries.length, 2);
-  assert.equal(filePathKey("C:\\data\\frame.raw"), "c:/data/frame.raw");
+  const paths = ["/tmp/a\\b.raw", "/tmp/a/b.raw", "/tmp/A/b.raw", "C:sample.raw", "c:sample.raw"];
+  const rows = model.append(paths);
+  assert.deepEqual(paths.map(path => filePathKey(path)), paths);
+  assert.deepEqual(rows.map(row => row.path), paths);
+  assert.deepEqual(names(model), ["a\\b.raw", "b.raw", "b.raw", "C:sample.raw", "c:sample.raw"]);
+  assert.equal(model.append(paths).length, 0);
+  model.applyMetadata(rows, paths.map((path, size) => ({ path, size, isFile: true, modified: 0 })).reverse());
+  assert.deepEqual(rows.map(row => row.size), [0, 1, 2, 3, 4]);
 });
 
 test("ordinary, ctrl and shift selection use a stable anchor", () => {

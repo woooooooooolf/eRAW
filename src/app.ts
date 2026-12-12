@@ -12,7 +12,7 @@ import { aboutDialogTemplate, renderUpdateCheck } from "./about-dialog";
 import { settingsDialogTemplate } from "./settings-dialog";
 import { FileListPanel } from "./file-list-panel";
 import { FileListDock } from "./file-list-dock";
-import { defaultFileListView, type FileListDockLocation } from "./file-list-state";
+import { defaultFileListView, filePathKey, type FileListDockLocation } from "./file-list-state";
 import { getCurrentWebview } from "@tauri-apps/api/webview";
 import {
   analyzeRawImage,
@@ -1618,7 +1618,7 @@ export class ErawApp {
       this.showToast(t("runtime.opening"), "busy");
       const shared = this.sharedFileView?.bitDepth === this.descriptor.bitDepth ? this.sharedFileView : undefined;
       const info = await openDocument(path, this.readDescriptor());
-      const frame = Math.min(this.fileFrames.get(path) ?? 0, Math.max(0, info.layout.frameCount - 1));
+      const frame = Math.min(this.fileFrames.get(filePathKey(path)) ?? 0, Math.max(0, info.layout.frameCount - 1));
       this.viewport.refreshLayout();
       this.applyOpenedDocument(info, frame, this.settings.openView, shared);
       return true;
@@ -1695,7 +1695,7 @@ export class ErawApp {
       await this.flushDescriptor();
       const name = this.document?.name;
       if (!name) return false;
-      this.fileFrames.set(this.document!.path, this.frame);
+      this.fileFrames.set(filePathKey(this.document!.path), this.frame);
       this.sharedFileView = { bitDepth: this.document!.descriptor.bitDepth, exposure: this.displayExposure,
         window: { ...this.displayWindow }, viewport: this.viewport.getViewState(), roiSource: this.roiSource };
       if (!options.quiet) this.showToast(t("runtime.closing", { name }), "busy");

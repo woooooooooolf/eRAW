@@ -11,9 +11,11 @@ const binary = resolve(process.env.ERAW_TEST_BINARY ?? join(process.env.CARGO_TA
 const profile = await mkdtemp(join(tmpdir(), "eraw-webdriver-"));
 const output = resolve(process.env.ERAW_TEST_OUTPUT ?? "artifacts/linux-smoke");
 await mkdir(output, { recursive: true });
-const raw = join(profile, "图像 smoke.raw");
+// A literal backslash in a Linux filename must not collide with a subdirectory.
+const raw = join(profile, "图像 smoke\\第二个无后缀");
+await mkdir(join(profile, "图像 smoke"));
 await writeFile(raw, Uint8Array.from({ length: 64 * 32 * 2 }, (_, i) => i % 256));
-const secondRaw = join(profile, "第二个无后缀");
+const secondRaw = join(profile, "图像 smoke", "第二个无后缀");
 await writeFile(secondRaw, Uint8Array.from({ length: 64 * 32 * 2 }, (_, i) => 255 - i % 256));
 const port = Number(process.env.ERAW_WEBDRIVER_PORT ?? 4444);
 const base = `http://127.0.0.1:${port}`;
@@ -70,6 +72,10 @@ try {
   await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "CLI file list initialization");
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), raw);
   assert.equal(await execute('return document.querySelector("#file-list-panel").hidden'), false);
+  assert.deepEqual(await execute('return Array.from(document.querySelectorAll(".file-list-name"), el => el.textContent)'),
+    ["图像 smoke\\第二个无后缀", "第二个无后缀"]);
+  const currentFiles = () => execute('return Array.from(document.querySelectorAll(".file-list-row[aria-current=true]"), row => row.title)');
+  assert.deepEqual(await currentFiles(), [raw]);
   assert.equal(await execute('const row = document.querySelector(".file-list-row"); row.click(); return row.isConnected && document.querySelector(".file-list-row") === row'), true);
   await execute('const rows = document.querySelectorAll(".file-list-row"); rows[1].dispatchEvent(new MouseEvent("click", {bubbles:true, shiftKey:true}));');
   assert.equal(await execute('return document.querySelectorAll(".file-list-row[aria-selected=true]").length'), 2);
@@ -82,6 +88,7 @@ try {
   const zoomBefore = await execute('return document.querySelector("#zoom-status").textContent');
   await execute('document.querySelectorAll(".file-list-row")[1].dispatchEvent(new MouseEvent("dblclick", {bubbles:true}));');
   await waitFor(() => execute('return document.querySelector("#file-status").textContent === arguments[0] && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)', [secondRaw]), "double-click second input");
+  assert.deepEqual(await currentFiles(), [secondRaw]);
   assert.equal(await execute('return document.querySelector("#zoom-status").textContent'), zoomBefore);
   assert.equal(await execute('const hint=document.querySelector("#roi-readout");return !hint.hidden&&hint.textContent.includes("10 × 8")'),true,"compatible file/frame retains ROI hint");
   assert.equal(await execute('return document.querySelector("#presentation-display-exposure").value'), "1.5");
@@ -102,8 +109,9 @@ try {
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);
   // Exercise the native Tauri event route with controlled paths/physical coordinates.
   // This is not a real OS file-manager drag acceptance test.
-  await execute('const rect=document.querySelector("#file-list-panel").getBoundingClientRect(); return window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event:"tauri://drag-drop",payload:{paths:arguments[0],position:{x:Math.round((rect.left+20)*devicePixelRatio),y:Math.round((rect.top+50)*devicePixelRatio)}}});', [[raw, secondRaw]]);
+  await execute('const rect=document.querySelector("#file-list-panel").getBoundingClientRect(); return window.__TAURI_INTERNALS__.invoke("plugin:event|emit", {event:"tauri://drag-drop",payload:{paths:arguments[0],position:{x:Math.round((rect.left+20)*devicePixelRatio),y:Math.round((rect.top+50)*devicePixelRatio)}}});', [[raw, secondRaw, raw, secondRaw]]);
   await waitFor(() => execute('return document.querySelectorAll(".file-list-row").length === 2'), "native file-drop append route");
+  assert.deepEqual(await currentFiles(), [secondRaw]);
   assert.equal(await execute('return document.querySelector("#file-status").textContent'), secondRaw);
   await execute('const rows=document.querySelectorAll(".file-list-row"); rows[0].click(); rows[1].dispatchEvent(new MouseEvent("click",{bubbles:true,ctrlKey:true})); rows[1].dispatchEvent(new MouseEvent("contextmenu",{bubbles:true,clientX:500,clientY:180})); document.querySelector(".file-list-menu button").click();');
   assert.equal(await execute('return document.querySelectorAll(".file-list-row").length'), 0);

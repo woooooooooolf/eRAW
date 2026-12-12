@@ -75,9 +75,9 @@ xvfb-run -a node tests/help-localization-webdriver.mjs
 xvfb-run -a node tests/roi-modes-webdriver.mjs
 ```
 
-共享依赖脚本同时安装 Fontconfig 工具、系统字体及 ROI 回归使用的 xdotool。帮助/字体回归不使用 Windows 字体覆盖，检查七语实际文本的字形覆盖、首屏、全部 15 篇切换、语言/主题同步与关闭重开；仅检测 DOM 元素存在不能排除窗口空白。
+共享依赖脚本同时安装 Fontconfig 工具、系统字体及 ROI 回归使用的 xdotool。帮助/字体回归不使用 Windows 字体覆盖，检查七语实际文本的字形覆盖、首屏、五组二十篇手册的逐篇切换、语言/主题同步与关闭重开；仅检测 DOM 元素存在不能排除窗口空白。
 
-测试启动真实 Release ELF，使用隔离的 XDG 用户目录和合成 RAW，覆盖两帧渲染、语言、最小窗口、独立手册及关闭文档，保存截图至 `artifacts/linux-smoke`，并在结束时关闭测试进程。WSLg 可直接运行 `node tests/linux-webdriver.mjs`。仅在 root 测试环境因 WebKit 沙箱限制无法启动时，为该次测试进程设置 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`；正式程序与工作流不设置该变量。
+测试启动真实 Release ELF，使用隔离的 XDG 用户目录和合成 RAW，覆盖两帧渲染、文件名含反斜线与同名子目录路径的区分、重复拖入事件、换图及关闭重开后的显示参数、语言、最小窗口和独立手册，保存截图至 `artifacts/linux-smoke`，并在结束时关闭测试进程。WSLg 可直接运行 `node tests/linux-webdriver.mjs`。仅在 root 测试环境因 WebKit 沙箱限制无法启动时，为该次测试进程设置 `WEBKIT_DISABLE_SANDBOX_THIS_IS_DANGEROUS=1`；正式程序与工作流不设置该变量。
 
 WSL/WSLg 和 Xvfb 验证不能替代原生 GNOME 的 Wayland/X11、显卡驱动、系统文件对话框、图像剪贴板与多显示器验收。没有为未复现的问题全局关闭 GPU 加速或添加渲染兼容开关。正式发布前，应明确保留尚未覆盖的验收项，不能将本轮自动化结果宣传为所有 Linux 环境均已通过。
 
