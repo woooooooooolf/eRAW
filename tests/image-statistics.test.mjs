@@ -68,8 +68,8 @@ test("ROI selection keeps absolute coordinates and remains active for repeated r
 
 test("QCFA analysis retains atomic planes while the UI consumes semantic groups", () => {
   assert.match(rustSource, /let mut atoms = \(0\.\.period_usize \* period_usize\)/);
-  assert.match(rustSource, /for &group_index in group_indices\(site\)/);
-  assert.match(rustSource, /usize::from\(atomic_position\.0\) \* period_usize/);
+  assert.match(rustSource, /for &group_index in site\.indices/);
+  assert.match(rustSource, /atoms\[site\.atom_index\]/);
   assert.match(rustSource, /&\["all", "R", "G", "Gr", "Gb", "B"\]/);
   assert.match(rustSource, /AtomicPlaneStatistics/);
   assert.match(panelSource, /private availableGroups\(\): GroupStatistics\[\]/);

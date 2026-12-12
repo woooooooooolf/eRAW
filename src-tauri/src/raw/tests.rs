@@ -2147,3 +2147,96 @@ fn preview_offset_follows_unpacking_endianness_and_bit_alignment() {
         }
     }
 }
+
+#[test]
+fn l0_rgb_matches_full_neighborhood_for_all_bayer_sites_edges_and_partial_frames() {
+    use CfaChannel::{Blue, Green, Red};
+    use CfaPattern::*;
+    let data: Vec<u8> = (0..99).map(|i| (i * 53 + 5) as u8).collect();
+    for cfa in [Rggb, Bggr, Gbrg, Grbg, Qrggb, Qbggr, Qgbrg, Qgrbg] {
+        for phase in 0..16 {
+            let descriptor = RawDescriptor {
+                width: 11,
+                height: 9,
+                packing: Packing::Unpacked8,
+                bit_depth: 8,
+                cfa,
+                cfa_phase_x: phase % 4,
+                cfa_phase_y: phase / 4,
+                ..RawDescriptor::default()
+            };
+            for reconstruct in [false, true] {
+                let mut processing = ProcessingSettings::default();
+                processing.remosaic.same_color_reconstruction = reconstruct;
+                for (size, shift) in [(99, 0), (81, -42), (81, 64)] {
+                    let source = &data[..size];
+                    let (layout, _) = calculate_layout(&descriptor, size as u64);
+                    let offset = PreviewOffset::new(shift, 8).unwrap();
+                    let read = |x, y| {
+                        processed_bayer_value(
+                            source,
+                            &descriptor,
+                            &layout,
+                            0,
+                            x,
+                            y,
+                            processing,
+                            offset,
+                        )
+                    };
+                    for y in 0..descriptor.height {
+                        for x in 0..descriptor.width {
+                            // Independent reference: enumerate every in-bounds site and select by color.
+                            let reference = |wanted| {
+                                if processed_bayer_channel(&descriptor, x, y) == wanted {
+                                    return read(x, y);
+                                }
+                                let mut sum = 0u32;
+                                let mut count = 0u32;
+                                for ny in y.saturating_sub(1)..=(y + 1).min(descriptor.height - 1) {
+                                    for nx in
+                                        x.saturating_sub(1)..=(x + 1).min(descriptor.width - 1)
+                                    {
+                                        if processed_bayer_channel(&descriptor, nx, ny) == wanted
+                                            && let Some(value) = read(nx, ny)
+                                        {
+                                            count += 1;
+                                            sum += u32::from(value);
+                                        }
+                                    }
+                                }
+                                sum.checked_div(count).map(|value| value as u16)
+                            };
+                            let sample = |mode| {
+                                sampled_rgb_l0(
+                                    source,
+                                    &descriptor,
+                                    &layout,
+                                    0,
+                                    (x, y),
+                                    mode,
+                                    processing,
+                                    offset,
+                                )
+                            };
+                            let [red, green, blue] = [Red, Green, Blue].map(reference);
+                            let expected = red.zip(green).zip(blue).map(|((r, g), b)| [r, g, b]);
+                            assert_eq!(
+                                sample(DisplayMode::Demosaic),
+                                expected,
+                                "{cfa:?} {phase} ({x},{y})"
+                            );
+                            for (mode, expected) in [
+                                (DisplayMode::Red, red),
+                                (DisplayMode::Green, green),
+                                (DisplayMode::Blue, blue),
+                            ] {
+                                assert_eq!(sample(mode), expected.map(|value| [value; 3]));
+                            }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

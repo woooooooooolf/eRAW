@@ -949,52 +949,40 @@ fn processed_bayer_channel(d: &RawDescriptor, x: u32, y: u32) -> CfaChannel {
     }
 }
 
+/// After optional remosaicing the L0 lattice is Bayer. These are the exact
+/// matching sites of the 3×3 neighborhood in the original row-major order.
+#[inline]
 fn interpolate_processed_channel(
-    data: &[u8],
-    d: &RawDescriptor,
-    l: &RawLayout,
-    frame: u64,
-    x: u32,
-    y: u32,
+    descriptor: &RawDescriptor,
+    (x, y): (u32, u32),
+    site: CfaSite,
     wanted: CfaChannel,
-    processing: ProcessingSettings,
-    offset: PreviewOffset,
+    read: impl Fn(u32, u32) -> Option<u16>,
 ) -> Option<u16> {
-    if d.cfa == CfaPattern::Mono {
-        return read_preview_pixel(data, d, l, frame, x, y, offset);
-    }
-    if processed_bayer_channel(d, x, y) == wanted {
-        return processed_bayer_value(data, d, l, frame, x, y, processing, offset);
-    }
+    use CfaChannel::{Blue, Green, Red};
+    let offsets: &[(i32, i32)] = match (site, wanted) {
+        (CfaSite::Red | CfaSite::Blue, Green) => &[(0, -1), (-1, 0), (1, 0), (0, 1)],
+        (CfaSite::Red, Blue) | (CfaSite::Blue, Red) => &[(-1, -1), (1, -1), (-1, 1), (1, 1)],
+        (CfaSite::GreenRed, Red) | (CfaSite::GreenBlue, Blue) => &[(-1, 0), (1, 0)],
+        (CfaSite::GreenRed, Blue) | (CfaSite::GreenBlue, Red) => &[(0, -1), (0, 1)],
+        // A missing native sample must stay missing.
+        _ => return read(x, y),
+    };
     let mut sum = 0u32;
     let mut count = 0u32;
-    for dy in -1i64..=1 {
-        for dx in -1i64..=1 {
-            if dx == 0 && dy == 0 {
-                continue;
-            }
-            let nx = i64::from(x) + dx;
-            let ny = i64::from(y) + dy;
-            if nx < 0 || ny < 0 || nx >= i64::from(d.width) || ny >= i64::from(d.height) {
-                continue;
-            }
-            let nx = nx as u32;
-            let ny = ny as u32;
-            if processed_bayer_channel(d, nx, ny) == wanted {
-                if let Some(v) =
-                    processed_bayer_value(data, d, l, frame, nx, ny, processing, offset)
-                {
-                    sum += u32::from(v);
-                    count += 1;
-                }
-            }
+    for &(dx, dy) in offsets {
+        // Underflow at the top/left becomes u32::MAX and fails the bounds check.
+        let nx = x.wrapping_add_signed(dx);
+        let ny = y.wrapping_add_signed(dy);
+        if nx < descriptor.width
+            && ny < descriptor.height
+            && let Some(value) = read(nx, ny)
+        {
+            sum += u32::from(value);
+            count += 1;
         }
     }
-    if count > 0 {
-        Some((sum / count) as u16)
-    } else {
-        None
-    }
+    sum.checked_div(count).map(|value| value as u16)
 }
 
 fn sampled_rgb_l0(
@@ -1035,82 +1023,28 @@ fn sampled_rgb_l0(
                 CfaChannel::Mono => Some([value; 3]),
             }
         }
-        DisplayMode::Demosaic => Some([
-            interpolate_processed_channel(
-                data,
-                d,
-                l,
-                frame,
-                x,
-                y,
-                CfaChannel::Red,
-                processing,
-                offset,
-            )?,
-            interpolate_processed_channel(
-                data,
-                d,
-                l,
-                frame,
-                x,
-                y,
-                CfaChannel::Green,
-                processing,
-                offset,
-            )?,
-            interpolate_processed_channel(
-                data,
-                d,
-                l,
-                frame,
-                x,
-                y,
-                CfaChannel::Blue,
-                processing,
-                offset,
-            )?,
-        ]),
-        DisplayMode::Red => {
-            let v = interpolate_processed_channel(
-                data,
-                d,
-                l,
-                frame,
-                x,
-                y,
-                CfaChannel::Red,
-                processing,
-                offset,
-            )?;
-            Some([v; 3])
-        }
-        DisplayMode::Green => {
-            let v = interpolate_processed_channel(
-                data,
-                d,
-                l,
-                frame,
-                x,
-                y,
-                CfaChannel::Green,
-                processing,
-                offset,
-            )?;
-            Some([v; 3])
-        }
-        DisplayMode::Blue => {
-            let v = interpolate_processed_channel(
-                data,
-                d,
-                l,
-                frame,
-                x,
-                y,
-                CfaChannel::Blue,
-                processing,
-                offset,
-            )?;
-            Some([v; 3])
+        DisplayMode::Demosaic | DisplayMode::Red | DisplayMode::Green | DisplayMode::Blue => {
+            let site = if is_quad_cfa(d.cfa) {
+                remosaic_output_site(d, x, y)
+            } else {
+                cfa_site(d, x, y)
+            };
+            let channel = |wanted| {
+                interpolate_processed_channel(d, point, site, wanted, |nx, ny| {
+                    processed_bayer_value(data, d, l, frame, nx, ny, processing, offset)
+                })
+            };
+            match mode {
+                DisplayMode::Demosaic => Some([
+                    channel(CfaChannel::Red)?,
+                    channel(CfaChannel::Green)?,
+                    channel(CfaChannel::Blue)?,
+                ]),
+                DisplayMode::Red => Some([channel(CfaChannel::Red)?; 3]),
+                DisplayMode::Green => Some([channel(CfaChannel::Green)?; 3]),
+                DisplayMode::Blue => Some([channel(CfaChannel::Blue)?; 3]),
+                _ => unreachable!(),
+            }
         }
     }
 }
