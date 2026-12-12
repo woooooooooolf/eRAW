@@ -27,12 +27,12 @@ test("committing an offset invalidates preview work without mutating statistics,
   const input={value:""},app=new Klass();let cancellations=0,redraws=0;
   Object.assign(app,{previewOffset:0,processing:{demosaicAlgorithm:"bilinear",remosaic:{sameColorReconstruction:true}},
     whiteBalance:{red:2,blue:4},displayExposure:1.5,displayWindow:{blackPoint:10,whitePoint:900},
-    statisticsResult:{sourceMean:123},get:()=>input,cancelDisplayRangeCalculation:()=>cancellations++,updateDisplay:()=>redraws++});
-  const retained=JSON.stringify([app.processing,app.whiteBalance,app.displayExposure,app.displayWindow,app.statisticsResult]);
+    statistics:{result:{sourceMean:123}},get:()=>input,cancelDisplayRangeCalculation:()=>cancellations++,updateDisplay:()=>redraws++});
+  const retained=JSON.stringify([app.processing,app.whiteBalance,app.displayExposure,app.displayWindow,app.statistics.result]);
   for(const value of ["-64.9","garbage","100000","0"]){app.setPreviewOffset(value);}
   assert.equal(app.previewOffset,0);assert.equal(input.value,"0");
   assert.equal(cancellations,3);assert.equal(redraws,3);
-  assert.equal(JSON.stringify([app.processing,app.whiteBalance,app.displayExposure,app.displayWindow,app.statisticsResult]),retained);
+  assert.equal(JSON.stringify([app.processing,app.whiteBalance,app.displayExposure,app.displayWindow,app.statistics.result]),retained);
 });
 
 test("the global offset has one localized DN input and no independent reset button", () => {

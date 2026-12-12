@@ -114,6 +114,7 @@ import {
   type StatisticsPanelState,
   type StatisticsWindowActionMessage,
 } from "./statistics-panel";
+import { StatisticsSession } from "./statistics-session";
 import type { StatisticsLayout } from "./statistics-view-state";
 import {
   emptyCoordinateLinkState,
@@ -125,7 +126,6 @@ import {
   type ViewportCoordinateHighlight,
 } from "./statistics-link";
 import type {
-  AnalysisResult,
   AnalysisRect,
   BitAlignment,
   CfaPattern,
@@ -326,7 +326,8 @@ export class ErawApp {
   private whiteBalancePicking = false;
   private displayRangeRevision = 0;
   private displayRangeLoading = false;
-  private committing = false;
+  private pendingDescriptorCommit: Promise<void> | null = null;
+  private descriptorSavePending = false;
   private commitRevision = 0;
   private fileOperationInProgress = false;
   private imageCaptureInProgress = false;
@@ -345,13 +346,12 @@ export class ErawApp {
   private statisticsPresentation = loadStatisticsPresentation();
   private statisticsDetached = this.statisticsPresentation.mode === "detached";
   private statisticsDockPlacement: StatisticsDockPlacement = this.statisticsPresentation.dock;
-  private statisticsRevision = 0;
+  private readonly statistics = new StatisticsSession(
+    analyzeRawImage, cancelRawAnalysis, () => this.syncStatisticsState(),
+  );
   private statisticsViewResetRevision = 0;
   private statisticsChartHeightResetRevision = 0;
   private statisticsViewResetLayout: StatisticsLayout = "side";
-  private statisticsResult: AnalysisResult | null = null;
-  private statisticsLoading = false;
-  private statisticsError: string | null = null;
   private statisticsDockHeight = this.statisticsPresentation.bottomHeight;
   private statisticsDockWidth = this.statisticsPresentation.sideWidth;
   private statisticsResizeStartX = 0;
@@ -398,7 +398,7 @@ export class ErawApp {
         this.updateRenderStatus(levelLabel, loaded, pending, timing);
       },
       onSelectionStart: () => this.setCanvasContextMenuOpen(false),
-      onSelectionChange: (selection) => this.onRoiSelectionChange(selection),
+      onSelectionChange: (selection, origin) => this.onRoiSelectionChange(selection, origin),
       onWhiteBalancePick: (point) => this.onWhiteBalancePick(point),
       onError: (error, messageKey, scope) => this.reportRuntimeError(error, messageKey, 5000, scope),
       onDiagnosticClear: (scope) => this.clearRuntimeDiagnostic(scope),
@@ -410,6 +410,7 @@ export class ErawApp {
       onProfileHover: (hover) => this.updateStatisticsProfileHover(hover),
       onChartError: (error) => this.reportRuntimeError(error, "statistics.chartRenderFailed", 5000, "statistics-chart"),
       onChartRecovery: () => this.clearRuntimeDiagnostic("statistics-chart"),
+      onPreferenceSave: saved => this.onStatisticsPreferenceSave(saved),
     });
     this.statisticsPanel.setActive(false);
     this.fileList = new FileListPanel({
@@ -1350,7 +1351,7 @@ export class ErawApp {
           sameColorReconstruction: (event.currentTarget as HTMLInputElement).checked,
         },
       };
-      localStorage.setItem(PROCESSING_KEY, JSON.stringify(this.processing));
+      this.savePreference("processing", () => localStorage.setItem(PROCESSING_KEY, JSON.stringify(this.processing)));
       this.updateCfaDependentUi(false);
       this.updateDisplay();
     });
@@ -1588,7 +1589,7 @@ export class ErawApp {
     this.updateDocumentUi();
     let paths: string[] | null = null;
     try {
-      await this.flushDescriptor();
+      await this.commitDescriptor();
       paths = await chooseRawFiles();
     } catch (error) {
       this.reportRuntimeError(error, undefined, 5000, "open");
@@ -1612,7 +1613,7 @@ export class ErawApp {
     this.fileList.setOpeningPath(path);
     this.updateDocumentUi();
     try {
-      await this.flushDescriptor();
+      await this.commitDescriptor();
       if (!await this.closeFile({ internal: true, quiet: true })) return false;
       this.clearRuntimeDiagnostics(["webgl"]);
       this.showToast(t("runtime.opening"), "busy");
@@ -1671,14 +1672,13 @@ export class ErawApp {
     this.viewport.setDocument(info);
     this.viewport.setFrame(frame);
     this.setDisplayMode(this.displayMode);
-    this.statisticsResult = null;
-    this.statisticsError = null;
+    this.statistics.clear();
     const restored = shared?.viewport ? this.viewport.restoreViewState(shared.viewport) : false;
     if (restored) this.roiSource = shared!.roiSource;
     if (!restored && view === "actual") this.viewport.actualSize();
     this.updateDocumentUi();
     this.syncStatisticsState();
-    if (this.statisticsOpen) void this.requestStatistics();
+    if (this.statisticsOpen) this.requestStatistics();
     this.showToast(t("runtime.opened", { name: info.name }), "success");
   }
 
@@ -1692,7 +1692,7 @@ export class ErawApp {
     this.fileOperationInProgress = true;
     this.updateDocumentUi();
     try {
-      await this.flushDescriptor();
+      await this.commitDescriptor();
       const name = this.document?.name;
       if (!name) return false;
       this.fileFrames.set(filePathKey(this.document!.path), this.frame);
@@ -1708,11 +1708,7 @@ export class ErawApp {
       this.viewport.clearDocument();
       this.cancelDisplayRangeCalculation();
       this.resetDisplayAdjustment(this.descriptor.bitDepth);
-      this.statisticsRevision += 1;
-      void cancelRawAnalysis(this.statisticsRevision);
-      this.statisticsResult = null;
-      this.statisticsLoading = false;
-      this.statisticsError = null;
+      this.statistics.clear();
       this.syncStatisticsState();
       this.setExportMenuOpen(false);
       this.setCanvasContextMenuOpen(false);
@@ -1733,7 +1729,7 @@ export class ErawApp {
   }
 
   private readDescriptor(): RawDescriptor {
-    const number = (field: string, minimum = 0, maximum = Number.POSITIVE_INFINITY) => {
+    const number = (field: string, minimum = 0, maximum?: number) => {
       const normalized = normalizeIntegerInput(this.descriptorFieldValue(field), minimum, maximum);
       const input = this.root.querySelector<HTMLInputElement>(`input[data-field="${field}"]`);
       if (input) input.value = String(normalized);
@@ -1770,84 +1766,73 @@ export class ErawApp {
     });
   }
 
-  private async commitDescriptor(): Promise<void> {
+  private commitDescriptor(): Promise<void> {
     this.commitRevision += 1;
-    if (this.committing) return;
-    this.committing = true;
-    try {
-      while (true) {
-        const revision = this.commitRevision;
-        const descriptor = this.readDescriptor();
-        const localChanged = !descriptorsEqual(descriptor, this.descriptor);
-        if (!this.document) {
-          const bitDepthChanged = descriptor.bitDepth !== this.descriptor.bitDepth;
-          this.descriptor = descriptor;
-          if (bitDepthChanged) this.resetDisplayAdjustment(descriptor.bitDepth);
-          if (localChanged && this.settings.rememberDescriptor) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(descriptor));
-          }
-        } else if (!descriptorsEqual(descriptor, this.document.descriptor)) {
-          const previousDescriptor = this.document.descriptor;
-          try {
-            const info = await updateDescriptor(descriptor);
-            const resetStatisticsView = !imageFormatDescriptorsEqual(previousDescriptor, info.descriptor);
-            this.document = info;
-            this.descriptor = info.descriptor;
-            this.cancelDisplayRangeCalculation();
-            if (previousDescriptor.bitDepth !== info.descriptor.bitDepth) {
-              this.displayWindow = defaultDisplayWindow(info.descriptor.bitDepth);
-              this.writeDisplayAdjustmentControls();
-            }
-            this.clearRuntimeDiagnostic("descriptor");
-            if (this.settings.rememberDescriptor) {
-              localStorage.setItem(STORAGE_KEY, JSON.stringify(info.descriptor));
-            }
-            if (revision === this.commitRevision) this.writeDescriptor(info.descriptor);
-            this.frame = Math.min(this.frame, Math.max(0, info.layout.frameCount - 1));
-            this.resetCoordinateLinkState();
-            this.viewport.setDocument(info, true);
-            this.updateDisplay();
-            this.statisticsResult = null;
-            if (resetStatisticsView) {
-              this.statisticsViewResetRevision += 1;
-              this.statisticsViewResetLayout = this.statisticsDetached
-                ? "detached"
-                : this.statisticsDockPlacement;
-            }
-            this.updatePackingDependentUi();
-            this.updateCfaDependentUi();
-            this.updateDocumentUi();
-            this.syncStatisticsState();
-            if (this.statisticsOpen) void this.requestStatistics();
-          } catch (error) {
-            if (revision === this.commitRevision && this.document) {
-              this.descriptor = this.document.descriptor;
-              this.writeDescriptor(this.descriptor);
-              this.updatePackingDependentUi();
-              this.updateCfaDependentUi();
-              this.updateDocumentUi();
-            }
-            this.reportRuntimeError(error, undefined, 5000, "descriptor");
-          }
-        } else {
-          this.descriptor = this.document.descriptor;
-          if (localChanged && this.settings.rememberDescriptor) {
-            localStorage.setItem(STORAGE_KEY, JSON.stringify(this.descriptor));
-          }
-        }
-        if (revision === this.commitRevision) break;
+    // File operations and edits wait together until the latest input has been submitted.
+    this.pendingDescriptorCommit ??= Promise.resolve().then(async () => {
+      try {
+        let revision: number;
+        do {
+          revision = this.commitRevision;
+          await this.submitDescriptor(this.readDescriptor(), revision);
+        } while (revision !== this.commitRevision);
+      } finally {
+        this.pendingDescriptorCommit = null;
+        this.updateWhiteBalanceAvailability();
       }
-    } finally {
-      this.committing = false;
-      this.updateWhiteBalanceAvailability();
-    }
+    });
+    return this.pendingDescriptorCommit;
   }
 
-  private async flushDescriptor(): Promise<void> {
-    await this.commitDescriptor();
-    while (this.committing) {
-      await new Promise((resolve) => window.setTimeout(resolve, 16));
+  private async submitDescriptor(descriptor: RawDescriptor, revision: number): Promise<void> {
+    const changed = !descriptorsEqual(descriptor, this.descriptor);
+    const previous = this.document?.descriptor;
+    if (!previous) {
+      const bitDepthChanged = descriptor.bitDepth !== this.descriptor.bitDepth;
+      this.descriptor = descriptor;
+      if (bitDepthChanged) this.resetDisplayAdjustment(descriptor.bitDepth);
+    } else if (!descriptorsEqual(descriptor, previous)) {
+      let info: DocumentInfo;
+      try {
+        info = await updateDescriptor(descriptor);
+      } catch (error) {
+        if (revision === this.commitRevision) {
+          this.writeDescriptor(previous);
+          this.updatePackingDependentUi();
+          this.updateCfaDependentUi();
+          this.updateDocumentUi();
+          this.reportRuntimeError(error, undefined, 5000, "descriptor");
+        }
+        return;
+      }
+      this.applyCommittedDescriptor(info, previous, revision === this.commitRevision);
     }
+    // Only explicit changes are persisted. In particular a CLI startup is not an edit.
+    if ((changed && this.settings.rememberDescriptor) || this.descriptorSavePending) this.persistDescriptor();
+  }
+
+  private applyCommittedDescriptor(info: DocumentInfo, previous: RawDescriptor, latest: boolean): void {
+    this.document = info;
+    this.descriptor = info.descriptor;
+    this.cancelDisplayRangeCalculation();
+    if (previous.bitDepth !== info.descriptor.bitDepth) {
+      this.displayWindow = defaultDisplayWindow(info.descriptor.bitDepth);
+      this.writeDisplayAdjustmentControls();
+    }
+    this.clearRuntimeDiagnostic("descriptor");
+    if (latest) this.writeDescriptor(info.descriptor);
+    this.frame = Math.min(this.frame, Math.max(0, info.layout.frameCount - 1));
+    this.resetCoordinateLinkState();
+    this.viewport.setDocument(info, true);
+    this.updateDisplay();
+    if (!imageFormatDescriptorsEqual(previous, info.descriptor)) {
+      this.statisticsViewResetRevision += 1;
+      this.statisticsViewResetLayout = this.statisticsDetached ? "detached" : this.statisticsDockPlacement;
+    }
+    this.updatePackingDependentUi();
+    this.updateCfaDependentUi();
+    this.updateDocumentUi();
+    this.refreshStatistics();
   }
 
   private updateDocumentUi(): void {
@@ -2017,9 +2002,41 @@ export class ErawApp {
     }
   }
 
-  private persistSettings(): void {
-    savePreferenceChanges(localStorage, SETTINGS_KEY, this.savedSettings, this.settings);
-    this.savedSettings = { ...this.settings };
+  private onStatisticsPreferenceSave(saved: boolean): void {
+    if (saved) this.clearRuntimeDiagnostic("preference-statistics-view");
+    else this.reportPreferenceFailure("statistics-view");
+  }
+
+  private reportPreferenceFailure(name: string): void {
+    this.reportRuntimeError({ code: "preferences_save_failed" }, undefined, 5000, "preference-" + name);
+  }
+
+  private savePreference(name: string, write: () => void): boolean {
+    try {
+      write();
+    } catch {
+      this.reportPreferenceFailure(name);
+      return false;
+    }
+    this.clearRuntimeDiagnostic("preference-" + name);
+    return true;
+  }
+
+  private persistDescriptor(): boolean {
+    const saved = this.savePreference("descriptor", () => {
+      if (this.settings.rememberDescriptor) localStorage.setItem(STORAGE_KEY, JSON.stringify(this.descriptor));
+      else localStorage.removeItem(STORAGE_KEY);
+    });
+    this.descriptorSavePending = !saved;
+    return saved;
+  }
+
+  private persistSettings(): boolean {
+    const saved = this.savePreference("settings", () => {
+      savePreferenceChanges(localStorage, SETTINGS_KEY, this.savedSettings, this.settings);
+    });
+    if (saved) this.savedSettings = { ...this.settings };
+    return saved;
   }
 
   private setLanguage(language: LanguagePreference): void {
@@ -2201,10 +2218,10 @@ export class ErawApp {
 
   private statisticsState(): StatisticsPanelState {
     return {
-      result: this.statisticsResult,
+      result: this.statistics.result,
       documentName: this.document?.name ?? null,
-      loading: this.statisticsLoading,
-      error: this.statisticsError,
+      loading: this.statistics.loading,
+      error: this.statistics.error ? localizeBackendError(this.statistics.error).message : null,
       roi: this.viewport.getSelection(),
       imageWidth: this.document?.descriptor.width ?? 0,
       imageHeight: this.document?.descriptor.height ?? 0,
@@ -2239,7 +2256,9 @@ export class ErawApp {
       bottomHeight: this.statisticsDockHeight,
       sideWidth: this.statisticsDockWidth,
     };
-    localStorage.setItem(STATISTICS_PRESENTATION_KEY, JSON.stringify(this.statisticsPresentation));
+    this.savePreference("statistics-layout", () => {
+      localStorage.setItem(STATISTICS_PRESENTATION_KEY, JSON.stringify(this.statisticsPresentation));
+    });
   }
 
   private async bindStatisticsWindowEvents(): Promise<void> {
@@ -2252,6 +2271,9 @@ export class ErawApp {
     });
     await listen("statistics:ready", () => {
       void this.emitStatisticsState();
+    });
+    await listen<boolean>("statistics:preference-save", (event) => {
+      this.onStatisticsPreferenceSave(event.payload);
     });
     await listen<string>("statistics:window-error", (event) => {
       this.reportRuntimeError(event.payload, undefined, 5000, "statistics-window");
@@ -2361,7 +2383,7 @@ export class ErawApp {
     }
     this.viewport.setCoordinateHighlight(viewportHighlight);
     const link = enabled && this.statisticsOpen && !profileHover
-      ? linkedPixelForResult(activePixel, this.statisticsResult)
+      ? linkedPixelForResult(activePixel, this.statistics.result)
       : null;
     this.statisticsPanel.setLinkedPixel(link);
     if (this.statisticsDetached) void this.emitStatisticsLink(link);
@@ -2375,7 +2397,7 @@ export class ErawApp {
     ) return null;
     return linkedPixelForResult(
       this.coordinateLinkState.pointerPixel ?? this.coordinateLinkState.locatedPixel,
-      this.statisticsResult,
+      this.statistics.result,
     );
   }
 
@@ -2429,15 +2451,7 @@ export class ErawApp {
       this.updateStatisticsDock();
     }
     this.syncStatisticsState();
-    const result = this.statisticsResult;
-    if (
-      !result
-      || result.snapshot.generation !== this.document.generation
-      || result.snapshot.frame !== this.frame
-      || JSON.stringify(result.snapshot.roi) !== JSON.stringify(this.statisticsRequestedRoi())
-    ) {
-      void this.requestStatistics();
-    }
+    this.requestStatistics();
   }
 
   private async openDetachedStatisticsWindow(): Promise<void> {
@@ -2482,61 +2496,33 @@ export class ErawApp {
     };
   }
 
-  private async requestStatistics(): Promise<void> {
-    const info = this.document;
-    if (!this.statisticsOpen || !info?.layout.frameCount) {
+  private refreshStatistics(): void {
+    if (this.statisticsOpen && this.document?.layout.frameCount) {
+      this.requestStatistics();
+    } else {
+      this.statistics.clear();
       this.syncStatisticsState();
-      return;
-    }
-    const revision = ++this.statisticsRevision;
-    const roi = this.statisticsRequestedRoi();
-    if (
-      this.statisticsResult
-      && (
-        this.statisticsResult.snapshot.generation !== info.generation
-        || this.statisticsResult.snapshot.frame !== this.frame
-        || JSON.stringify(this.statisticsResult.snapshot.roi) !== JSON.stringify(roi)
-      )
-    ) {
-      this.statisticsResult = null;
-    }
-    this.statisticsLoading = true;
-    this.statisticsError = null;
-    this.syncStatisticsState();
-    try {
-      const result = await analyzeRawImage({
-        generation: info.generation,
-        analysisRevision: revision,
-        frame: this.frame,
-        roi,
-      });
-      if (
-        revision !== this.statisticsRevision
-        || this.document?.generation !== info.generation
-        || this.frame !== result.snapshot.frame
-      ) return;
-      this.statisticsResult = result;
-    } catch (error) {
-      const code = backendErrorCode(error);
-      if (code !== "stale_analysis" && code !== "stale_generation") {
-        this.statisticsError = localizeBackendError(error).message;
-      }
-    } finally {
-      if (revision === this.statisticsRevision) {
-        this.statisticsLoading = false;
-        this.syncStatisticsState();
-      }
     }
   }
 
-  private onRoiSelectionChange(_selection: ImageRect | null): void {
+  private requestStatistics(): void {
+    if (!this.statisticsOpen || !this.document?.layout.frameCount) return;
+    void this.statistics.request({
+      generation: this.document.generation,
+      frame: this.frame,
+      roi: this.statisticsRequestedRoi(),
+    });
+  }
+
+  private onRoiSelectionChange(selection: ImageRect | null, origin?: "document"): void {
     this.setCanvasContextMenuOpen(false);
     this.cancelWhiteBalanceOperation();
-    if (_selection && this.viewport.getInteractionMode() === "select") this.roiSource = "mouse";
-    if (!_selection) this.roiSource = null;
+    if (selection && this.viewport.getInteractionMode() === "select") this.roiSource = "mouse";
+    if (!selection) this.roiSource = null;
+    // The document owner synchronizes the final viewport and statistics in one step.
+    if (origin === "document" || this.fileOperationInProgress) return;
     this.updateRoiPresentation();
-    this.syncStatisticsState();
-    if (this.statisticsOpen && !this.fileOperationInProgress) void this.requestStatistics();
+    if (this.statisticsOpen || this.statistics.result || this.statistics.error) this.refreshStatistics();
   }
 
   private onStatisticsAction(
@@ -2549,9 +2535,7 @@ export class ErawApp {
         { type: "profile", hover: null },
       );
       this.statisticsOpen = false;
-      this.statisticsRevision += 1;
-      void cancelRawAnalysis(this.statisticsRevision);
-      this.statisticsLoading = false;
+      this.statistics.cancel();
       this.updateStatisticsDock();
       this.scheduleCoordinateLinkSync();
       if (source === "main") {
@@ -2598,9 +2582,7 @@ export class ErawApp {
       return;
     }
     if (action === "cancelAnalysis") {
-      this.statisticsRevision += 1;
-      this.statisticsLoading = false;
-      void cancelRawAnalysis(this.statisticsRevision);
+      this.statistics.cancel();
       this.syncStatisticsState();
     }
   }
@@ -2675,7 +2657,7 @@ export class ErawApp {
     this.updateCaptureMenuAvailability();
     let captureJob: CaptureJob | undefined;
     try {
-      await this.flushDescriptor();
+      await this.commitDescriptor();
       const generation = this.document?.generation;
       if (generation === undefined) return;
       captureJob = this.viewport.beginImageCapture();
@@ -2740,15 +2722,13 @@ export class ErawApp {
     const count = this.document?.layout.frameCount ?? 0;
     if (!count) return;
     const nextFrame = Math.max(0, Math.min(Math.trunc(frame), count - 1));
+    this.get<HTMLInputElement>("frame-input").value = String(nextFrame + 1);
     if (nextFrame === this.frame) return;
     this.cancelDisplayRangeCalculation();
     this.frame = nextFrame;
     this.resetCoordinateLinkState();
     this.viewport.setFrame(this.frame);
-    this.get<HTMLInputElement>("frame-input").value = String(this.frame + 1);
-    this.statisticsResult = null;
-    this.syncStatisticsState();
-    if (this.statisticsOpen) void this.requestStatistics();
+    this.refreshStatistics();
   }
 
   private updateSample(sample: ImagePoint | null): void {
@@ -3153,7 +3133,7 @@ export class ErawApp {
 
   private async openExport(target: ExportTarget): Promise<void> {
     if (this.fileOperationInProgress || this.exportDialog.isOpen) return;
-    await this.flushDescriptor();
+    await this.commitDescriptor();
     if (this.fileOperationInProgress || this.exportDialog.isOpen || !this.document?.layout.frameCount) return;
     const cfa = this.document.descriptor.cfa;
     if (target === "remosaic" && !isQuadCfa(cfa)) return;
@@ -3197,10 +3177,8 @@ export class ErawApp {
     this.statisticsDockWidth = DEFAULT_STATISTICS_SIZES.sideWidth;
     this.statisticsDockHeight = DEFAULT_STATISTICS_SIZES.bottomHeight;
     this.saveStatisticsPresentation();
-    this.persistSettings();
-    if (!rememberedBefore && this.settings.rememberDescriptor) {
-      localStorage.setItem(STORAGE_KEY, JSON.stringify(this.descriptor));
-    }
+    const saved = this.persistSettings();
+    const descriptorSaved = rememberedBefore || !this.settings.rememberDescriptor || this.persistDescriptor();
     const layoutShell = this.root.querySelector<HTMLElement>(".app-shell")!;
     layoutShell.classList.add("resizing-sidebar", "resizing-statistics");
     try {
@@ -3212,7 +3190,8 @@ export class ErawApp {
       layoutShell.classList.remove("resizing-sidebar", "resizing-statistics");
     }
     this.get<HTMLDialogElement>("settings-dialog").close();
-    this.showToast(t("settings.defaultsRestored"), "success");
+    const statisticsSaved = !this.runtimeDiagnostics.some(item => item.scope.startsWith("preference-statistics-"));
+    if (saved && descriptorSaved && statisticsSaved) this.showToast(t("settings.defaultsRestored"), "success");
   }
 
   private saveSettingsFromDialog(): void {
@@ -3240,14 +3219,11 @@ export class ErawApp {
       missingPixelPattern: this.settings.missingPixelPattern,
       missingPixelColor: this.settings.missingPixelColor,
     };
-    this.persistSettings();
-    if (rememberedBefore !== this.settings.rememberDescriptor) {
-      if (this.settings.rememberDescriptor) localStorage.setItem(STORAGE_KEY, JSON.stringify(this.descriptor));
-      else localStorage.removeItem(STORAGE_KEY);
-    }
+    const saved = this.persistSettings();
+    const descriptorSaved = rememberedBefore === this.settings.rememberDescriptor || this.persistDescriptor();
     this.applySettings();
     this.get<HTMLDialogElement>("settings-dialog").close();
-    this.showToast(t("settings.saved"), "success");
+    if (saved && descriptorSaved) this.showToast(t("settings.saved"), "success");
   }
 
   private applySettings(): void {
@@ -3261,8 +3237,8 @@ export class ErawApp {
       `${t("sidebar.resize")} (${this.settings.sidebarPosition === "right" ? t("common.right") : t("common.left")})`,
     );
     const wheelSensitivity: Record<WheelSpeed, number> = { gentle: 0.001, standard: 0.0015, fast: 0.0022 };
-    const maxTextures: Record<TileCache, number> = { compact: 128, balanced: 256, large: 512 };
-    this.viewport.setPreferences({ wheelSensitivity: wheelSensitivity[this.settings.wheelSpeed], maxTextures: maxTextures[this.settings.tileCache] });
+    const textureBudgetMiB: Record<TileCache, number> = { compact: 32, balanced: 64, large: 128 };
+    this.viewport.setPreferences({ wheelSensitivity: wheelSensitivity[this.settings.wheelSpeed], textureBudgetMiB: textureBudgetMiB[this.settings.tileCache] });
     this.viewport.setChannelRendering(this.settings.channelRendering);
     this.viewport.setPixelInspectionPreferences({
       enabled: this.settings.pixelValuesEnabled,
@@ -3316,7 +3292,7 @@ export class ErawApp {
   }
 
   private whiteBalanceIsAvailable(): boolean {
-    return Boolean(this.document?.layout.frameCount) && !this.fileOperationInProgress && !this.committing
+    return Boolean(this.document?.layout.frameCount) && !this.fileOperationInProgress && !this.pendingDescriptorCommit
       && whiteBalanceAvailable(this.descriptor.cfa, this.displayMode);
   }
 
@@ -3552,7 +3528,7 @@ export class ErawApp {
     this.get<HTMLButtonElement>("increase-display-exposure").disabled = !displayAvailable
       || this.displayExposure >= MAX_DISPLAY_EXPOSURE;
     const autoButton = this.get<HTMLButtonElement>("auto-normalize-display");
-    autoButton.disabled = !displayAvailable || this.displayRangeLoading;
+    autoButton.disabled = !this.document?.layout.frameCount || this.displayRangeLoading;
     autoButton.textContent = t(
       this.displayRangeLoading ? "presentation.normalizing" : "presentation.autoNormalize",
     );

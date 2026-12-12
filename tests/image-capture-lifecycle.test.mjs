@@ -16,11 +16,11 @@ const {coordinateHighlightEnabled}=await import(url(await compile("statistics-li
 const {hasExceededRoiDragThreshold}=await import(url(await compile("roi-selection")));
 const pipeline = await loadTsModule("display-pipeline");
 let renderer;
-globalThis.__captureTest={...pipeline,ImageCaptureSession,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor,coordinateHighlightEnabled,hasExceededRoiDragThreshold,
+globalThis.__captureTest={...pipeline,backendErrorCode:error=>error.code,ImageCaptureSession,normalizeDisplayExposure,channelTint,normalizeMissingPixelColor,coordinateHighlightEnabled,hasExceededRoiDragThreshold,
   renderTile:request=>renderer(request),renderCaptureTile:request=>renderer(request)};
 const capture=await import(url(`const {renderTile,displayByte,displayMapping,displayTileIsRgb,displayTileWords,channelTint,normalizeMissingPixelColor}=globalThis.__captureTest;\n${await compile("image-capture",true)}`));
 globalThis.__captureTest.renderPreviewCanvas=capture.renderPreviewCanvas;
-const {RawViewport}=await import(url(`const {ImageCaptureSession,normalizeDisplayExposure,renderCaptureTile,renderPreviewCanvas,coordinateHighlightEnabled,hasExceededRoiDragThreshold}=globalThis.__captureTest;\n${await compile("viewport",true)}`));
+const {RawViewport}=await import(url(`const {ImageCaptureSession,normalizeDisplayExposure,renderTile,backendErrorCode,renderCaptureTile,renderPreviewCanvas,coordinateHighlightEnabled,hasExceededRoiDragThreshold}=globalThis.__captureTest;\n${await compile("viewport",true)}`));
 const defer=()=>{let resolve,reject;const promise=new Promise((a,b)=>{resolve=a;reject=b;});return {promise,resolve,reject};};
 let painted;
 let paintedPixels = [];
@@ -164,7 +164,7 @@ test("texture cache enforces bytes and protects only the current visible working
   const view=viewport(),deleted=[];
   const tileBytes=256*256*8;
   view.gl={deleteTexture:texture=>deleted.push(texture)};
-  view.maxTextures=128; // Original compact budget = 32 MiB, now 64 RGB tiles.
+  view.textureBudgetBytes=32*1024*1024; // Original compact budget = 32 MiB, now 64 RGB tiles.
   view.textures=new Map(Array.from({length:90},(_,i)=>[String(i),{texture:i,bytes:tileBytes,lastUsed:i}]));
   view.textureBytes=90*tileBytes;
   view.recentVisibleBytes=0;
@@ -197,4 +197,28 @@ test("full preview freezes its offset independently from source/data-export proc
   assert.equal(requests.length,2);
   assert.ok(requests.every(request=>request.previewOffset===-64));
   assert.ok(requests.every(request=>!("previewOffset" in request.processing)));
+});
+
+test("late errors from a retired LOD cannot poison a new request for the same tile", async () => {
+  const view = viewport();
+  const first = defer(), second = defer();
+  const reports = [];
+  view.failedTiles = new Set();
+  view.callbacks.onError = error => reports.push(error.code);
+  const key = view.tileKey(0, 0, 0);
+  renderer = () => first.promise;
+  view.queueTile(key, 0, 0, 0);
+  view.advanceRenderRevision();
+  renderer = () => second.promise;
+  view.queueTile(key, 0, 0, 0);
+  first.reject({ code: "tile_task_failed" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(view.inFlight.get(key), view.renderRevision);
+  assert.equal(view.failedTiles.size, 0);
+  assert.deepEqual(reports, []);
+  second.reject({ code: "tile_task_failed" });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(view.inFlight.size, 0);
+  assert.ok(view.failedTiles.has(key));
+  assert.deepEqual(reports, ["tile_task_failed"]);
 });

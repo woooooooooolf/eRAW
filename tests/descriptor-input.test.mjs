@@ -24,6 +24,13 @@ test("descriptor inputs are truncated and clamped before display", () => {
   assert.equal(descriptorInput.normalizeIntegerInput("invalid", 1), 1);
 });
 
+test("manually edited byte counts cannot exceed the precise integer limit", () => {
+  const max = Number.MAX_SAFE_INTEGER;
+  assert.equal(descriptorInput.normalizeIntegerInput(String(max)), max);
+  assert.equal(descriptorInput.normalizeIntegerInput("9007199254740993"), max);
+  assert.equal(descriptorInput.normalizeIntegerInput("1e22", 1, 25000), 25000);
+});
+
 const fallback = {
   width: 1920,
   height: 1080,

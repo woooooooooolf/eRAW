@@ -143,11 +143,18 @@ try {
   await waitFor(() => execute('return !document.querySelector("#about-dialog").open'), "about close");
   await execute('document.querySelector("#next-frame").click()');
   await waitFor(() => execute('return document.querySelector("#frame-input").value === "2" && /[1-9][0-9]* tiles.*0 loading/.test(document.querySelector("#render-status").textContent)'), "second RAW frame");
+  const clampedFrame = await execute(`
+    const field = document.getElementById("frame-input");
+    field.value = "99";
+    field.dispatchEvent(new Event("change", { bubbles: true }));
+    return field.value;
+  `);
+  assert.equal(clampedFrame, "2", "the displayed number follows the clamped current frame");
   await execute('window.dispatchEvent(new KeyboardEvent("keydown", {key:"F1", bubbles:true}))');
   let handles;
   await waitFor(async () => { handles = await request("GET", `/session/${session}/window/handles`); return handles.length >= 2; }, "help window");
   await request("POST", `/session/${session}/window`, { handle: handles.find(handle => handle !== mainWindow) });
-  await waitFor(() => execute('return document.querySelectorAll("[data-help-section-content]").length >= 15 && document.documentElement.lang === "de"'), "native help WebView");
+  await waitFor(() => execute('return document.querySelectorAll("[data-help-section-content]").length === 20 && document.documentElement.lang === "de"'), "native help WebView");
   assert.equal(await execute("return document.documentElement.lang"), "de");
   await closeNativeWindow({ label: "help", mainWindow, session, request, execute, waitFor });
   await request("POST", `/session/${session}/window`, { handle: mainWindow });
@@ -156,6 +163,41 @@ try {
   await execute('document.querySelector("#open-button").click()');
   await waitFor(() => execute('return document.querySelector("#frame-total").textContent === "0"'), "close document");
   assert.equal(await execute('return document.querySelector("#roi-readout").hidden'),true,"closing the document hides the hint");
+  await execute('document.querySelector(".file-list-row").dispatchEvent(new MouseEvent("dblclick",{bubbles:true}));');
+  await waitFor(() => execute('return document.querySelector("#file-status").textContent === arguments[0] && document.querySelector("#frame-input").value === "2"', [raw]), "reopen after explicit close");
+  assert.deepEqual(await currentFiles(), [raw]);
+  assert.deepEqual(await execute('return ["exposure","black-point","white-point"].map(id => Number(document.getElementById("presentation-display-"+id).value))'), [1.5, 17, 222]);
+  const editDescriptor = (field, value) => execute(`
+    const input = document.getElementById("descriptor-" + arguments[0]);
+    input.value = String(arguments[1]);
+    input.dispatchEvent(new Event("blur"));
+  `, [field, value]);
+  await editDescriptor("headerOffset", 64 * 32 * 2);
+  await waitFor(() => execute('return document.getElementById("frame-total").textContent === "0"'), "header at EOF");
+  assert.equal(await execute('return document.getElementById("status-warning").classList.contains("error")'), true);
+  assert.equal(await execute('return document.getElementById("export-button").disabled'), true);
+  assert.equal(await execute('return document.getElementById("auto-normalize-display").disabled'), true);
+  await editDescriptor("headerOffset", 0);
+  await waitFor(() => execute('return document.getElementById("frame-total").textContent === "2"'), "restore header");
+  // An isolated WebView profile can exercise a quota exception without filling the disk.
+  await execute(`
+    window.__originalStorageWrite = Storage.prototype.setItem;
+    Storage.prototype.setItem = function(key, value) {
+      if (key === "eraw.rawDescriptor.v1") throw new DOMException("Test quota", "QuotaExceededError");
+      return window.__originalStorageWrite.call(this, key, value);
+    };
+  `);
+  try {
+    await editDescriptor("width", 32);
+    await waitFor(() => execute('return document.getElementById("frame-total").textContent === "4" && document.getElementById("status-warning").classList.contains("error")'), "new layout despite preference failure");
+    assert.equal(await execute('return JSON.parse(localStorage.getItem("eraw.rawDescriptor.v1")).width'), 64);
+  } finally {
+    await execute("Storage.prototype.setItem = window.__originalStorageWrite; delete window.__originalStorageWrite");
+  }
+  await editDescriptor("width", 32);
+  await waitFor(() => execute('return JSON.parse(localStorage.getItem("eraw.rawDescriptor.v1")).width === 32 && !document.getElementById("status-warning").classList.contains("error")'), "retry saving the same descriptor");
+  await execute('document.querySelector("#open-button").click()');
+  await waitFor(() => execute('return document.querySelector("#frame-total").textContent === "0"'), "close reopened file");
   console.log("Linux WebKitGTK: RAW rendering, two frames, English/German, minimum window, settings, About/license, help window and document close passed");
 } finally {
   if (session) { try { await request("DELETE", `/session/${session}`); } catch {} }

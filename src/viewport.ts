@@ -46,7 +46,7 @@ export type { ImagePoint } from "./viewport-transform";
 
 const TILE_SIZE = 256;
 const MAX_IN_FLIGHT = 8;
-const DEFAULT_MAX_TEXTURES = 192;
+const MIB = 1024 * 1024;
 const KEEP_VISIBLE = 24;
 const MAX_ZOOM = 64;
 
@@ -95,7 +95,7 @@ export interface ViewportCallbacks {
   onPointerPixelChange(sample: ImagePoint | null): void;
   onRenderStats(levelLabel: string, loaded: number, pending: number, timing: TileTimingStats): void;
   onSelectionStart?(): void;
-  onSelectionChange(selection: ImageRect | null): void;
+  onSelectionChange(selection: ImageRect | null, origin?: "document"): void;
   onWhiteBalancePick(point: ImagePoint | null): void;
   onError(error: unknown, messageKey: MessageKey, scope: ViewportDiagnosticScope): void;
   onDiagnosticClear(scope: ViewportDiagnosticScope): void;
@@ -275,7 +275,7 @@ export class RawViewport {
   private dragY = 0;
   private dragCameraX = 0;
   private dragCameraY = 0;
-  private maxTextures = DEFAULT_MAX_TEXTURES;
+  private textureBudgetBytes = 48 * MIB;
   private wheelSensitivity = 0.0015;
   private channelRendering: ChannelRenderingMode = "color";
   private displayExposure = 0;
@@ -436,7 +436,7 @@ export class RawViewport {
     this.document = document;
     if (dimensionsChanged) {
       this.overlayLayer.clearSelection();
-      this.callbacks.onSelectionChange(null);
+      this.callbacks.onSelectionChange(null, "document");
     }
     this.updatePointerPosition(null);
     this.frame = Math.min(this.frame, Math.max(0, document.layout.frameCount - 1));
@@ -520,9 +520,9 @@ export class RawViewport {
     }
   }
 
-  setPreferences(preferences: { wheelSensitivity: number; maxTextures: number }): void {
+  setPreferences(preferences: { wheelSensitivity: number; textureBudgetMiB: number }): void {
     this.wheelSensitivity = Math.max(0.0005, Math.min(0.004, preferences.wheelSensitivity));
-    this.maxTextures = Math.max(64, Math.min(512, Math.trunc(preferences.maxTextures)));
+    this.textureBudgetBytes = Math.max(16, Math.min(128, preferences.textureBudgetMiB)) * MIB;
     this.evictTextures();
   }
 
@@ -1431,7 +1431,8 @@ export class RawViewport {
       this.evictTextures();
     }).catch((error: unknown) => {
       const code = backendErrorCode(error);
-      const belongsToCurrentView = this.document && key === this.tileKey(level, tileX, tileY);
+      const belongsToCurrentView = this.document && revision === this.renderRevision
+        && key === this.tileKey(level, tileX, tileY);
       if (code !== "stale_generation" && code !== "stale_render" && belongsToCurrentView) {
         this.failedTiles.add(key);
         if (!this.failureReported) {
@@ -1477,7 +1478,7 @@ export class RawViewport {
     // Keep the original base budgets. Only a full-color working set can grow
     // retention on demand (at most 2x the base), avoiding reloads on zoom-back.
     // The current visible set is always protected, including compact-cache 4K.
-    const base = this.maxTextures * TILE_SIZE * TILE_SIZE * 4;
+    const base = this.textureBudgetBytes;
     const budget = Math.max(base, Math.min(this.recentVisibleBytes, base * 2));
     if (this.textureBytes <= budget) return;
     const entries = [...this.textures.entries()]

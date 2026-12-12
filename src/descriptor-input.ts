@@ -33,7 +33,7 @@ const CFA_PATTERNS: readonly CfaPattern[] = [
 export function normalizeIntegerInput(
   value: string,
   minimum = 0,
-  maximum = Number.POSITIVE_INFINITY,
+  maximum = Number.MAX_SAFE_INTEGER,
 ): number {
   const parsed = Number(value);
   const integer = Number.isFinite(parsed) ? Math.trunc(parsed) : 0;

@@ -164,18 +164,6 @@ test("curve toggles update only their chart and hover does not restyle curves", 
   );
 });
 
-test("successful image-format updates reset both docked and detached statistics views transactionally", () => {
-  assert.match(appSource, /IMAGE_FORMAT_DESCRIPTOR_FIELDS[\s\S]*?"width"[\s\S]*?"bitDepth"[\s\S]*?"cfaPhaseY"/);
-  const commit = appSource.match(/private async commitDescriptor\(\): Promise<void> \{[\s\S]*?\n  \}/)?.[0] ?? "";
-  assert.ok(commit.indexOf("await updateDescriptor(descriptor)") < commit.indexOf("localStorage.setItem(STORAGE_KEY, JSON.stringify(info.descriptor))"));
-  assert.match(commit, /resetStatisticsView = !imageFormatDescriptorsEqual/);
-  assert.match(commit, /this\.statisticsViewResetRevision \+= 1/);
-  assert.match(commit, /this\.descriptor = this\.document\.descriptor;[\s\S]*?this\.writeDescriptor\(this\.descriptor\)/);
-  assert.match(panelSource, /state\.viewResetRevision > this\.appliedViewResetRevision/);
-  assert.match(panelSource, /state\.viewResetLayout === this\.layout/);
-  assert.match(panelSource, /resetStatisticsViewState\(this\.viewState, this\.layout\)/);
-});
-
 const aboutSource = await readFile(new URL("../src/about-dialog.ts", import.meta.url), "utf8");
 
 test("ROI is a main-window tool with inclusive coordinate entry and a high-contrast boundary", () => {

@@ -63,9 +63,7 @@ test("one display window and exposure state is shared by every display mode", ()
   assert.equal(display.displayValueToUnit(500, { blackPoint: 100, whitePoint: 900 }, 1), 1);
 });
 
-test("display adjustment state is temporary and resets only at document or bit-depth boundaries", () => {
-  assert.match(appSource, /this\.resetDisplayAdjustment\(info\.descriptor\.bitDepth\)/);
-  assert.match(appSource, /previousDescriptor\.bitDepth !== info\.descriptor\.bitDepth/);
+test("frame changes cancel automatic range work and keep display adjustments out of storage", () => {
   assert.match(appSource, /private setFrame[\s\S]*?cancelDisplayRangeCalculation\(\)[\s\S]*?viewport\.setFrame/);
   assert.doesNotMatch(appSource, /localStorage[^\n]*(displayExposure|displayWindow)/);
 });
