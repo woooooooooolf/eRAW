@@ -1583,7 +1583,7 @@ export class ErawApp {
   }
 
   private async openFile(): Promise<void> {
-    if (this.fileOperationInProgress) return;
+    if (this.fileOperationInProgress || this.exportDialog.isOpen) return;
     this.fileOperationInProgress = true;
     this.updateDocumentUi();
     let paths: string[] | null = null;
@@ -3152,8 +3152,9 @@ export class ErawApp {
   }
 
   private async openExport(target: ExportTarget): Promise<void> {
+    if (this.fileOperationInProgress || this.exportDialog.isOpen) return;
     await this.flushDescriptor();
-    if (!this.document?.layout.frameCount) return;
+    if (this.fileOperationInProgress || this.exportDialog.isOpen || !this.document?.layout.frameCount) return;
     const cfa = this.document.descriptor.cfa;
     if (target === "remosaic" && !isQuadCfa(cfa)) return;
     if (target === "demosaic" && !isColorCfa(cfa)) return;

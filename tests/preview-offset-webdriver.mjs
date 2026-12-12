@@ -1,6 +1,6 @@
 // Finite native display-pipeline regression; uses the built application, no dev server.
 import assert from "node:assert/strict";
-import { nativeCaptureScript } from "./ts-module-loader.mjs";
+import { nativeCaptureScript, nativeModuleScript } from "./ts-module-loader.mjs";
 import { createHash } from "node:crypto";
 import { spawn } from "node:child_process";
 import { mkdtemp, mkdir, readFile, writeFile, rm } from "node:fs/promises";
@@ -64,6 +64,72 @@ async function dataExports(label){
   if(label==="zero")exported[target]={bytes:bytes.length,sha256};else assert.equal(sha256,exported[target].sha256,target+" must ignore preview offset");
   assert.equal(result.bytesWritten,bytes.length);
  }
+}
+
+// Exercise the production form and native dialog close request in isolation.
+// Only the path chooser and writer are simulated. dataExports uses real RAW IPC.
+async function checkExportCancellation() {
+  const modules = await nativeModuleScript(["packing-controls", "remosaic-boundary", "backend-error", "export-dialog"]);
+  const escape = () => request("POST", "/session/" + session + "/actions", { actions: [{
+    type: "key", id: "export-key", actions: [{ type: "keyDown", value: "\uE00C" }, { type: "keyUp", value: "\uE00C" }],
+  }] });
+  const state = () => execute("return window.__exportProbe.state()");
+  try {
+    await execute(`
+      ${modules}
+      const t = key => key;
+      const host = document.body.appendChild(document.createElement("div"));
+      const probe = window.__exportProbe = { host, cancels: 0, successes: 0 };
+      const root = host.attachShadow({ mode: "open" });
+      root.innerHTML = exportDialogTemplate();
+      const get = id => root.getElementById(id);
+      const chooseExportFile = async () => "simulated.raw";
+      const exportDocument = (_request, revision, progress) => new Promise((_resolve, reject) => {
+        probe.revision = revision;
+        probe.finish = () => reject({ code: "export_cancelled" });
+        progress({ completedRows: 999, totalRows: 1000 });
+      });
+      const cancelRawExport = revision => new Promise(resolve => {
+        probe.cancels++;
+        probe.cancelRevision = revision;
+        probe.acknowledge = resolve;
+      });
+      const controller = new ExportDialog(root, { onSuccess: () => probe.successes++ });
+      controller.open({
+        path: "source.raw", name: "source.raw", generation: 1,
+        descriptor: arguments[0], layout: { frameCount: 1, completeFrameCount: 1 },
+      }, 0, arguments[1], "originalCfa");
+      probe.state = () => ({
+        open: get("export-dialog").open, locked: controller.isOpen,
+        disabled: ["crop-width", "confirm-export", "cancel-export"].map(id => get(id).disabled),
+        message: get("export-message").textContent, percent: get("export-progress").value,
+        cancels: probe.cancels, successes: probe.successes,
+      });
+      get("confirm-export").click();
+      get("cancel-export").focus();
+    `, [descriptor, processing]);
+    await waitFor(() => execute("return !!window.__exportProbe.finish"), "controlled export start");
+    const writing = {
+      open: true, locked: true, disabled: [true, true, false],
+      message: "export.progress", percent: 99, cancels: 0, successes: 0,
+    };
+    assert.deepEqual(await state(), writing);
+    await escape();
+    await waitFor(() => execute("return !!window.__exportProbe.acknowledge || !window.__exportProbe.state().open"), "dialog Escape");
+    const cancelling = { ...writing, disabled: [true, true, true], message: "export.cancelling", cancels: 1 };
+    assert.deepEqual(await state(), cancelling);
+    assert.equal(await execute("const p=window.__exportProbe; p.acknowledge(); return p.cancelRevision > p.revision"), true);
+    assert.deepEqual(await state(), cancelling, "cancel acknowledgement alone must not unlock the form");
+    await execute("window.__exportProbe.finish()");
+    await waitFor(() => execute("return !window.__exportProbe.state().disabled[1]"), "export cancellation settled");
+    const ready = { ...cancelling, disabled: [false, false, false], message: "export.cancelled", percent: 0 };
+    assert.deepEqual(await state(), ready);
+    await escape();
+    await waitFor(() => execute("return !window.__exportProbe.state().open"), "idle export Escape");
+    assert.deepEqual(await state(), { ...ready, open: false, locked: false });
+  } finally {
+    await execute("window.__exportProbe?.host.remove(); delete window.__exportProbe");
+  }
 }
 const sourceStatistics=()=>execute('return window.__TAURI_INTERNALS__.invoke("analyze_raw_image",{request:{generation:1,analysisRevision:0,frame:0,roi:null}})');
 async function autoBalance(){await execute('document.getElementById("auto-white-balance").click()');await waitFor(()=>execute('return !document.getElementById("auto-white-balance").disabled'),"white-balance completion");}
@@ -138,6 +204,8 @@ try{
  cases.push("production full-preview PNG includes offset through native IPC");
  await request("DELETE","/session/"+session);session=undefined;await start();assert.equal(await value(),"0");
  cases.push("restart resets offset to zero");
+ await checkExportCancellation();
+ cases.push("native export dialog Escape and cancellation lifecycle with simulated chooser and writer");
  await writeFile(join(output,"results.json"),JSON.stringify({cases,exports:exported,inspection:inspected,sourceStatisticsUnchanged:true},null,2));
  console.log(JSON.stringify({passed:cases.length,dataExportsUnchanged:true,sourceStatisticsUnchanged:true}));
 }catch(error){

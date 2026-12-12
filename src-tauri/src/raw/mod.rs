@@ -1,11 +1,9 @@
+mod output;
+
+pub(crate) use output::{ExportError, OutputStage, write_output_bytes};
+use output::{write_output, write_zeroes};
 use serde::{Deserialize, Serialize};
-use std::{
-    collections::BTreeMap,
-    fs::{self, File, OpenOptions},
-    io::{BufWriter, Write},
-    path::{Path, PathBuf},
-    sync::atomic::{AtomicU64, Ordering},
-};
+use std::{collections::BTreeMap, io::Write, path::Path};
 
 #[derive(Debug, Clone, Copy, Serialize, Deserialize, PartialEq, Eq)]
 #[serde(rename_all = "camelCase")]
@@ -256,7 +254,7 @@ pub fn calculate_layout(
             let count = complete + u64::from(trailing > 0);
             (complete, trailing, count)
         };
-    if available > 0 && frame_count == 0 {
+    if descriptor.header_offset <= file_size && frame_count == 0 {
         warnings.push(RawWarning::new(
             WarningSeverity::Error,
             "no_decodable_frame",
@@ -1645,104 +1643,13 @@ fn encode_row(
     Ok(row)
 }
 
-fn write_zeroes(writer: &mut impl Write, mut count: usize, context: &str) -> Result<(), String> {
-    const ZEROES: [u8; 8192] = [0; 8192];
-    while count > 0 {
-        let length = count.min(ZEROES.len());
-        writer
-            .write_all(&ZEROES[..length])
-            .map_err(|error| format!("写入{context}失败：{error}"))?;
-        count -= length;
-    }
-    Ok(())
-}
-
-static TEMPORARY_FILE_COUNTER: AtomicU64 = AtomicU64::new(1);
-
-fn sibling_path(target: &Path, purpose: &str) -> PathBuf {
-    let parent = target
-        .parent()
-        .filter(|path| !path.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    let name = target
-        .file_name()
-        .map(|value| value.to_string_lossy())
-        .unwrap_or_else(|| "output.raw".into());
-    let sequence = TEMPORARY_FILE_COUNTER.fetch_add(1, Ordering::Relaxed);
-    parent.join(format!(
-        ".{name}.eraw-{}-{sequence}.{purpose}",
-        std::process::id()
-    ))
-}
-
-fn create_temporary_output(target: &Path) -> Result<(PathBuf, File), String> {
-    for _ in 0..100 {
-        let path = sibling_path(target, "tmp");
-        match OpenOptions::new().write(true).create_new(true).open(&path) {
-            Ok(file) => return Ok((path, file)),
-            Err(error) if error.kind() == std::io::ErrorKind::AlreadyExists => continue,
-            Err(error) => return Err(format!("无法在输出目录创建临时文件：{error}")),
-        }
-    }
-    Err("无法为导出任务分配唯一临时文件".into())
-}
-
-fn commit_temporary_output(temporary: &Path, target: &Path) -> Result<(), String> {
-    if !target.exists() {
-        return fs::rename(temporary, target).map_err(|error| format!("无法完成输出文件：{error}"));
-    }
-    if target.is_dir() {
-        return Err("所选输出路径是目录，无法写入输出文件".into());
-    }
-    let backup = loop {
-        let candidate = sibling_path(target, "backup");
-        if !candidate.exists() {
-            break candidate;
-        }
-    };
-    fs::rename(target, &backup).map_err(|error| format!("无法暂存已有输出文件：{error}"))?;
-    if let Err(error) = fs::rename(temporary, target) {
-        let restore_error = fs::rename(&backup, target).err();
-        return Err(match restore_error {
-            Some(restore) => {
-                format!("无法完成输出文件：{error}；恢复原文件也失败：{restore}")
-            }
-            None => format!("无法完成输出文件：{error}；原文件已恢复"),
-        });
-    }
-    let _ = fs::remove_file(backup);
-    Ok(())
-}
-
-pub fn write_output_bytes(path: &Path, bytes: &[u8]) -> Result<(), String> {
-    let (temporary_path, temporary_file) = create_temporary_output(path)?;
-    let write_result = (|| {
-        let mut writer = BufWriter::with_capacity(1024 * 1024, temporary_file);
-        writer
-            .write_all(bytes)
-            .map_err(|error| format!("写入输出文件失败：{error}"))?;
-        writer
-            .flush()
-            .map_err(|error| format!("刷新输出文件失败：{error}"))
-    })();
-    if let Err(error) = write_result {
-        let _ = fs::remove_file(&temporary_path);
-        return Err(error);
-    }
-    if let Err(error) = commit_temporary_output(&temporary_path, path) {
-        let _ = fs::remove_file(&temporary_path);
-        return Err(error);
-    }
-    Ok(())
-}
-
 #[cfg(test)]
 pub fn export_raw(
     data: &[u8],
     source: &RawDescriptor,
     layout: &RawLayout,
     request: &ExportRequest,
-) -> Result<ExportResult, String> {
+) -> Result<ExportResult, ExportError> {
     export_raw_cancellable(data, source, layout, request, || true, |_, _| {})
 }
 
@@ -1753,7 +1660,7 @@ pub fn export_raw_cancellable(
     request: &ExportRequest,
     should_continue: impl Fn() -> bool,
     mut on_progress: impl FnMut(u32, u32),
-) -> Result<ExportResult, String> {
+) -> Result<ExportResult, ExportError> {
     if request.crop_width == 0 || request.crop_height == 0 {
         return Err("裁剪宽度和高度必须大于 0".into());
     }
@@ -1798,7 +1705,7 @@ pub fn export_raw_cancellable(
         return Err("输出行对齐和帧对齐必须大于 0".into());
     }
     if request.current_frame >= layout.frame_count {
-        return Err(format!("当前帧索引 {} 超出范围", request.current_frame));
+        return Err(format!("当前帧索引 {} 超出范围", request.current_frame).into());
     }
     let mode = match request.target {
         ExportTarget::OriginalCfa => DisplayMode::Raw,
@@ -1817,7 +1724,7 @@ pub fn export_raw_cancellable(
         ),
     );
     if !unsupported.is_empty() {
-        return Err(format!("export_reorder_boundary:{}", unsupported.join(",")));
+        return Err(format!("export_reorder_boundary:{}", unsupported.join(",")).into());
     }
     let output_bit_depth = if request.target == ExportTarget::Demosaic {
         source.bit_depth
@@ -1867,15 +1774,13 @@ pub fn export_raw_cancellable(
     .map_err(|_| "输出帧步长过大")?;
 
     let path = Path::new(&request.path);
-    let (temporary_path, temporary_file) = create_temporary_output(path)?;
-    let write_result = (|| {
-        let mut writer = BufWriter::with_capacity(1024 * 1024, temporary_file);
+    let (clipped_values, filled_pixels) = write_output(path, &should_continue, |writer| {
         let mut clipped = 0u64;
         let mut filled = MissingPixelCounts::default();
         let progress_interval = (request.crop_height / 100).max(1);
         for (row_index, y) in (request.crop_y..request.crop_y + request.crop_height).enumerate() {
             if !should_continue() {
-                return Err("export_cancelled".into());
+                return Err(ExportError::Cancelled);
             }
             let row = if request.target == ExportTarget::Demosaic {
                 let mut row = Vec::with_capacity(row_bytes);
@@ -1953,40 +1858,18 @@ pub fn export_raw_cancellable(
                     request.bit_alignment,
                 )?
             };
-            writer
-                .write_all(&row)
-                .map_err(|e| format!("写入输出文件失败：{e}"))?;
-            write_zeroes(&mut writer, row_stride - row_bytes, "行填充")?;
+            writer.write_all(&row).map_err(ExportError::write)?;
+            write_zeroes(writer, row_stride - row_bytes, &should_continue)?;
             let completed_rows = row_index as u32 + 1;
-            if completed_rows == request.crop_height || completed_rows % progress_interval == 0 {
+            if completed_rows < request.crop_height && completed_rows % progress_interval == 0 {
                 on_progress(completed_rows, request.crop_height);
             }
         }
-        if !should_continue() {
-            return Err("export_cancelled".into());
-        }
-        write_zeroes(&mut writer, frame_stride - frame_bytes, "帧填充")?;
-        writer
-            .flush()
-            .map_err(|error| format!("刷新输出文件失败：{error}"))?;
-        Ok::<_, String>((clipped, filled))
-    })();
-
-    let (clipped_values, filled_pixels) = match write_result {
-        Ok(result) => result,
-        Err(error) => {
-            let _ = fs::remove_file(&temporary_path);
-            return Err(error);
-        }
-    };
-    if !should_continue() {
-        let _ = fs::remove_file(&temporary_path);
-        return Err("export_cancelled".into());
-    }
-    if let Err(error) = commit_temporary_output(&temporary_path, path) {
-        let _ = fs::remove_file(&temporary_path);
-        return Err(error);
-    }
+        write_zeroes(writer, frame_stride - frame_bytes, &should_continue)?;
+        Ok((clipped, filled))
+    })?;
+    // The last row may be followed by substantial frame padding and a file replacement.
+    on_progress(request.crop_height, request.crop_height);
     let (output_cfa, output_cfa_phase_x, output_cfa_phase_y) = match request.target {
         ExportTarget::OriginalCfa if is_quad_cfa(source.cfa) => (
             Some(source.cfa),
