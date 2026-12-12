@@ -7,7 +7,10 @@ use glib::variant::ToVariant;
 fn string_iteration_preserves_utf8_and_empty_values() {
     let values = ["", "alpha", "中文", "日本語", "é", "🦀"];
     let variant = values.to_variant();
-    assert_eq!(variant.array_iter_str().unwrap().collect::<Vec<_>>(), values);
+    assert_eq!(
+        variant.array_iter_str().unwrap().collect::<Vec<_>>(),
+        values
+    );
     assert_eq!(
         variant.array_iter_str().unwrap().rev().collect::<Vec<_>>(),
         values.into_iter().rev().collect::<Vec<_>>()
@@ -20,7 +23,10 @@ fn every_affected_iterator_entry_point_returns_the_expected_string() {
     assert_eq!(variant.array_iter_str().unwrap().next(), Some("first"));
     assert_eq!(variant.array_iter_str().unwrap().next_back(), Some("last"));
     assert_eq!(variant.array_iter_str().unwrap().nth(2), Some("third"));
-    assert_eq!(variant.array_iter_str().unwrap().nth_back(1), Some("fourth"));
+    assert_eq!(
+        variant.array_iter_str().unwrap().nth_back(1),
+        Some("fourth")
+    );
     assert_eq!(variant.array_iter_str().unwrap().last(), Some("last"));
     let mut iter = variant.array_iter_str().unwrap();
     assert_eq!(iter.next(), Some("first"));

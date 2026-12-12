@@ -348,7 +348,11 @@ fn asset_for_target(os: &str, arch: &str, appimage: bool) -> Option<&'static str
 }
 
 fn current_asset() -> Option<&'static str> {
-    asset_for_target(std::env::consts::OS, std::env::consts::ARCH, std::env::var_os("APPIMAGE").is_some())
+    asset_for_target(
+        std::env::consts::OS,
+        std::env::consts::ARCH,
+        std::env::var_os("APPIMAGE").is_some(),
+    )
 }
 
 async fn perform_check(state: &UpdateCheckState) -> UpdateResult {
@@ -476,9 +480,18 @@ mod tests {
 
     #[test]
     fn supported_targets_choose_the_matching_distribution_format() {
-        assert_eq!(asset_for_target("windows", "x86_64", false), Some("windows-x64.exe"));
-        assert_eq!(asset_for_target("linux", "x86_64", false), Some("linux-x64.deb"));
-        assert_eq!(asset_for_target("linux", "x86_64", true), Some("linux-x64.AppImage"));
+        assert_eq!(
+            asset_for_target("windows", "x86_64", false),
+            Some("windows-x64.exe")
+        );
+        assert_eq!(
+            asset_for_target("linux", "x86_64", false),
+            Some("linux-x64.deb")
+        );
+        assert_eq!(
+            asset_for_target("linux", "x86_64", true),
+            Some("linux-x64.AppImage")
+        );
         assert_eq!(asset_for_target("linux", "aarch64", false), None);
         assert_eq!(asset_for_target("macos", "x86_64", false), None);
         for asset in ["linux-x64.deb", "linux-x64.AppImage"] {
@@ -487,9 +500,12 @@ mod tests {
                 redirect("https://release-assets.githubusercontent.com/example"),
             ]);
             let (_, target, _) = tauri::async_runtime::block_on(discover(
-                &transport, &Version::parse("0.9.0").unwrap(), Some(asset),
+                &transport,
+                &Version::parse("0.9.0").unwrap(),
+                Some(asset),
                 tokio::time::Instant::now() + Duration::from_secs(1),
-            )).unwrap();
+            ))
+            .unwrap();
             assert!(target.unwrap().download.unwrap().path().ends_with(asset));
         }
     }
