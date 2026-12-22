@@ -153,10 +153,25 @@ try {
   await drag({x:50,y:50},{x:50,y:50});
   await waitFor(()=>execute('return !document.querySelector("#canvas-context-menu").hidden'),"right-click menu");
   await key("Escape");
+  await waitFor(() => execute('return document.querySelector("#canvas-context-menu").hidden'), "context menu closed");
+  // XTEST can finish before WebKit processes the pointer move. Send Escape
+  // only after the page has actually started the held right-button drag.
+  const selecting = () => execute('return document.querySelector(".raw-canvas").classList.contains("selecting")');
   await drag({x:8,y:8},{x:58,y:58},false);
-  xInput(["key", "Escape"]);
-  await waitFor(()=>execute('return !document.querySelector(".raw-canvas").classList.contains("selecting")'),"Esc cancels the active gesture");
-  xInput(["mouseup", "3"]);
+  try {
+    await waitFor(selecting, "right-button drag active before Escape");
+    await execute(`
+      window.__roiEscape = false;
+      window.addEventListener("keydown", event => {
+        window.__roiEscape = event.isTrusted && event.key === "Escape";
+      }, { capture: true, once: true });
+    `);
+    xInput(["key", "Escape"]);
+    await waitFor(() => execute("return window.__roiEscape"), "native Escape reached the WebView");
+    await waitFor(async () => !(await selecting()), "Esc cancels the active gesture");
+  } finally {
+    xInput(["mouseup", "3"]);
+  }
   assert.equal(await execute('return document.querySelector("#roi-readout strong").textContent'),previous,"Esc preserves the previous ROI");
   assert.equal(await execute('return document.querySelector("#canvas-context-menu").hidden'),true,"Esc leaves no drag menu");
   const beforePan=await imageGeometry();
