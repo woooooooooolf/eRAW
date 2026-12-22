@@ -10,37 +10,37 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 
 | Package | Version | Scope | Declared license |
 | --- | --- | --- | --- |
-| @oxc-project/types | 0.160.0 | development | MIT |
-| @rolldown/binding-android-arm-eabi | 1.3.4 | development | MIT |
-| @rolldown/binding-android-arm64 | 1.3.4 | development | MIT |
-| @rolldown/binding-darwin-arm64 | 1.3.4 | development | MIT |
-| @rolldown/binding-darwin-x64 | 1.3.4 | development | MIT |
-| @rolldown/binding-freebsd-x64 | 1.3.4 | development | MIT |
-| @rolldown/binding-linux-arm-gnueabihf | 1.3.4 | development | MIT |
-| @rolldown/binding-linux-arm64-gnu | 1.3.4 | development | MIT |
-| @rolldown/binding-linux-arm64-musl | 1.3.4 | development | MIT |
-| @rolldown/binding-linux-ppc64-gnu | 1.3.4 | development | MIT |
-| @rolldown/binding-linux-s390x-gnu | 1.3.4 | development | MIT |
-| @rolldown/binding-linux-x64-gnu | 1.3.4 | development | MIT |
-| @rolldown/binding-linux-x64-musl | 1.3.4 | development | MIT |
-| @rolldown/binding-openharmony-arm64 | 1.3.4 | development | MIT |
-| @rolldown/binding-wasm32-wasi | 1.3.4 | development | MIT |
-| @rolldown/binding-win32-arm64-msvc | 1.3.4 | development | MIT |
-| @rolldown/binding-win32-x64-msvc | 1.3.4 | development | MIT |
-| @rolldown/pluginutils | 1.1.1 | development | MIT |
+| @oxc-project/types | 0.163.0 | development | MIT |
+| @rolldown/binding-android-arm-eabi | 1.5.1 | development | MIT |
+| @rolldown/binding-android-arm64 | 1.5.1 | development | MIT |
+| @rolldown/binding-darwin-arm64 | 1.5.1 | development | MIT |
+| @rolldown/binding-darwin-x64 | 1.5.1 | development | MIT |
+| @rolldown/binding-freebsd-x64 | 1.5.1 | development | MIT |
+| @rolldown/binding-linux-arm-gnueabihf | 1.5.1 | development | MIT |
+| @rolldown/binding-linux-arm64-gnu | 1.5.1 | development | MIT |
+| @rolldown/binding-linux-arm64-musl | 1.5.1 | development | MIT |
+| @rolldown/binding-linux-ppc64-gnu | 1.5.1 | development | MIT |
+| @rolldown/binding-linux-s390x-gnu | 1.5.1 | development | MIT |
+| @rolldown/binding-linux-x64-gnu | 1.5.1 | development | MIT |
+| @rolldown/binding-linux-x64-musl | 1.5.1 | development | MIT |
+| @rolldown/binding-openharmony-arm64 | 1.5.1 | development | MIT |
+| @rolldown/binding-wasm32-wasi | 1.5.1 | development | MIT |
+| @rolldown/binding-win32-arm64-msvc | 1.5.1 | development | MIT |
+| @rolldown/binding-win32-x64-msvc | 1.5.1 | development | MIT |
+| @rolldown/pluginutils | 1.1.2 | development | MIT |
 | @tauri-apps/api | 2.13.0 | runtime | Apache-2.0 OR MIT |
-| @tauri-apps/cli | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-darwin-arm64 | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-darwin-x64 | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-linux-arm-gnueabihf | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-linux-arm64-gnu | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-linux-arm64-musl | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-linux-riscv64-gnu | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-linux-x64-gnu | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-linux-x64-musl | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-win32-arm64-msvc | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-win32-ia32-msvc | 2.13.0 | development | Apache-2.0 OR MIT |
-| @tauri-apps/cli-win32-x64-msvc | 2.13.0 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-darwin-arm64 | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-darwin-x64 | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-linux-arm-gnueabihf | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-linux-arm64-gnu | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-linux-arm64-musl | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-linux-riscv64-gnu | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-linux-x64-gnu | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-linux-x64-musl | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-win32-arm64-msvc | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-win32-ia32-msvc | 2.13.1 | development | Apache-2.0 OR MIT |
+| @tauri-apps/cli-win32-x64-msvc | 2.13.1 | development | Apache-2.0 OR MIT |
 | @tauri-apps/plugin-clipboard-manager | 2.5.0 | runtime | MIT OR Apache-2.0 |
 | @tauri-apps/plugin-dialog | 2.9.0 | runtime | MIT OR Apache-2.0 |
 | commander | 15.0.0 | runtime | MIT |
@@ -65,16 +65,16 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | napi-windows-process-start-time | 0.1.0 | development | MIT |
 | picocolors | 1.1.1 | development | ISC |
 | picomatch | 4.0.7 | development | MIT |
-| postcss | 8.5.34 | development | MIT |
-| rolldown | 1.3.4 | development | MIT |
+| postcss | 8.5.35 | development | MIT |
+| rolldown | 1.5.1 | development | MIT |
 | source-map-js | 1.3.0 | development | BSD-3-Clause |
 | tinyglobby | 0.2.17 | development | MIT |
 | tslib | 2.3.0 | runtime | 0BSD |
 | typescript | 6.0.3 | development | Apache-2.0 |
-| vite | 8.4.1 | development | MIT |
+| vite | 8.4.4 | development | MIT |
 | zrender | 6.1.0 | runtime | BSD-3-Clause |
 
-## Cargo dependencies (509)
+## Cargo dependencies (497)
 
 | Crate | Version | Declared license |
 | --- | --- | --- |
@@ -82,7 +82,6 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | aho-corasick | 1.1.4 | Unlicense OR MIT |
 | alloc-no-stdlib | 3.0.0 | BSD-3-Clause |
 | alloc-stdlib | 0.3.0 | BSD-3-Clause |
-| android_system_properties | 0.1.5 | MIT/Apache-2.0 |
 | anyhow | 1.0.104 | MIT OR Apache-2.0 |
 | arboard | 3.6.1 | MIT OR Apache-2.0 |
 | async-broadcast | 0.7.2 | MIT OR Apache-2.0 |
@@ -110,7 +109,6 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | blocking | 1.7.0 | Apache-2.0 OR MIT |
 | brotli | 9.0.0 | BSD-3-Clause AND MIT |
 | brotli-decompressor | 6.0.1 | BSD-3-Clause/MIT |
-| bs58 | 0.5.1 | MIT/Apache-2.0 |
 | bumpalo | 3.20.3 | MIT OR Apache-2.0 |
 | bytemuck | 1.25.2 | Zlib OR Apache-2.0 OR MIT |
 | byteorder | 1.5.0 | Unlicense OR MIT |
@@ -127,7 +125,6 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | cfb | 0.14.0 | MIT |
 | cfg-expr | 0.20.11 | MIT OR Apache-2.0 |
 | cfg-if | 1.0.4 | MIT OR Apache-2.0 |
-| chrono | 0.4.45 | MIT OR Apache-2.0 |
 | clipboard-win | 5.4.1 | BSL-1.0 |
 | combine | 4.6.7 | MIT |
 | concurrent-queue | 2.5.0 | Apache-2.0 OR MIT |
@@ -237,13 +234,11 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | http-body | 1.1.0 | MIT |
 | http-body-util | 0.1.4 | MIT |
 | httparse | 1.10.1 | MIT OR Apache-2.0 |
-| httpdate | 1.0.3 | MIT OR Apache-2.0 |
+| httpdate | 1.0.4 | MIT OR Apache-2.0 |
 | hybrid-array | 0.4.15 | MIT OR Apache-2.0 |
 | hyper | 1.11.0 | MIT |
 | hyper-tls | 0.6.0 | MIT/Apache-2.0 |
 | hyper-util | 0.1.20 | MIT |
-| iana-time-zone | 0.1.65 | MIT OR Apache-2.0 |
-| iana-time-zone-haiku | 0.1.2 | MIT OR Apache-2.0 |
 | ico | 0.6.0 | MIT |
 | icu_collections | 2.1.1 | Unicode-3.0 |
 | icu_locale_core | 2.1.1 | Unicode-3.0 |
@@ -361,8 +356,6 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | raw-window-handle | 0.6.2 | MIT OR Apache-2.0 OR Zlib |
 | redox_syscall | 0.5.18 | MIT |
 | redox_users | 0.5.2 | MIT |
-| ref-cast | 1.0.26 | MIT OR Apache-2.0 |
-| ref-cast-impl | 1.0.26 | MIT OR Apache-2.0 |
 | regex | 1.13.1 | MIT OR Apache-2.0 |
 | regex-automata | 0.4.16 | MIT OR Apache-2.0 |
 | regex-syntax | 0.8.11 | MIT OR Apache-2.0 |
@@ -376,19 +369,17 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | same-file | 1.0.6 | Unlicense/MIT |
 | schannel | 0.1.30 | MIT |
 | schemars | 0.8.22 | MIT |
-| schemars | 0.9.0 | MIT |
-| schemars | 1.2.1 | MIT |
 | schemars_derive | 0.8.22 | MIT |
 | scopeguard | 1.2.0 | MIT OR Apache-2.0 |
 | security-framework | 3.7.0 | MIT OR Apache-2.0 |
 | security-framework-sys | 2.17.0 | MIT OR Apache-2.0 |
 | selectors | 0.41.0 | MPL-2.0 |
 | semver | 1.0.28 | MIT OR Apache-2.0 |
-| serde | 1.0.229 | MIT OR Apache-2.0 |
-| serde_core | 1.0.229 | MIT OR Apache-2.0 |
-| serde_derive | 1.0.229 | MIT OR Apache-2.0 |
+| serde | 1.0.230 | MIT OR Apache-2.0 |
+| serde_core | 1.0.230 | MIT OR Apache-2.0 |
+| serde_derive | 1.0.230 | MIT OR Apache-2.0 |
 | serde_derive_internals | 0.29.1 | MIT OR Apache-2.0 |
-| serde_json | 1.0.154 | MIT OR Apache-2.0 |
+| serde_json | 1.0.157 | MIT OR Apache-2.0 |
 | serde_repr | 0.1.21 | MIT OR Apache-2.0 |
 | serde_spanned | 1.1.1 | MIT OR Apache-2.0 |
 | serde_with | 3.21.0 | MIT OR Apache-2.0 |
@@ -405,7 +396,6 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | slab | 0.4.12 | MIT |
 | smallvec | 1.15.2 | MIT OR Apache-2.0 |
 | socket2 | 0.6.5 | MIT OR Apache-2.0 |
-| softbuffer | 0.4.8 | MIT OR Apache-2.0 |
 | soup3 | 0.9.0 | MIT |
 | soup3-sys | 0.9.0 | MIT |
 | stable_deref_trait | 1.2.1 | MIT OR Apache-2.0 |
@@ -426,18 +416,18 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | tao | 0.38.0 | Apache-2.0 |
 | tao-macros | 0.1.4 | MIT OR Apache-2.0 |
 | target-lexicon | 0.13.5 | Apache-2.0 WITH LLVM-exception |
-| tauri | 2.13.0 | Apache-2.0 OR MIT |
-| tauri-build | 2.8.0 | Apache-2.0 OR MIT |
-| tauri-codegen | 2.8.0 | Apache-2.0 OR MIT |
-| tauri-macros | 2.8.0 | Apache-2.0 OR MIT |
+| tauri | 2.13.1 | Apache-2.0 OR MIT |
+| tauri-build | 2.8.1 | Apache-2.0 OR MIT |
+| tauri-codegen | 2.8.1 | Apache-2.0 OR MIT |
+| tauri-macros | 2.8.1 | Apache-2.0 OR MIT |
 | tauri-plugin | 2.8.0 | Apache-2.0 OR MIT |
 | tauri-plugin-clipboard-manager | 2.5.0 | Apache-2.0 OR MIT |
 | tauri-plugin-dialog | 2.9.0 | Apache-2.0 OR MIT |
 | tauri-plugin-fs | 2.8.0 | Apache-2.0 OR MIT |
 | tauri-plugin-opener | 2.7.3 | Apache-2.0 OR MIT |
-| tauri-runtime | 2.13.0 | Apache-2.0 OR MIT |
-| tauri-runtime-wry | 2.13.0 | Apache-2.0 OR MIT |
-| tauri-utils | 2.11.0 | Apache-2.0 OR MIT |
+| tauri-runtime | 2.13.1 | Apache-2.0 OR MIT |
+| tauri-runtime-wry | 2.14.0 | Apache-2.0 OR MIT |
+| tauri-utils | 2.11.1 | Apache-2.0 OR MIT |
 | tauri-winres | 0.3.7 | MIT |
 | tempfile | 3.27.0 | MIT OR Apache-2.0 |
 | tendril | 0.5.1 | MIT OR Apache-2.0 |
@@ -450,9 +440,7 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | time-core | 0.1.8 | MIT OR Apache-2.0 |
 | time-macros | 0.2.27 | MIT OR Apache-2.0 |
 | tinystr | 0.8.3 | Unicode-3.0 |
-| tinyvec | 1.12.0 | Zlib OR Apache-2.0 OR MIT |
-| tinyvec_macros | 0.1.1 | MIT OR Apache-2.0 OR Zlib |
-| tokio | 1.54.1 | MIT |
+| tokio | 1.54.2 | MIT |
 | tokio-native-tls | 0.3.1 | MIT |
 | tokio-util | 0.7.19 | MIT |
 | toml | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
