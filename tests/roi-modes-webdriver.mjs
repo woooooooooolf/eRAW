@@ -154,6 +154,13 @@ try {
   await waitFor(()=>execute('return !document.querySelector("#canvas-context-menu").hidden'),"right-click menu");
   await key("Escape");
   await waitFor(() => execute('return document.querySelector("#canvas-context-menu").hidden'), "context menu closed");
+  // A key targeted at the previously focused button must bubble past the hidden menu.
+  assert.equal(await execute(`
+    const button = document.querySelector("#canvas-context-menu button");
+    return button.dispatchEvent(new KeyboardEvent("keydown", {
+      key: "Escape", bubbles: true, cancelable: true,
+    }));
+  `), true, "hidden context menu does not consume Escape");
   // XTEST can finish before WebKit processes the pointer move. Send Escape
   // only after the page has actually started the held right-button drag.
   const selecting = () => execute('return document.querySelector(".raw-canvas").classList.contains("selecting")');
