@@ -74,7 +74,7 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | vite | 8.4.6 | development | MIT |
 | zrender | 6.1.0 | runtime | BSD-3-Clause |
 
-## Cargo dependencies (497)
+## Cargo dependencies (498)
 
 | Crate | Version | Declared license |
 | --- | --- | --- |
@@ -270,7 +270,7 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | keyboard-types | 0.8.3 | MIT OR Apache-2.0 |
 | libappindicator | 0.10.0 | Apache-2.0 OR MIT |
 | libappindicator-sys | 0.10.0 | Apache-2.0 OR MIT |
-| libc | 0.2.189 | MIT OR Apache-2.0 |
+| libc | 0.2.192 | MIT OR Apache-2.0 |
 | libdbus-sys | 0.2.7 | Apache-2.0/MIT |
 | libloading | 0.9.1 | ISC |
 | libredox | 0.1.18 | MIT |
@@ -284,7 +284,7 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | memoffset | 0.9.1 | MIT |
 | mime | 0.3.17 | MIT OR Apache-2.0 |
 | miniz_oxide | 0.8.9 | MIT OR Zlib OR Apache-2.0 |
-| mio | 1.2.2 | MIT |
+| mio | 1.2.6 | MIT |
 | moxcms | 0.7.11 | BSD-3-Clause OR Apache-2.0 |
 | muda | 0.22.2 | Apache-2.0 OR MIT |
 | native-tls | 0.2.18 | MIT OR Apache-2.0 |
@@ -440,7 +440,7 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | time-core | 0.1.8 | MIT OR Apache-2.0 |
 | time-macros | 0.2.27 | MIT OR Apache-2.0 |
 | tinystr | 0.8.3 | Unicode-3.0 |
-| tokio | 1.54.2 | MIT |
+| tokio | 1.55.0 | MIT |
 | tokio-native-tls | 0.3.1 | MIT |
 | tokio-util | 0.7.19 | MIT |
 | toml | 1.1.3+spec-1.1.0 | MIT OR Apache-2.0 |
@@ -531,6 +531,7 @@ eRAW itself is distributed under GPL-3.0-or-later. Dependency copyrights remain 
 | windows-future | 0.3.2 | MIT OR Apache-2.0 |
 | windows-implement | 0.60.2 | MIT OR Apache-2.0 |
 | windows-interface | 0.59.3 | MIT OR Apache-2.0 |
+| windows-link | 0.101.0 | MIT OR Apache-2.0 |
 | windows-link | 0.2.1 | MIT OR Apache-2.0 |
 | windows-numerics | 0.3.1 | MIT OR Apache-2.0 |
 | windows-registry | 0.6.1 | MIT OR Apache-2.0 |
