@@ -1558,6 +1558,8 @@ export class ErawApp {
       focusItem(event.key === "ArrowDown" ? "first" : "last");
     });
     menu.addEventListener("keydown", (event) => {
+      // A closing menu can still be the key target while a canvas drag is active.
+      if (menu.hidden) return;
       const available = items();
       if (!available.length) return;
       const current = Math.max(0, available.indexOf(document.activeElement as HTMLButtonElement));
